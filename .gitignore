@@ -1,0 +1,28 @@
+# Archivos locales ignorados por decisión del proyecto
+abrir_opencode.bat
+ERS-CoopeDocs.md
+
+# Configuración local y secretos
+.env
+.env.*
+!.env.example
+
+# Python / backend
+backend/.venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / frontend / collaboration
+node_modules/
+frontend/dist/
+collaboration/dist/
+frontend/coverage/
+collaboration/coverage/
+.vite/
+*.tsbuildinfo
+npm-debug.log*

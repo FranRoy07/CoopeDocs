@@ -1,0 +1,125 @@
+# Coope Docs — Pruebas
+
+Documento operativo de estrategia, comandos y resultados, requerido por la ERS §0.2. El estado general del proyecto está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md); el diseño de pruebas concurrentes de Etapa 4 está en [COLLABORATION.md](COLLABORATION.md) §14 y no se duplica aquí.
+
+## 1. Estado actual
+
+- **Etapa 1 en curso**, bloqueada por la ausencia de credenciales de Neon.
+- La base técnica de backend, colaboración y frontend está implementada y verificada localmente.
+- **No se ejecutaron** pruebas con Neon real, migraciones reales, autenticación, persistencia Yjs, proyección, revocación, concurrencia de documentos ni E2E de navegador; corresponden a la conexión Neon pendiente y a las Etapas 2–7.
+- **No se ejecutaron** las pruebas obligatorias de seguridad de la ERS §10.4 (no hay todavía autenticación ni recursos privados); se cubrirán en Etapas 2, 4 y 7 y en la auditoría 23.4.
+
+## 2. Herramientas y comandos
+
+### Backend (`backend/`)
+
+```powershell
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\ruff.exe format --check .
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Configuración: `backend/pyproject.toml` (pytest-django, Ruff). Las pruebas usan `APIClient` de DRF y no requieren base: mockean `config.health.database_is_ready`.
+
+### Colaboración (`collaboration/`)
+
+```powershell
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+Las pruebas usan Vitest, `HocuspocusProvider` real con `WebSocket` (Node 24) y `Y.Doc`; no requieren base de datos.
+
+### Frontend (`frontend/`)
+
+```powershell
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+Las pruebas usan Vitest + React Testing Library + jsdom y mockean `fetch`; no requieren backend levantado.
+
+## 3. Resultados ejecutados — 2026-12-24
+
+### 3.1 Verificación estática y pruebas unitarias
+
+| Módulo | Comando | Resultado |
+|---|---|---|
+| Backend | `ruff check .` | `All checks passed!` |
+| Backend | `ruff format --check .` | `10 files already formatted` |
+| Backend | `manage.py check` | `System check identified no issues (0 silenced).` |
+| Backend | `pytest` | `11 passed in 0.72s` en la verificación final (health liveness/readiness y selección `DATABASE_URL`/`DATABASE_URL_DIRECT`) |
+| Colaboración | `npm run typecheck` | Sin errores (ejecutado tras añadir la carga de `.env` en `src/server.ts`) |
+| Colaboración | `npm run lint` | Sin errores |
+| Colaboración | `npm test` | `3 passed` (`tests/server.test.ts`) |
+| Colaboración | `npm run build` | Compilación correcta a `dist/` |
+| Frontend | `npm run typecheck` | Sin errores |
+| Frontend | `npm run lint` | Sin errores |
+| Frontend | `npm test` | `3 passed` (`src/App.test.tsx`) |
+| Frontend | `npm run build` | Build de producción correcto en `dist/` |
+
+Pruebas unitarias existentes:
+
+La verificación final de cierre de sesión reejecutó todos los comandos de esta tabla con los mismos resultados en verde (11/11, 3/3 y 3/3). En el arnés HTTP se forzó `DATABASE_URL` a una URL local sin base accesible para que el readiness `503` fuera inmediato y determinista; los seis resultados fueron los mismos.
+
+- **Backend (11):** liveness `200` sin consultar base; readiness `200` con base mockeada disponible; readiness `503` con base mockeada no disponible; selección de URL directa para `migrate`, `makemigrations`, `showmigrations`, `sqlmigrate`, `dbshell`; URL pooler para `runserver`/`pytest`; fallback a `DATABASE_URL` si falta `DATABASE_URL_DIRECT`; fallback a la URL por defecto si falta `DATABASE_URL`.
+- **Colaboración (3):** `GET /health/` → `200` JSON con `Cache-Control: no-store`; ruta desconocida → `404 {"error":"not_found"}`; sincronización de texto Yjs entre dos `HocuspocusProvider` conectados al servidor real (`Hola Coope Docs`). El manejo de URL inválida (`400`) existe en `src/app.ts`, pero no tiene prueba propia.
+- **Frontend (3):** éxito del health check con payload válido; error de red y reintento exitoso; payload inesperado (`status: "degraded"`) tratado como error.
+
+### 3.2 Verificación HTTP local integrada (sin Neon)
+
+Se ejecutó un arnés temporal con el Python del venv (fuera del repositorio) que sirvió la aplicación WSGI real de Django con `wsgiref` en `127.0.0.1:8000`, levantó el servidor de colaboración compilado (`node dist/server.js`) en `127.0.0.1:1234` y Vite en `127.0.0.1:5173`. Resultados:
+
+| Comprobación | Resultado esperado | Resultado obtenido |
+|---|---|---|
+| `GET http://127.0.0.1:8000/api/v1/health/` | `200` | `200 {"status":"ok","service":"api"}` |
+| `GET http://127.0.0.1:8000/api/v1/health/ready/` (sin Neon) | `503` | `503 {"status":"unavailable","service":"api","database":"unavailable"}` |
+| `GET http://127.0.0.1:1234/health/` | `200` | `200 {"status":"ok","service":"collaboration"}` |
+| `GET http://127.0.0.1:1234/desconocido` | `404` JSON | `404 {"error":"not_found"}` |
+| `GET http://127.0.0.1:5173/` | `200` HTML | `200`, `text/html`, `<title>Coope Docs</title>` presente |
+| `GET http://127.0.0.1:5173/api/v1/health/` (proxy Vite → Django) | `200` | `200 {"status":"ok","service":"api"}` |
+
+El arnés no forma parte de la aplicación ni sustituye la ejecución normal; se usó porque `runserver` exige una base alcanzable al arrancar. Los tres procesos se cerraron al terminar y los puertos 8000/1234/5173 quedaron libres. La verificación final de cierre de sesión lo reejecutó con los mismos 6 resultados.
+
+#### Intento con `runserver`
+
+- `manage.py runserver 127.0.0.1:8000 --noreload` **no llegó a abrir el puerto**: Django ejecuta `check_migrations()` al iniciar y falló con `django.db.utils.OperationalError` al intentar conectarse a `127.0.0.1:5432` (hay un servicio `postgres.exe` local escuchando en 5432 que no ofrece SSL, la URL por defecto exige `sslmode=require` y no hay credenciales de la aplicación).
+- Este es el comportamiento esperado sin Neon. No se parcheó Django para saltarlo; la verificación real de arranque queda pendiente al completar `.env` con Neon.
+
+## 4. Cobertura por niveles (ERS §16)
+
+| Nivel | Alcance | Estado |
+|---|---|---|
+| L1 — Yjs puro | Semántica CRDT, updates duplicados/fuera de orden | No iniciado (Etapas 3–4); la prueba base de sincronización no es L1 |
+| L2 — Hocuspocus real | Auth, readOnly, awareness, persistencia, proyección, revocación, epoch | No iniciado (Etapa 4); solo existe la sincronización básica sin auth/persistencia |
+| L3 — API y contrato | DRF, permisos, tokens, C1–C4 | No iniciado (Etapas 2 y 4); la base solo prueba health |
+| L4 — E2E navegador | Playwright, IndexedDB, service worker, dos contextos | No iniciado (Etapas 3–6) |
+| L5 — Operación | Reinicios ordenado/abrupto, suspensión de Neon, cuotas | No iniciado (Etapas 4, 6 y 10) |
+
+Los 26 escenarios de concurrencia y las pruebas de seguridad están diseñados en [COLLABORATION.md](COLLABORATION.md) §14 y ERS §16.2/§10.4; ninguno está automatizado todavía.
+
+## 5. Pruebas pendientes al cerrar la Etapa 1 (Neon)
+
+Al disponer de credenciales de Neon:
+
+1. Ejecutar `manage.py migrate` y verificar que usa `DATABASE_URL_DIRECT` (tabla `django_migrations` creada en la rama `dev`).
+2. Arrancar `manage.py runserver 127.0.0.1:8000` y comprobar:
+   - `GET /api/v1/health/` → `200`.
+   - `GET /api/v1/health/ready/` → `200 {"status":"ok","service":"api","database":"ok"}`.
+3. Verificar que con `DATABASE_URL` apuntando a un host inaccesible, readiness devuelve `503` sin afectar liveness.
+4. Crear y probar el rol restringido `coopedocs_collab` en la rama correspondiente (los `GRANT` se definirán con el esquema de Etapa 2/4).
+5. Registrar aquí y en `docs/PROJECT_PROGRESS.md` los comandos, salidas y fecha.
+
+## 6. Limitaciones y criterios
+
+- No hay credenciales de Neon en el entorno; no se probó conexión real, pooler, SSL, migraciones, ramas `dev`/`test` ni rol restringido.
+- No hay Docker ni `psql`/`pg_dump`/`pg_restore`; el `postgres.exe` local en 5432 no está configurado para la app (sin SSL y sin credenciales conocidas).
+- Las pruebas del backend mockean la base; las del frontend mockean `fetch`; la prueba de colaboración no cubre autenticación ni persistencia.
+- El build y lint de frontend/colaboración validan TypeScript y empaquetado, no comportamiento en navegador real.
+- No se usan secretos reales en pruebas; los ejemplos de URL en `tests/test_settings.py` son ficticios (`ep-example...`).
+- No se registran resultados sin haber ejecutado el comando correspondiente; cualquier nueva prueba debe añadir fecha, comando y salida real.

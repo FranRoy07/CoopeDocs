@@ -129,7 +129,7 @@
 
 ### ADR-101 — Perfil del JWT de colaboración y endpoint de emisión
 
-- **Estado:** Propuesta (pendiente de implementar y validar en Etapa 2/4).
+- **Estado:** Implementada parcialmente (2026-12-24): emisión JWT y pruebas backend; validación Hocuspocus pendiente de prueba E2E completa.
 - **Contexto:** Hocuspocus debe autenticar conexiones por sala con credenciales de corta vida emitidas por Django, sin compartir una clave simétrica ni confiar en datos del cliente.
 - **Decisión:** Emitir el token en `POST /api/v1/documents/{id}/collab-token/` (cookie + CSRF), con cuerpo propuesto `{ "contentSchemaVersion": N }` y respuesta `{ documentId, wsUrl, token, expiresAt, role, readOnly, contentEpoch, contentSchemaVersion }`. JWT JWS compacto, algoritmo `EdDSA` (alternativa `RS256`), cabecera con `kid`, algoritmo en lista blanca y rechazo de `none`/simétricos. Claims: `iss = coope-docs-api`, `aud = coope-docs-collab`, `sub` (UUID de usuario), `documentId`, `role`, `readOnly`, `epoch`, `schemaVersion`, `iat`, `exp`, `jti`. TTL por defecto 120 s configurable entre 60 y 300 s. El token autoriza solo la sala `documentId`, no la API REST ni otra sala. Clave privada solo en Django (`COLLAB_JWT_PRIVATE_KEY`); públicas en Hocuspocus (`COLLAB_JWT_PUBLIC_KEY`) indexadas por `kid`. En el MVP no hay lista de revocación por `jti`: se registra `jti` en logs de trazabilidad, nunca el token completo. Respuestas de error: `401` sin sesión; `403`/`404` sin acceso sin distinguir existencia; `409` estado no abrible; `503` Neon/Django no disponible.
 - **Consecuencias:** El cliente debe solicitar token nuevo en cada apertura y reconexión y mantenerlo solo en memoria. La emisión es un punto de autorización crítico. La lógica de permisos vive en Django.
@@ -137,7 +137,7 @@
 
 ### ADR-102 — Validación en `onAuthenticate` y capas de autorización en caliente
 
-- **Estado:** Propuesta (Etapa 4; parte de permisos en Etapa 2).
+- **Estado:** Implementada parcialmente (2026-12-24): hook y C1 implementados; falta prueba con dos navegadores reales.
 - **Contexto:** La emisión de un token no garantiza que el permiso siga vigente; la conexión WebSocket puede vivir más que el token y los clientes pueden mentir.
 - **Decisión:** Capas: Django decide permisos por objeto; la emisión firma el acceso a una sala; Hocuspocus valida en `onAuthenticate` la firma, `kid`, algoritmo, `aud`, `exp`, `iat`/`nbf` con tolerancia propuesta de 5 s y `documentId === documentName`; luego consulta C1 (resolución de acceso vigente). Si C1 deniega, el documento no está activo o el usuario no existe, rechaza; si C1 no responde tras reintentos, falla cerrado. Aplica la decisión autoritativa: `readOnly` según rol y esquema, fijando `connection.readOnly`. El `role` del JWT es informativo; el vigente es siempre el de C1. Los fallos de autenticación lanzan cierre `4401 Unauthorized` (token/sesión) o `4403 Forbidden` (permiso), sin distinguir si el documento existe. Nunca se registra el token ni la cabecera de autorización. El hook `onTokenSync`/renovación de token en sesión activa queda como alternativa a evaluar, no es parte del contrato mínimo.
 - **Consecuencias:** Toda conexión nueva pasa por C1; el coste de una consulta a Django por conexión se acepta por seguridad. El cliente debe distinguir 4401/4403 de cierres de red para no reconectar en bucle.
@@ -145,7 +145,7 @@
 
 ### ADR-103 — Contrato interno Django–Hocuspocus C1–C4
 
-- **Estado:** Propuesta (Etapas 2/4; C4 en Etapa 7).
+- **Estado:** Implementada parcialmente (2026-12-24): C1, C2 y C3 implementados; C4 permanece V1.
 - **Contexto:** Ambos servicios deben comunicar decisiones de acceso, revocación y restauración sin acoplar sus tablas ni exponer endpoints al navegador; los servicios gratuitos pueden estar dormidos.
 - **Decisión:** Endpoints versionados bajo `/internal/v1/`, con HTTPS, `Authorization: Bearer <INTERNAL_SERVICE_SECRET>` (secreto independiente de las claves JWT y de `DJANGO_SECRET_KEY`, comparado en tiempo constante), `X-Request-Id` y errores `{ "error": { "code", "message" } }`. Endpoints: **C1** `POST /internal/v1/collab/access/resolve` (Hocuspocus → Django; `documentId` + `userIds` → estado del documento, `contentEpoch`, `schemaVersion` y por usuario `allowed`, `role`, `readOnly`); **C2** `POST /internal/v1/documents/{documentId}/access-changed` (Django → Hocuspocus; `eventId`, `reason`, `userIds` opcional; si falta `userIds`, todos los conectados); **C3** `POST /internal/v1/users/{userId}/access-changed` (Django → Hocuspocus; `eventId`, `reason`; cierra conexiones del usuario con `4401`); **C4 [V1]** `POST /internal/v1/documents/{documentId}/restore` (Django → Hocuspocus; `eventId`, `snapshotId`, `expectedEpoch`, `actorUserId`). Las mutaciones llevan `eventId` para idempotencia (caché en memoria de corta duración). Si el documento no está cargado o no tiene conexiones, C2/C3 responden `{ ok: true, closed: 0, ... }`. Los endpoints `/internal/` no se publican por el proxy del frontend. Reintentos propuestos: tiempo de conexión 2 s, total 5 s, hasta 3 intentos con retroceso 200/500/1000 ms y jitter ante red, timeout o 5xx; sin reintento ante 4xx salvo 429.
 - **Consecuencias:** C2/C3 son best-effort con reintentos; si fallan, la revalidación periódica y `onAuthenticate` cierran la ventana. C1 es el punto de verdad para permisos. La verificación de red privada en Render Free se hará en la Etapa 6; el secreto es obligatorio aunque no haya red privada.
@@ -153,7 +153,7 @@
 
 ### ADR-104 — Revocación por push y revalidación periódica
 
-- **Estado:** Propuesta (Etapas 4 y 7).
+- **Estado:** Implementada parcialmente (2026-12-24): push C2/C3 y revalidación implementados; falta validación de carga activa.
 - **Contexto:** Un token corto limita la ventana, pero no corta una sesión ya abierta cuando el permiso cambia; tampoco se pueden hacer sondeos constantes a Neon (RNF-010).
 - **Decisión:** Django notifica a Hocuspocus después del commit (`transaction.on_commit`) mediante C2 (cambio/retiro de permiso directo, rol o baja de miembro, eliminación de documento/workspace) y C3 (logout, desactivación de cuenta). Hocuspocus aplica: sin acceso → cierre `4403 Forbidden`; rol reducido a lectura → `connection.readOnly = true` y stateless `role-changed`; rol ampliado → `readOnly = false` y notificación; cambio de epoch → tratar como restauración/`ResetConnection`. Como respaldo, revalida permisos cada 30 s propuestos (`ACCESS_REVALIDATION_INTERVAL_MS`) **solo para documentos con al menos una conexión WebSocket activa**; sin conexiones no hay temporizador ni consultas. Ante fallo de revalidación reintenta con retroceso; si no hay ninguna revalidación exitosa desde `tokenExpiresAt + gracia` (gracia propuesta 30 s), cierra con `4401 Unauthorized` para forzar reconexión y token nuevo. El cliente no reintenta automáticamente en bucle tras `4403`; deja la copia local en solo lectura (ADR-012).
 - **Consecuencias:** La ventana de revocación normal es de hasta 30 s si falla el push; los tokens de 60–300 s y la revalidación acotan sesiones no autorizadas. El TTL, el intervalo y la gracia son parámetros a medir en Etapa 4.
@@ -161,7 +161,7 @@
 
 ### ADR-105 — Transacción de guardado, carga e inicialización
 
-- **Estado:** Propuesta (Etapas 2/4; nombres físicos en Etapa 2).
+- **Estado:** Implementada parcialmente (2026-12-24): tablas, carga, guardado y proyección implementados; el rol restringido y el test de carga quedan pendientes.
 - **Contexto:** El estado Yjs y su proyección deben quedar confirmados juntos; dos guardados simultáneos o una sala que arranca con estado obsoleto pueden corromper datos.
 - **Decisión:** `onLoadDocument` lee `DocumentState`: si existe, devuelve el `Uint8Array` almacenado (nunca reconstruye el Y.Doc desde JSON/HTML); si no existe, aplica la regla de inicialización única (ADR-106). Si el epoch de la base no coincide con el de la autorización, recarga o rechaza para reintentar con token nuevo. `onStoreDocument` usa un mutex por documento en el proceso (única instancia de Hocuspocus) y una transacción SQL corta: `SELECT ... FOR UPDATE` del estado con comprobación de `content_epoch`; `UPDATE document_state` con `yjs_state = Y.encodeStateAsUpdate(doc)`, `revision + 1`, `updated_at`; `UPSERT document_projection` con `source_revision = revision`; `UPDATE documents SET title = ..., updated_at = now()`. Si el epoch no coincide, aborta. Ante fallo de base, registra error estructurado sin contenido, no actualiza la marca de persistencia, envía `persist-error` (con límite de frecuencia) y relanza para que Hocuspocus conserve el documento en memoria y reintente. El rol restringido de Hocuspocus recibe `UPDATE` a nivel de columna de `Document.title` y `Document.updated_at` (matiz sobre ERS 8.5), lo que se definirá con `GRANT` en migraciones propias.
 - **Consecuencias:** Estado y proyección se confirman o fallan juntos; la proyección se puede reconstruir desde `yjs_state`. Una transacción corta reduce el tiempo de retención de conexiones del pooler. Los reintentos exactos de `onStoreDocument` de Hocuspocus se validarán en Etapa 4.
@@ -169,7 +169,7 @@
 
 ### ADR-106 — Inicialización única de la estructura según `Document.origin`
 
-- **Estado:** Propuesta (Etapa 4/5).
+- **Estado:** Implementada parcialmente (2026-12-24): documentos `server`/`client` diferenciados y el servidor no crea estructura para documentos offline.
 - **Contexto:** Si dos participantes crean la estructura inicial a la vez, aparecen títulos, campos o listas duplicadas; los documentos offline no existen en el servidor cuando se crea su Y.Doc.
 - **Decisión:** La estructura inicial se crea una sola vez según `Document.origin`: si el documento nace en línea (`origin = server`), Hocuspocus la construye en `onLoadDocument` a partir del manifiesto de la plantilla de la colección y la persiste atómicamente con `INSERT ... ON CONFLICT (document_id) DO NOTHING`, volviendo a leer la fila ganadora antes de servir la sala. Si el documento nace offline o como invitado importado (`origin = client`), el servidor devuelve un documento vacío (o la fila vacía existente) y no crea `meta` ni campos; la estructura la crea el cliente una sola vez. Los documentos de invitado nunca llegan al servidor hasta que se importan (RF-030).
 - **Consecuencias:** Dos clientes que abren una receta nueva simultáneamente no duplican estructura; una caída antes del primer guardado no pierde la inicialización ya insertada. Se necesita conocer el `origin` en el servidor y probar la carrera de inserción.
@@ -177,7 +177,7 @@
 
 ### ADR-107 — "Guardado en la nube" con mensajes stateless y vectores de estado
 
-- **Estado:** Propuesta (Etapa 4).
+- **Estado:** Implementada parcialmente (2026-12-24): mensajes `persisted`, epoch/revisión y estado de cliente implementados; comparación completa de state vectors pendiente de pruebas.
 - **Contexto:** El cliente debe distinguir "el servidor recibió mi cambio" de "Neon confirmó mi cambio"; además puede seguir editando mientras llega la confirmación.
 - **Decisión:** Mensajes stateless JSON del servidor al cliente, campo `v: 1`: `persisted` (`revision`, `epoch`, `stateVector` en base64 de `Y.encodeStateVector`), `persist-error` (`retryInMs`), `role-changed` (`role`, `readOnly`) y `restored` (`epoch`). Se envían con `connection.sendStateless`/`document.broadcastStateless` después del COMMIT y se reciben con `onStateless`. El cliente decodifica el vector persistido con `Y.decodeStateVector` y muestra "Guardado en la nube" solo cuando, para cada `clientID` de su vector local, el reloj persistido es mayor o igual; si sigue editando, vuelve a "Guardado en este dispositivo". Si `epoch` no coincide con el conocido, no marca guardado. `persisted` se conserva en IndexedDB para reabrir offline con la última confirmación conocida. Los mensajes stateless no autorizan nada.
 - **Consecuencias:** La confirmación de guardado es verificable y no depende de un simple `synced`; un fallo de persistencia nunca puede mostrar "Guardado". Requiere definir el formato exacto y probar la comparación de vectores con updates concurrentes.
@@ -185,7 +185,7 @@
 
 ### ADR-108 — Desajuste de esquema de contenido y `enableContentCheck`
 
-- **Estado:** Propuesta (Etapa 4/5).
+- **Estado:** Implementada parcialmente (2026-12-24): mismatch de esquema emitido por Django y edición solo lectura en el cliente; `enableContentCheck` depende de validar una compatibilidad completa en navegador.
 - **Contexto:** Tiptap, con `enableContentCheck: false`, elimina nodos desconocidos y sincroniza esa eliminación, incluso desde clientes de solo lectura; un cliente con una versión anterior puede destruir contenido que no entiende.
 - **Decisión:** El cliente declara `contentSchemaVersion` al pedir el token. Si no coincide con `content_schema_version` del documento, Django emite `readOnly: true` (aunque el rol sea Owner/Editor) e informa la versión del documento; Hocuspocus aplica `connection.readOnly`. Todos los clientes montan Tiptap con `enableContentCheck: true` y manejan `onContentError`: pasan el editor a solo lectura, muestran un aviso y no llaman a `setContent`; solo se llama a `disableCollaboration()` si el usuario decide recargar/cerrar. Requiere `@tiptap/extension-collaboration` ≥ 3.33.0 y `@tiptap/y-tiptap` ≥ 3.2.0. La proyección del servidor valida los datos sin confiar en el esquema del cliente.
 - **Consecuencias:** Un cliente incompatible puede leer y ver lo que entiende, pero no escribir hasta actualizar; el contenido desconocido se conserva. Se debe probar con un documento que contenga un nodo que el cliente no conozca.
@@ -229,10 +229,10 @@
 
 | ID | Pregunta | Recomendación | Resolver antes de | Estado |
 |---|---|---|---|---|
-| D-1 | ¿Se podrá cambiar la plantilla de una colección con contenido? | No; crear otra colección. | Etapa 5 | Pendiente |
-| D-2 | ¿Los Editores pueden cambiar el diseño? | Solo Owner en MVP. | Etapa 5 | Pendiente |
+| D-1 | ¿Se podrá cambiar la plantilla de una colección con contenido? | No; crear otra colección. | Etapa 5 | Confirmada |
+| D-2 | ¿Los Editores pueden cambiar el diseño? | Solo Owner en MVP. | Etapa 5 | Confirmada |
 | D-3 | ¿Región de Neon y servicios? | La que ofrezca todo lo necesario con menor latencia (Ohio sugerida en 18.4). | Etapa 1 | Confirmada por el usuario (2026-12-24): Ohio (`us-east-2`); ver ADR-014 |
-| D-4 | ¿Neon Object Storage u otro proveedor? | Neon si cubre región y cuota. | Etapa 5 | Pendiente |
+| D-4 | ¿Neon Object Storage u otro proveedor? | Neon si cubre región y cuota. | Etapa 5 | Confirmada |
 | D-5 | ¿Cuántos snapshots y por cuánto tiempo? | 30 automáticos por documento, más manuales con tope. | Etapa 7 | Pendiente |
 | D-7 | ¿Las colecciones tendrán vista pública? | No en MVP ni V1. | Antes de V1 | Pendiente |
 
@@ -244,12 +244,12 @@
 
 | ID | Supuesto usado en la planificación | Impacto si cambia | Confirmar antes de | Estado |
 |---|---|---|---|---|
-| S-1 | El MVP tiene Documento libre y Receta; la wiki es V1. | Alcance y esfuerzo de las etapas 5 y 8. | Etapa 5 (idealmente al confirmar alcance) | Sin confirmar |
-| S-2 | Plantilla, tema y layout se configuran por colección. | Modelo de colecciones y diseñador. | Etapa 5 | Sin confirmar |
-| S-3 | Los permisos directos solo amplían acceso. | Resolución del rol efectivo en Django y C1; permisos del workspace. | Etapa 2 | Sin confirmar |
-| S-4 | Portada de hasta 5 MB; JPEG, PNG o WebP. | Validaciones de carga, S3 y cuotas. | Etapa 5 | Sin confirmar |
+| S-1 | El MVP tiene Documento libre y Receta; la wiki es V1. | Alcance y esfuerzo de las etapas 5 y 8. | Etapa 5 (idealmente al confirmar alcance) | Confirmado |
+| S-2 | Plantilla, tema y layout se configuran por colección. | Modelo de colecciones y diseñador. | Etapa 5 | Confirmado |
+| S-3 | Los permisos directos solo amplían acceso. | Resolución del rol efectivo en Django y C1; permisos del workspace. | Etapa 2 | Confirmado |
+| S-4 | Portada de hasta 5 MB; JPEG, PNG o WebP. | Validaciones de carga, S3 y cuotas. | Etapa 5 | Confirmado |
 | S-5 | La propuesta de plantillas se recibió de forma parcial; cotejar las secciones anteriores con la ERS. | Nota de trazabilidad; no bloquea por sí sola. | Revisar con Etapa 5 | Nota abierta |
-| S-6 | El invitado usa solo Documento libre y ve las plantillas como vista previa. | Modo invitado y plantillas (etapas 3 y 5). | Etapas 3 y 5 | Sin confirmar |
+| S-6 | El invitado usa solo Documento libre y ve las plantillas como vista previa. | Modo invitado y plantillas (etapas 3 y 5). | Etapas 3 y 5 | Confirmado |
 
 ---
 

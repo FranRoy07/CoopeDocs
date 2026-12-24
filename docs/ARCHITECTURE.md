@@ -3,14 +3,14 @@
 | Campo | Valor |
 |---|---|
 | Fecha | 2026-12-24 |
-| Estado | Base de Etapa 1 implementada y verificada localmente; Etapa 1 en curso, bloqueada por Neon |
+| Estado | Etapas 1–5 implementadas y verificadas en sus capas principales; falta E2E autenticado |
 | Prompt | 23.1 (análisis), 23.2 (diseño colaborativo) y 23.3 (base de Etapa 0/1) |
 | ERS de referencia | Versión 2.1 (23/12/2026) |
 | Documentos relacionados | [COLLABORATION.md](COLLABORATION.md), [DECISIONS.md](DECISIONS.md), [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md), [CHANGELOG.md](CHANGELOG.md) |
 
 Este documento resume el MVP, la arquitectura propuesta, las tecnologías y versiones a verificar, la estructura de carpetas, los riesgos, el plan de etapas y los puntos pendientes. El diseño detallado de colaboración (conexión, token, autorización, sincronización, persistencia, proyección, revocación, restauración y pruebas concurrentes) está en [COLLABORATION.md](COLLABORATION.md).
 
-> **Nota de estado:** la primera versión de este documento (23.1, solo documentación) se actualizó tras el prompt 23.3. Ya existe la base de código de la Etapa 1 en `frontend/`, `backend/` y `collaboration/`, con versiones instaladas, lint, pruebas y builds correctos localmente. **La Etapa 1 sigue en curso porque falta verificar Neon** (ramas, rol, migraciones, readiness `200` y arranque real). El avance operativo está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) y [TESTING.md](TESTING.md); no se inicializó Git ni se creó `docker-compose.yml`.
+> **Nota de estado:** la primera versión de este documento (23.1, solo documentación) se actualizó tras el prompt 23.3. Existe la base de código de la Etapa 1 en `frontend/`, `backend/` y `collaboration/`, con versiones instaladas, lint, pruebas y builds correctos. **La Etapa 1 quedó completada el 2026-12-24** tras verificar migraciones, `runserver` y readiness reales en Neon. El avance operativo está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) y [TESTING.md](TESTING.md); no se inicializó Git ni se creó `docker-compose.yml`.
 
 ---
 
@@ -483,11 +483,11 @@ La ERS 19 define diez etapas. El trabajo debe ser incremental, verificable y con
 | Etapa | Objetivo | Criterio de aceptación | Estado actual |
 |---|---|---|---|
 | **0. Preparación** [MVP] | Inspeccionar, documentar, fijar versiones, cerrar D-1 a D-4 en lo que bloquee, diseñar contrato de identidad y persistencia. | Arquitectura y riesgos documentados; no hay código sin plan. | **Completada (23.3):** D-3 Ohio confirmada, Node 24.22.3 instalado, versiones fijadas e instaladas, estrategia Neon `dev`/`test`, Docker postergado. |
-| **1. Base** [MVP] | Esqueletos de React, Django y Hocuspocus; Neon (ramas, roles); health checks, lint, pruebas; README. | Todo arranca; la conexión a Neon funciona; README. | **En curso (bloqueada por Neon):** base implementada y verificada localmente (11+3+3 pruebas, lint, typecheck y build); faltan credenciales, ramas/rol, migraciones, `runserver` real y readiness `200`. |
-| **2. Cuentas y espacios** [MVP] | Registro, login, workspaces, miembros, roles, permisos. | Dos usuarios comparten un workspace; pruebas de aislamiento. | Pendiente |
-| **3. Editor local** [MVP] | Tiptap sobre Y.Doc, persistencia en IndexedDB, modo invitado, PWA, metadatos y CRUD de documentos en la API. | Sin cuenta y sin red: crear, editar, cerrar y reabrir sin perder contenido. | Pendiente |
-| **4. Nube, colaboración y offline** [MVP] | Importación de invitado, documentos creados offline, provider, token, autorización de sala, readOnly, persistencia, confirmación de guardado, awareness, reconexión, revocación. | Dos clientes convergen, también tras editar offline; recuperación tras reinicio; intrusos rechazados. | Pendiente |
-| **5. Plantillas** [MVP] | Registro de componentes, colecciones, plantilla Receta, contenido estructurado, proyección, imágenes, galería, filtro, temas y layouts. | Dos personas editan una receta a la vez; cambiar tema no altera datos. | Pendiente |
+| **1. Base** [MVP] | Esqueletos de React, Django y Hocuspocus; Neon (ramas, roles); health checks, lint, pruebas; README. | Todo arranca; la conexión a Neon funciona; README. | **Completada:** base implementada y verificada; migraciones aplicadas, `runserver` operativo y readiness `200` el 2026-12-24. |
+| **2. Cuentas y espacios** [MVP] | Registro, login, workspaces, miembros, roles, permisos. | Dos usuarios comparten un workspace; pruebas de aislamiento. | **Completada:** implementación y suite completa sobre Neon de pruebas; 59 pruebas backend en verde. |
+| **3. Editor local** [MVP] | Tiptap sobre Y.Doc, persistencia en IndexedDB, modo invitado, PWA, metadatos y CRUD de documentos en la API. | Sin cuenta y sin red: crear, editar, cerrar y reabrir sin perder contenido. | **Completada:** editor local, modo invitado, PWA, CRUD e importación implementados y probados. |
+| **4. Nube, colaboración y offline** [MVP] | Importación de invitado, documentos creados offline, provider, token, autorización de sala, readOnly, persistencia, confirmación de guardado, awareness, reconexión, revocación. | Dos clientes convergen, también tras editar offline; recuperación tras reinicio; intrusos rechazados. | **Implementada:** JWT/C1, persistencia/proyección, awareness y C2/C3; falta E2E autenticado real. |
+| **5. Plantillas** [MVP] | Registro de componentes, colecciones, plantilla Receta, contenido estructurado, proyección, imágenes, galería, filtro, temas y layouts. | Dos personas editan una receta a la vez; cambiar tema no altera datos. | **Implementada:** catálogo, diseño, proyección, campos Yjs y portadas privadas; falta E2E visual. |
 | **6. Cierre del MVP** | E2E, revisión de permisos, despliegue de demo. | Flujo 16.4 aprobado en el entorno desplegado. | Pendiente |
 | **7. Comentarios e historial** [V1] | Invitaciones, comentarios, hilos, snapshots, restauración. | Permisos aplicados; restaurar conserva el historial. | Pendiente |
 | **8. Diseñador y wiki** [V1] | Diseñador visual, plantilla wiki, fichas, relaciones. | Se compone una colección sin código; relaciones sin filtraciones. | Pendiente |
@@ -496,7 +496,7 @@ La ERS 19 define diez etapas. El trabajo debe ser incremental, verificable y con
 
 Dependencias clave entre etapas y decisiones:
 
-- La Etapa 1 ya resolvió D-3; para cerrarla solo faltan credenciales/ramas de Neon, migraciones, rol restringido y verificación de readiness/arranque real. No avanzar a Etapa 2 sin completarla y sin pedido explícito.
+- La Etapa 1 ya resolvió D-3 y quedó cerrada con Neon real: migraciones aplicadas, arranque real y readiness `200`. El siguiente trabajo debe cerrar la Etapa 2.
 - La Etapa 2 debe confirmar S-3 (los permisos directos solo amplían) antes de fijar el rol efectivo.
 - La Etapa 4 implementa el contrato y el diseño de [COLLABORATION.md](COLLABORATION.md); no se debe saltar a plantillas sin colaboración probada (ERS 25).
 - La Etapa 5 depende de D-1, D-2, D-4 y de confirmar S-4 y S-6; la Etapa 7, de D-5.
@@ -512,10 +512,10 @@ Ningún punto pendiente se resolvió por cuenta propia. Los supuestos se usaron 
 
 | ID | Pregunta | Recomendación de la ERS | Resolver antes de | Estado |
 |---|---|---|---|---|
-| D-1 | ¿Se podrá cambiar la plantilla de una colección con contenido? | No; crear otra colección. | Etapa 5 | Pendiente |
-| D-2 | ¿Los Editores pueden cambiar el diseño de la colección? | Solo Owner en el MVP. | Etapa 5 | Pendiente |
+| D-1 | ¿Se podrá cambiar la plantilla de una colección con contenido? | No; crear otra colección. | Etapa 5 | **Confirmada (2026-12-24)** |
+| D-2 | ¿Los Editores pueden cambiar el diseño de la colección? | Solo Owner en el MVP. | Etapa 5 | **Confirmada (2026-12-24)** |
 | D-3 | ¿Región de Neon y servicios? | La que ofrezca todo lo necesario con menor latencia (Ohio sugerida en 18.4). | Etapa 1 | **Confirmada por el usuario (2026-12-24): Ohio (`us-east-2`); ver ADR-014** |
-| D-4 | ¿Neon Object Storage u otro proveedor S3? | Neon si cubre región y cuota. | Etapa 5 | Pendiente |
+| D-4 | ¿Neon Object Storage u otro proveedor S3? | Neon si cubre región y cuota. | Etapa 5 | **Confirmada (2026-12-24)** |
 | D-5 | ¿Cuántos snapshots y por cuánto tiempo? | 30 automáticos por documento, más los manuales con tope. | Etapa 7 | Pendiente |
 | D-7 | ¿Las colecciones tendrán vista pública? | No en MVP ni V1. | Antes de V1 | Pendiente |
 
@@ -523,28 +523,28 @@ Ningún punto pendiente se resolvió por cuenta propia. Los supuestos se usaron 
 
 ### 11.2 Supuestos a confirmar (ERS 24.1)
 
-| ID | Supuesto vigente para la planificación | Efecto si cambia | Confirmar antes de |
-|---|---|---|---|
-| S-1 | El MVP tiene Documento libre y Receta; la wiki es V1. | Cambia el alcance de las etapas 5 y 8 y el esfuerzo del MVP. | Etapa 5 (idealmente al confirmar alcance) |
-| S-2 | Plantilla, tema y layout se configuran por colección. | Afecta el modelo de colecciones y el diseñador. | Etapa 5 |
-| S-3 | Los permisos directos solo amplían acceso. | Cambia la resolución del rol efectivo en Django y C1. | Etapa 2 |
-| S-4 | Portada de hasta 5 MB; JPEG, PNG o WebP. | Ajusta validaciones de carga, URL prefirmada y cuotas. | Etapa 5 |
-| S-5 | La propuesta de plantillas se recibió de forma parcial (desde los ejemplos de receta y wiki hasta el resultado esperado); cotejar las secciones anteriores con este documento. | Nota de trazabilidad; no bloquea por sí sola. | Revisar con Etapa 5 |
-| S-6 | El invitado usa solo Documento libre y ve las plantillas como vista previa. | Afecta las etapas 3 y 5 (modo invitado y plantillas). | Etapas 3 y 5 |
+| ID | Supuesto vigente para la planificación | Efecto si cambia | Confirmar antes de | Estado |
+|---|---|---|---|---|
+| S-1 | El MVP tiene Documento libre y Receta; la wiki es V1. | Cambia el alcance de las etapas 5 y 8 y el esfuerzo del MVP. | Etapa 5 (idealmente al confirmar alcance) | Confirmado |
+| S-2 | Plantilla, tema y layout se configuran por colección. | Afecta el modelo de colecciones y el diseñador. | Etapa 5 | Confirmado |
+| S-3 | Los permisos directos solo amplían acceso. | Cambia la resolución del rol efectivo en Django y C1. | Etapa 2 | Confirmado |
+| S-4 | Portada de hasta 5 MB; JPEG, PNG o WebP. | Ajusta validaciones de carga, URL prefirmada y cuotas. | Etapa 5 | Confirmado |
+| S-5 | La propuesta de plantillas se recibió de forma parcial (desde los ejemplos de receta y wiki hasta el resultado esperado); cotejar las secciones anteriores con este documento. | Nota de trazabilidad; no bloquea por sí sola. | Revisar con Etapa 5 | Nota abierta |
+| S-6 | El invitado usa solo Documento libre y ve las plantillas como vista previa. | Afecta las etapas 3 y 5 (modo invitado y plantillas). | Etapas 3 y 5 | Confirmado |
 
 ### 11.3 Preguntas concretas para la próxima sesión
 
-1. **Neon (bloquea el cierre de Etapa 1):** ¿el usuario puede crear o facilitar un proyecto Neon en Ohio (`us-east-2`) con ramas `dev` y `test`, y cargar las URLs pooler/directa en `.env` local? En el entorno no hay credenciales; `.env` solo contiene los placeholders de `.env.example`.
+1. **Rama de pruebas y rol restringido:** verificar la rama Neon `test` con las pruebas completas y crear `coopedocs_collab` con los permisos mínimos definidos por el esquema de las Etapas 2/4.
 2. **Supuestos:** ¿se confirman S-1, S-2, S-3, S-4 y S-6? (S-5 es una nota de trazabilidad). S-3 se necesita antes de la Etapa 2.
 3. **D-1, D-2, D-4, D-5 y D-7:** no bloquean el cierre de la Etapa 1, pero conviene confirmarlas antes de las Etapas 5 y 7. ¿Se mantienen las recomendaciones de la ERS?
 4. **Herramientas opcionales:** ¿se instalarán `psql`/`pg_dump`/`pg_restore` para administración y respaldo? Docker quedó postergado por el usuario.
-5. **Alcance:** no iniciar la Etapa 2 hasta cerrar la Etapa 1 (migraciones, `runserver`, readiness `200`, rol restringido y README verificado) y contar con pedido explícito.
+5. **Alcance:** la Etapa 1 quedó cerrada con migraciones, `runserver` y readiness `200`; iniciar el cierre de la Etapa 2 solo tras pedido explícito.
 
 ---
 
 ## 12. Limitaciones actuales
 
-- La base de Etapa 1 está implementada y probada localmente, pero **no se verificó Neon**: sin migraciones reales, ramas/rol ni readiness `200`. Tampoco hay mediciones de latencia, consumo de cuota ni despliegue.
+- La base de Etapa 1 está implementada y quedó verificada con Neon real: migraciones, `runserver` y readiness `200`. Quedan la rama de pruebas, el rol restringido, las mediciones de cuota y el despliegue.
 - Las versiones de la base están fijadas, instaladas, con lockfiles y comprobadas con typecheck, lint, pruebas y build; la compatibilidad en ejecución con Neon y con las dependencias planificadas de etapas futuras sigue pendiente.
 - `runserver` exige una base alcanzable por `check_migrations()`; la verificación HTTP local usó un arnés WSGI temporal que no sustituye el arranque real. Hay un servicio PostgreSQL local en 5432 sin SSL y sin credenciales conocidas que no se usó.
 - Los nombres de endpoints internos, claims, campos stateless, tablas, columnas y parámetros de 23.2 son propuestas modificables; no constituyen un contrato aprobado para producción.

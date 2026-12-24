@@ -1,3 +1,4 @@
+from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import APIException, PermissionDenied
@@ -20,6 +21,18 @@ class CsrfSessionAuthentication(SessionAuthentication):
             super().enforce_csrf(request)
         except PermissionDenied as exc:
             raise CsrfFailure() from exc
+
+
+class CsrfSessionAuthenticationScheme(OpenApiAuthenticationExtension):
+    target_class = "config.authentication.CsrfSessionAuthentication"
+    name = "cookieAuth"
+
+    def get_security_definition(self, auto_schema):
+        return {
+            "type": "apiKey",
+            "in": "cookie",
+            "name": "sessionid",
+        }
 
 
 def enforce_csrf(request) -> None:

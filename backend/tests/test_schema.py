@@ -5,7 +5,10 @@ pytestmark = pytest.mark.django_db
 
 
 def test_openapi_schema_exposes_stage_two_endpoints(api_client):
-    response = api_client.get("/api/v1/schema/")
+    response = api_client.get(
+        "/api/v1/schema/",
+        HTTP_ACCEPT="application/json",
+    )
 
     assert response.status_code == 200
     schema = response.json()

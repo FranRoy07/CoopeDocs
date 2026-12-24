@@ -1,3 +1,4 @@
+from apps.documents.views import CollabAccessResolveView, CollabPersistView
 from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
@@ -11,6 +12,17 @@ urlpatterns = [
     path("api/v1/health/ready/", health_readiness, name="health-readiness"),
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/workspaces/", include("apps.workspaces.urls")),
+    path("api/v1/", include("apps.documents.urls")),
+    path(
+        "internal/v1/collab/access/resolve",
+        CollabAccessResolveView.as_view(),
+        name="internal-collab-access-resolve",
+    ),
+    path(
+        "internal/v1/documents/<uuid:document_id>/state",
+        CollabPersistView.as_view(),
+        name="internal-collab-persist-state",
+    ),
     path(
         "api/v1/schema/",
         SpectacularAPIView.as_view(

@@ -1,6 +1,10 @@
+import uuid
+
 from config.authentication import enforce_csrf
+from config.collaboration import notify_collaboration
 from config.throttling import AuthRateThrottle
 from django.contrib.auth import authenticate, login, logout
+from django.db import transaction
 from django.middleware.csrf import get_token, rotate_token
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -91,8 +95,18 @@ class LogoutView(APIView):
     @extend_schema(tags=["auth"], request=None, responses={200: CsrfTokenSerializer})
     def post(self, request):
         enforce_csrf(request)
+        user_id = request.user.id
         logout(request)
         rotate_token(request)
+        transaction.on_commit(
+            lambda: notify_collaboration(
+                f"/internal/v1/users/{user_id}/access-changed",
+                {
+                    "eventId": str(uuid.uuid4()),
+                    "reason": "logout",
+                },
+            )
+        )
         return Response({"csrf_token": get_token(request)})
 
 

@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "apps.accounts",
     "apps.workspaces",
+    "apps.documents",
 ]
 
 AUTH_USER_MODEL = "accounts.User"

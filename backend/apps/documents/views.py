@@ -1,0 +1,701 @@
+import base64
+import binascii
+import hmac
+import os
+import uuid
+
+import boto3
+from botocore.config import Config
+from config.authentication import enforce_csrf
+from config.exceptions import Conflict
+from config.pagination import StandardResultsSetPagination
+from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema
+from rest_framework import status
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.documents.collaboration import sign_collaboration_token
+from apps.documents.models import (
+    Asset,
+    AssetStatus,
+    Collection,
+    Document,
+    DocumentPermission,
+    DocumentProjection,
+    DocumentState,
+)
+from apps.documents.projection import sanitize_projection
+from apps.documents.serializers import (
+    CollectionCreateSerializer,
+    CollectionDesignSerializer,
+    CollectionSerializer,
+    CollectionUpdateSerializer,
+    CoverUploadSerializer,
+    DocumentCreateSerializer,
+    DocumentSerializer,
+    DocumentUpdateSerializer,
+    PaginatedDocumentSerializer,
+)
+from apps.documents.templates import TEMPLATES, get_template, validate_collection_design
+from apps.workspaces.models import WorkspaceMembership, WorkspaceRole
+from apps.workspaces.policies import effective_document_role
+
+
+def member_role(user, workspace_id):
+    return (
+        WorkspaceMembership.objects.filter(
+            workspace_id=workspace_id,
+            user=user,
+        )
+        .values_list("role", flat=True)
+        .first()
+    )
+
+
+def require_member(user, workspace_id):
+    role = member_role(user, workspace_id)
+    if role is None:
+        raise PermissionDenied("No tienes acceso a este workspace.")
+    return role
+
+
+def require_editor(user, workspace_id):
+    role = require_member(user, workspace_id)
+    if role not in {WorkspaceRole.OWNER, WorkspaceRole.EDITOR}:
+        raise PermissionDenied("Solo un propietario o editor puede realizar esta acción.")
+    return role
+
+
+def accessible_documents(user):
+    return Document.objects.filter(
+        workspace__memberships__user=user,
+        deleted_at__isnull=True,
+    ).distinct()
+
+
+class CollectionListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["collections"], responses={200: CollectionSerializer(many=True)})
+    def get(self, request, workspace_id):
+        require_member(request.user, workspace_id)
+        collections = Collection.objects.filter(workspace_id=workspace_id)
+        return Response(CollectionSerializer(collections, many=True).data)
+
+    @extend_schema(
+        tags=["collections"],
+        request=CollectionCreateSerializer,
+        responses={201: CollectionSerializer},
+    )
+    def post(self, request, workspace_id):
+        require_editor(request.user, workspace_id)
+        serializer = CollectionCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        template = get_template(data["template_key"])
+        if template is None:
+            raise ValidationError({"template_key": ["La plantilla no existe."]})
+        if not validate_collection_design(
+            data["template_key"],
+            data["theme_key"],
+            data["layout_key"],
+        ):
+            raise ValidationError(
+                {"layout_key": ["Tema o layout no compatibles con la plantilla."]}
+            )
+        try:
+            collection = Collection.objects.create(
+                workspace_id=workspace_id,
+                **serializer.validated_data,
+            )
+        except IntegrityError as exc:
+            raise Conflict("Ya existe una colección con ese nombre.") from exc
+        return Response(
+            CollectionSerializer(collection).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class DocumentListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["documents"],
+        responses={200: PaginatedDocumentSerializer},
+    )
+    def get(self, request):
+        queryset = accessible_documents(request.user)
+        workspace = request.query_params.get("workspace")
+        collection = request.query_params.get("collection")
+        category = request.query_params.get("category", "").strip()
+        search = request.query_params.get("search", "").strip()
+        if workspace:
+            queryset = queryset.filter(workspace_id=workspace)
+        if collection:
+            queryset = queryset.filter(collection_id=collection)
+        if category:
+            queryset = queryset.filter(projection__categories__contains=[category])
+        if search:
+            queryset = queryset.filter(title__icontains=search)
+        paginator = StandardResultsSetPagination()
+        page = paginator.paginate_queryset(queryset, request, view=self)
+        return paginator.get_paginated_response(DocumentSerializer(page, many=True).data)
+
+    @extend_schema(
+        tags=["documents"],
+        request=DocumentCreateSerializer,
+        responses={200: DocumentSerializer, 201: DocumentSerializer},
+    )
+    def post(self, request):
+        serializer = DocumentCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        workspace_id = data["workspace"]
+        collection_id = data["collection"]
+        require_editor(request.user, workspace_id)
+
+        collection = get_object_or_404(
+            Collection,
+            id=collection_id,
+            workspace_id=workspace_id,
+        )
+        document_id = data.get("id")
+        if document_id:
+            existing = Document.objects.filter(
+                id=document_id,
+                workspace_id=workspace_id,
+                collection=collection,
+                deleted_at__isnull=True,
+            ).first()
+            if existing:
+                return Response(
+                    DocumentSerializer(existing).data,
+                    status=status.HTTP_200_OK,
+                )
+
+        try:
+            document = Document.objects.create(
+                id=document_id or None,
+                workspace_id=workspace_id,
+                collection=collection,
+                title=data.get("title", ""),
+                item_type=data.get("item_type", "free"),
+                origin=data.get("origin", "server"),
+                created_by=request.user,
+            )
+        except IntegrityError as exc:
+            raise Conflict("El identificador del documento ya está en uso.") from exc
+        return Response(
+            DocumentSerializer(document).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class DocumentDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["documents"], responses={200: DocumentSerializer})
+    def get(self, request, document_id):
+        document = get_object_or_404(
+            accessible_documents(request.user),
+            id=document_id,
+        )
+        return Response(DocumentSerializer(document).data)
+
+    @extend_schema(
+        tags=["documents"],
+        request=DocumentUpdateSerializer,
+        responses={200: DocumentSerializer},
+    )
+    def patch(self, request, document_id):
+        document = get_object_or_404(
+            accessible_documents(request.user),
+            id=document_id,
+        )
+        require_editor(request.user, document.workspace_id)
+        serializer = DocumentUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        if "title" in serializer.validated_data:
+            document.title = serializer.validated_data["title"].strip()
+        document.save(update_fields=["title", "updated_at"])
+        return Response(DocumentSerializer(document).data)
+
+    @extend_schema(tags=["documents"], responses={204: None})
+    def delete(self, request, document_id):
+        document = get_object_or_404(
+            accessible_documents(request.user),
+            id=document_id,
+        )
+        require_editor(request.user, document.workspace_id)
+        document.deleted_at = timezone.now()
+        document.status = "archived"
+        document.save(update_fields=["deleted_at", "status", "updated_at"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TemplateCatalogView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["templates"])
+    def get(self, request):
+        return Response(list(TEMPLATES.values()))
+
+
+class CollectionDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["collections"], responses={200: CollectionSerializer})
+    def get(self, request, collection_id):
+        collection = get_object_or_404(
+            Collection,
+            id=collection_id,
+        )
+        require_member(request.user, collection.workspace_id)
+        return Response(CollectionSerializer(collection).data)
+
+    @extend_schema(tags=["collections"], responses={200: CollectionSerializer})
+    def patch(self, request, collection_id):
+        collection = get_object_or_404(Collection, id=collection_id)
+        require_editor(request.user, collection.workspace_id)
+        role = member_role(request.user, collection.workspace_id)
+        if role != WorkspaceRole.OWNER:
+            raise PermissionDenied("Solo el propietario puede cambiar el diseño.")
+        serializer = CollectionUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if "template_key" in data and data["template_key"] != collection.template_key:
+            raise Conflict("No se puede cambiar la plantilla de una colección con contenido.")
+        if "name" in data:
+            collection.name = data["name"].strip()
+        if "theme_key" in data:
+            collection.theme_key = data["theme_key"]
+        if "layout_key" in data:
+            collection.layout_key = data["layout_key"]
+        if "config" in data:
+            collection.config = data["config"]
+        if "config_revision" in data:
+            collection.config_revision = data["config_revision"]
+        if not validate_collection_design(
+            collection.template_key,
+            collection.theme_key,
+            collection.layout_key,
+        ):
+            raise ValidationError(
+                {"layout_key": ["Tema o layout no compatibles con la plantilla."]}
+            )
+        try:
+            collection.save()
+        except IntegrityError as exc:
+            raise Conflict("Ya existe una colección con ese nombre.") from exc
+        return Response(CollectionSerializer(collection).data)
+
+
+class CollectionDesignView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["collections"], responses={200: CollectionSerializer})
+    def put(self, request, collection_id):
+        collection = get_object_or_404(Collection, id=collection_id)
+        role = member_role(request.user, collection.workspace_id)
+        if role is None:
+            raise PermissionDenied("No tienes acceso a este workspace.")
+        if role != WorkspaceRole.OWNER:
+            raise PermissionDenied("Solo el propietario puede cambiar el diseño.")
+        serializer = CollectionDesignSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if data["config_revision"] != collection.config_revision:
+            raise Conflict("La revisión de diseño cambió; vuelve a cargar la colección.")
+        if not validate_collection_design(
+            collection.template_key,
+            data["theme_key"],
+            data["layout_key"],
+        ):
+            raise ValidationError(
+                {"layout_key": ["Tema o layout no compatibles con la plantilla."]}
+            )
+        collection.theme_key = data["theme_key"]
+        collection.layout_key = data["layout_key"]
+        collection.config = data["config"]
+        collection.config_revision += 1
+        collection.save(
+            update_fields=[
+                "theme_key",
+                "layout_key",
+                "config",
+                "config_revision",
+                "updated_at",
+            ]
+        )
+        return Response(CollectionSerializer(collection).data)
+
+
+def _storage_client():
+    return boto3.client(
+        "s3",
+        endpoint_url=os.getenv("AWS_ENDPOINT_URL_S3"),
+        region_name=os.getenv("AWS_REGION", "us-east-2"),
+        aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
+        aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
+        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+    )
+
+
+class CoverUploadView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["assets"], responses={200: dict})
+    def post(self, request, document_id):
+        document = get_object_or_404(
+            accessible_documents(request.user),
+            id=document_id,
+        )
+        require_editor(request.user, document.workspace_id)
+        serializer = CoverUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        bucket = os.getenv("S3_BUCKET", "coopedocs-covers")
+        extension = {
+            "image/jpeg": "jpg",
+            "image/png": "png",
+            "image/webp": "webp",
+        }[data["mime_type"]]
+        storage_key = f"documents/{document.id}/cover-{uuid.uuid4().hex}.{extension}"
+        if not os.getenv("AWS_ENDPOINT_URL_S3"):
+            raise ValidationError(
+                {"storage": ["Neon Object Storage no está configurado en este entorno."]}
+            )
+
+        asset = Asset.objects.create(
+            workspace_id=document.workspace_id,
+            document=document,
+            storage_key=storage_key,
+            mime_type=data["mime_type"],
+            size=data["size"],
+            alt_text=data["alt_text"],
+            status=AssetStatus.PENDING,
+        )
+        client = _storage_client()
+        upload_url = client.generate_presigned_url(
+            "put_object",
+            Params={
+                "Bucket": bucket,
+                "Key": storage_key,
+                "ContentType": data["mime_type"],
+                "CacheControl": "public, max-age=31536000, immutable",
+            },
+            ExpiresIn=300,
+        )
+        return Response(
+            {
+                "assetId": str(asset.id),
+                "uploadUrl": upload_url,
+                "storageKey": storage_key,
+                "expiresIn": 300,
+            }
+        )
+
+
+class CoverReadView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["assets"], responses={200: dict})
+    def post(self, request, document_id):
+        document = get_object_or_404(
+            accessible_documents(request.user),
+            id=document_id,
+        )
+        asset = (
+            Document.objects.filter(
+                id=document_id,
+            )
+            .values_list("id", flat=True)
+            .first()
+        )
+        if asset is None:
+            raise PermissionDenied("No tienes acceso a este documento.")
+        cover = document.assets.filter(status=AssetStatus.READY).order_by("-created_at").first()
+        if cover is None:
+            return Response(
+                {"coverUrl": None},
+                status=200,
+            )
+        client = _storage_client()
+        url = client.generate_presigned_url(
+            "get_object",
+            Params={
+                "Bucket": os.getenv("S3_BUCKET", "coopedocs-covers"),
+                "Key": cover.storage_key,
+            },
+            ExpiresIn=900,
+        )
+        return Response(
+            {
+                "coverUrl": url,
+                "altText": cover.alt_text,
+                "expiresIn": 900,
+            }
+        )
+
+
+class AssetConfirmView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["assets"], responses={200: dict})
+    def post(self, request, asset_id):
+        asset = get_object_or_404(Asset, id=asset_id)
+        require_editor(request.user, asset.workspace_id)
+        if not os.getenv("AWS_ENDPOINT_URL_S3"):
+            raise ValidationError(
+                {"storage": ["Neon Object Storage no está configurado en este entorno."]}
+            )
+        client = _storage_client()
+        try:
+            metadata = client.head_object(
+                Bucket=os.getenv("S3_BUCKET", "coopedocs-covers"),
+                Key=asset.storage_key,
+            )
+        except Exception as exc:
+            raise Conflict("La portada todavía no está disponible.") from exc
+        size = int(metadata.get("ContentLength", 0))
+        content_type = str(metadata.get("ContentType", "")).lower()
+        if size > 5 * 1024 * 1024:
+            raise ValidationError({"size": ["La portada supera los 5 MB."]})
+        if content_type != asset.mime_type:
+            raise ValidationError(
+                {"mime_type": ["El tipo real no coincide con la portada declarada."]}
+            )
+        asset.size = size
+        asset.status = AssetStatus.READY
+        asset.save(update_fields=["size", "status", "updated_at"])
+        return Response(
+            {
+                "assetId": str(asset.id),
+                "status": "ready",
+                "size": size,
+            }
+        )
+
+
+def _effective_role(user_id, document):
+    workspace_role = (
+        WorkspaceMembership.objects.filter(
+            workspace_id=document.workspace_id,
+            user_id=user_id,
+        )
+        .values_list("role", flat=True)
+        .first()
+    )
+    direct_role = (
+        DocumentPermission.objects.filter(
+            document_id=document.id,
+            user_id=user_id,
+        )
+        .values_list("role", flat=True)
+        .first()
+    )
+    return effective_document_role(workspace_role, direct_role)
+
+
+class CollabTokenView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, document_id):
+        enforce_csrf(request)
+        document = get_object_or_404(
+            accessible_documents(request.user),
+            id=document_id,
+        )
+        role = _effective_role(request.user.id, document)
+        if role is None:
+            raise PermissionDenied("No tienes acceso a este documento.")
+
+        schema_version = request.data.get("contentSchemaVersion")
+        try:
+            requested_schema = int(schema_version)
+        except (TypeError, ValueError):
+            requested_schema = document.content_schema_version
+        read_only = role in {"viewer", "commenter"} or (
+            requested_schema != document.content_schema_version
+        )
+        token, expires_at, jti = sign_collaboration_token(
+            user_id=request.user.id,
+            document_id=document.id,
+            role=role,
+            read_only=read_only,
+            epoch=document.content_epoch,
+            schema_version=document.content_schema_version,
+        )
+        return Response(
+            {
+                "documentId": str(document.id),
+                "wsUrl": os.getenv("COLLAB_PUBLIC_URL", "ws://127.0.0.1:1234"),
+                "token": token,
+                "expiresAt": expires_at.isoformat(),
+                "role": role,
+                "readOnly": read_only,
+                "contentEpoch": document.content_epoch,
+                "contentSchemaVersion": document.content_schema_version,
+            }
+        )
+
+
+def _internal_authorized(request):
+    secret = os.getenv("INTERNAL_SERVICE_SECRET", "").strip()
+    authorization = request.headers.get("Authorization", "")
+    if not secret or not authorization.startswith("Bearer "):
+        return False
+    return hmac.compare_digest(authorization.removeprefix("Bearer ").strip(), secret)
+
+
+class CollabAccessResolveView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        if not _internal_authorized(request):
+            return Response(
+                {"error": {"code": "unauthorized", "message": "No autorizado."}},
+                status=401,
+            )
+        document_id = request.data.get("documentId")
+        user_ids = request.data.get("userIds")
+        if not document_id or not isinstance(user_ids, list):
+            return Response(
+                {"error": {"code": "validation_error", "message": "Datos inválidos."}},
+                status=400,
+            )
+        document = (
+            Document.objects.filter(
+                id=document_id,
+                deleted_at__isnull=True,
+                status="active",
+            )
+            .select_related("state")
+            .first()
+        )
+        if document is None:
+            return Response(
+                {
+                    "documentId": str(document_id),
+                    "allowed": False,
+                    "documentActive": False,
+                },
+                status=404,
+            )
+
+        users = []
+        for user_id in user_ids:
+            try:
+                role = _effective_role(user_id, document)
+            except (TypeError, ValueError):
+                role = None
+            users.append(
+                {
+                    "userId": str(user_id),
+                    "allowed": role is not None,
+                    "role": role,
+                    "readOnly": role in {"viewer", "commenter"} if role else True,
+                }
+            )
+
+        state = getattr(document, "state", None)
+        state_base64 = None
+        if state is not None:
+            state_base64 = base64.b64encode(bytes(state.yjs_state)).decode("ascii")
+        return Response(
+            {
+                "documentId": str(document.id),
+                "documentActive": True,
+                "contentEpoch": document.content_epoch,
+                "schemaVersion": document.content_schema_version,
+                "yjsState": state_base64,
+                "users": users,
+            }
+        )
+
+
+class CollabPersistView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request, document_id):
+        if not _internal_authorized(request):
+            return Response(
+                {"error": {"code": "unauthorized", "message": "No autorizado."}},
+                status=401,
+            )
+        yjs_state_value = request.data.get("yjsState")
+        expected_epoch = request.data.get("contentEpoch")
+        plain_text = str(request.data.get("plainText", ""))[:50000]
+        title = str(request.data.get("title", ""))[:240]
+        data = request.data.get("data")
+        if not isinstance(yjs_state_value, str) or not isinstance(expected_epoch, int):
+            return Response(
+                {"error": {"code": "validation_error", "message": "Datos inválidos."}},
+                status=400,
+            )
+        try:
+            yjs_state = base64.b64decode(yjs_state_value, validate=True)
+        except (ValueError, binascii.Error):
+            return Response(
+                {"error": {"code": "validation_error", "message": "Estado Yjs inválido."}},
+                status=400,
+            )
+
+        with transaction.atomic():
+            document = (
+                Document.objects.select_for_update()
+                .filter(id=document_id, deleted_at__isnull=True)
+                .first()
+            )
+            if document is None:
+                return Response(
+                    {"error": {"code": "not_found", "message": "Documento no encontrado."}},
+                    status=404,
+                )
+            if document.content_epoch != expected_epoch:
+                return Response(
+                    {"error": {"code": "epoch_conflict", "message": "El documento cambió."}},
+                    status=409,
+                )
+            state, _ = DocumentState.objects.select_for_update().get_or_create(
+                document=document,
+                defaults={
+                    "yjs_state": yjs_state,
+                    "revision": 0,
+                    "content_schema_version": document.content_schema_version,
+                    "content_epoch": document.content_epoch,
+                },
+            )
+            revision = state.revision + 1
+            state.yjs_state = yjs_state
+            state.revision = revision
+            state.content_schema_version = document.content_schema_version
+            state.content_epoch = document.content_epoch
+            state.save()
+
+            document.title = title or document.title
+            document.save(update_fields=["title", "updated_at"])
+            DocumentProjection.objects.update_or_create(
+                document=document,
+                defaults={
+                    "data": sanitize_projection(data if isinstance(data, dict) else {}),
+                    "plain_text": plain_text,
+                    "categories": sanitize_projection(data if isinstance(data, dict) else {})[
+                        "categories"
+                    ],
+                    "source_revision": revision,
+                },
+            )
+        return Response(
+            {
+                "revision": revision,
+                "contentEpoch": document.content_epoch,
+            }
+        )

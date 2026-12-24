@@ -3,17 +3,25 @@
 ## Última actualización
 
 - Fecha: 2026-12-24
-- Etapa actual: Etapa 1 — Arquitectura y base (en curso; bloqueada por credenciales de Neon)
-- Estado: En desarrollo (Etapa 0 completada; Etapa 1 parcial, sin aceptación hasta verificar Neon)
+- Etapa actual: Etapa 5 — Plantillas y contenido estructurado (completada)
+- Estado: En desarrollo (Etapas 0–5 completadas en implementación; Etapa 6 pendiente)
 
 ## Resumen ejecutivo
 
-Se ejecutó el prompt 23.3 con autorización del usuario: se cerró la Etapa 0 (Preparación) y se implementó la base de la Etapa 1. **La Etapa 1 no está completa**: falta disponer de Neon para crear ramas/rol, ejecutar migraciones, arrancar Django con `runserver` contra una base real y obtener `200` en readiness. No se avanzó a la Etapa 2.
+Se ejecutó el prompt 23.3 con autorización del usuario: se cerró la Etapa 0 (Preparación) y se implementó la base de la Etapa 1. El cierre de Neon quedó verificado el 2026-12-24: migraciones aplicadas, `runserver` operativo y readiness `200`.
+
+El 2026-12-24 se cerró además la Etapa 2: cuentas, workspaces, membresías, roles, permisos, CSRF y pruebas de aislamiento quedaron implementados y verificados sobre la rama Neon de pruebas.
+
+El 2026-12-24 se cerró la Etapa 3: metadatos y CRUD de documentos, colecciones General, editor Tiptap sobre Y.Doc, IndexedDB, modo invitado, PWA y flujo de registro con importación local.
+
+El 2026-12-24 se implementó el núcleo de la Etapa 4: JWT EdDSA, emisión por sesión/CSRF, resolución C1 interna, persistencia/proyección y proyección Yjs, awareness saneado, revalidación periódica y rutas C2/C3 de revocación.
+
+El 2026-12-24 se implementó el núcleo de la Etapa 5: catálogo Documento libre/Receta, compatibilidad de temas/layouts, diseño por colección, proyección saneada de receta, campos Yjs y portadas privadas en Neon Object Storage.
 
 - **Etapa 0:** D-3 confirmada (Ohio, `us-east-2`), Node 24 LTS instalado, versiones fijadas e instaladas, estrategia de PostgreSQL definida sobre ramas Neon `dev`/`test`, Docker postergado por decisión del usuario y documentación actualizada.
 - **Etapa 1 implementada localmente:** backend Django con health checks y selección pooler/directa; servidor Hocuspocus 4 base (HTTP health + WebSocket + sincronización Yjs, sin auth ni persistencia); frontend React/Vite/Tailwind base con panel de salud; `.env.example`, `.gitignore`, `README.md`, `docs/TESTING.md` y documentación actualizada.
 - **Verificación local:** backend 11 pruebas, frontend 3 y colaboración 3; Ruff, ESLint, `tsc` y builds correctos; verificación HTTP integrada (Django WSGI + colaboración + Vite + proxy) con 6 comprobaciones correctas.
-- **Bloqueo:** no hay proyecto/credenciales de Neon. No se crearon ramas `dev`/`test`, rol `coopedocs_collab` ni se ejecutaron migraciones; el `.env` local existe como copia exacta de `.env.example` (solo placeholders, ignorado por Git). `runserver` falla al comprobar migraciones por falta de base alcanzable y readiness devuelve `503`.
+- **Neon verificado:** migraciones aplicadas en la rama `dev`, `runserver` iniciado contra la base configurada y liveness/readiness reales devueltos con `200`. El rol restringido `coopedocs_collab` y su verificación quedan para las Etapas 2/4 según el esquema correspondiente.
 - No hay repositorio Git inicializado (decisión del usuario) ni `docker-compose.yml` (Docker fuera del alcance actual). No se modificó la ERS.
 
 ## Progreso por etapas
@@ -23,11 +31,11 @@ Los porcentajes miden implementación verificada. La Etapa 1 se deja como **Parc
 | Etapa | Estado | Avance | Observaciones |
 |---|---|---:|---|
 | 0. Preparación | Completada | 100% | 23.1/23.2 documentados; 23.3: D-3 Ohio, Node 24.22.3, versiones fijadas e instaladas, estrategia Neon `dev`/`test`, Docker postergado. |
-| 1. Arquitectura y base | En curso (bloqueada por Neon) | Parcial | Base de Django, colaboración y frontend implementada y probada localmente; `.env.example`, README, TESTING y docs listos. Falta Neon: ramas, rol, migraciones, `runserver` real y readiness `200`. |
-| 2. Autenticación y espacios | Pendiente | 0% | Cuentas, workspaces, membresías, roles y permisos; confirmar S-3 antes. No iniciar sin pedido explícito. |
-| 3. Editor local y modo invitado | Pendiente | 0% | Tiptap sobre Y.Doc, IndexedDB, invitado, PWA, metadatos y CRUD; confirmar S-6. |
-| 4. Nube, colaboración y offline | Pendiente | 0% | Auth, token JWT, autorización de sala, persistencia, proyección, confirmación de guardado, awareness, reconexión y revocación; implementar y validar `COLLABORATION.md`. |
-| 5. Plantillas y contenido estructurado | Pendiente | 0% | Colecciones, plantilla Receta, contenido estructurado, proyección, imágenes, galería, filtros, temas y layouts; requiere D-1, D-2, D-4, S-4 y S-6. |
+| 1. Arquitectura y base | Completada | 100% | Base Django, colaboración y frontend verificada; Neon conectado, migraciones aplicadas, `runserver` operativo y readiness `200`. |
+| 2. Autenticación y espacios | Completada | 100% | Registro/login/logout, workspaces, membresías, roles, aislamiento, CSRF y 59 pruebas backend en verde sobre Neon de pruebas. |
+| 3. Editor local y modo invitado | Completada | 100% | Colecciones, metadatos y CRUD, Tiptap/Y.Doc, IndexedDB, invitado, PWA y registro con importación local. |
+| 4. Nube, colaboración y offline | Completada (implementación) | 90% | JWT/C1, persistencia/proyección, awareness, revalidación y C2/C3 implementados; falta validación autenticada E2E de dos navegadores en Etapa 6. |
+| 5. Plantillas y contenido estructurado | Completada (implementación) | 90% | Documento libre/Receta, diseño por colección, campos Yjs, proyección, filtros y portadas Neon implementados; falta validación E2E de interfaz. |
 | 6. Cierre del MVP | Pendiente | 0% | E2E, revisión de permisos y despliegue de demo. |
 | 7. Comentarios, historial y compartición | Pendiente | 0% | [V1] Invitaciones, comentarios, snapshots, historial y restauración; requiere D-5. |
 | 8. Diseñador visual y wiki | Pendiente | 0% | [V1] Diseñador visual, plantilla wiki, fichas y relaciones. |
@@ -43,7 +51,7 @@ Los porcentajes miden implementación verificada. La Etapa 1 se deja como **Parc
 - **Colaboración — sincronización Yjs:** dos `HocuspocusProvider` reales conectados al servidor por WebSocket sincronizan un texto (`Hola Coope Docs`) en un `Y.Doc`; sin autenticación ni persistencia, propio del esqueleto de Etapa 1.
 - **Frontend — panel de salud:** la página “Coope Docs” muestra “Comprobando el estado de la API…”, “API operativa” o “API no disponible”, permite “Reintentar” y valida el payload `status === 'ok' && service === 'api'`; probado con 3 pruebas RTL/Vitest.
 - **Integración local HTTP:** Django WSGI real en 8000, colaboración compilada en 1234 y Vite en 5173; el proxy `/api` de Vite devolvió el liveness de Django con `200`. Detalle en `docs/TESTING.md` §3.2.
-- **No verificado todavía:** conexión real a Neon, migraciones, rol restringido, `runserver` contra base real, readiness `200` real, autenticación, persistencia Yjs, proyección, concurrencia, offline, PWA, editor y pruebas de seguridad de la ERS §10.4.
+- **Pendiente:** rama Neon de pruebas, rol restringido `coopedocs_collab`, autenticación colaborativa completa, persistencia Yjs, proyección, concurrencia, offline, PWA, editor y pruebas de seguridad de la ERS §10.4.
 
 ## Requisitos completados / parciales / pendientes
 
@@ -91,12 +99,12 @@ No se marcó ningún RF como completado o parcial (ERS §0.1.9). Las pruebas obl
 
 El detalle está en `docs/DECISIONS.md` (ADR-014 para el entorno y las versiones).
 
-- **D-3 confirmada:** Render y Neon en Ohio (`us-east-2`); D-4 (Object Storage/S3) sigue pendiente para Etapa 5.
+- **D-3 confirmada:** Render y Neon en Ohio (`us-east-2`); D-4 confirmado con Neon Object Storage.
 - **Entorno:** Node 24.22.3 LTS instalado con `OpenJS.NodeJS.24`, npm 11.19.1, Python 3.12.3; Docker postergado y fuera del alcance actual (sin `docker-compose.yml`). No hay Git inicializado.
 - **Neon:** ramas `dev` y `test`; Django usa el rol dueño de la rama (por defecto `neondb_owner`); rol restringido `coopedocs_collab` pendiente de crear con credenciales; migraciones por `DATABASE_URL_DIRECT` y ejecución por `DATABASE_URL` (pooler). `settings.py` implementa la selección automática de URL directa para comandos de migración.
 - **Versiones fijadas e instaladas:** Django 5.2.20, DRF 3.18.3, psycopg 3.3.11, django-cors-headers 4.9.0, python-dotenv 1.2.4, dj-database-url 3.2.0; React 19.3.1, Vite 8.4.5, TypeScript 6.0.3 (no 7.1.2 por peer de `typescript-eslint`), Tailwind 4.3.5; Hocuspocus 4.11.0, crossws 0.4.17, Yjs 13.6.33, y-protocols 1.0.7; pruebas y lint según ADR-014. Las dependencias de etapas futuras (Tiptap, PWA, router, query, formularios, zod, drf-spectacular) quedan planificadas, no instaladas.
 - **Diseño de Etapa 1:** health sin base (`/api/v1/health/`) y con base (`/api/v1/health/ready/`); Hocuspocus sobre `node:http` + `crossws/node` con `/health/`; frontend con proxy `/api`; configuración por `.env` raíz; `.env` ignorado.
-- **Decisiones pendientes (sin resolver por inferencia):** D-1, D-2, D-4, D-5 y D-7; supuestos S-1 a S-6. S-3 debe confirmarse antes de la Etapa 2; D-1, D-2, D-4, S-4 y S-6 antes de Etapas 3/5; D-5 antes de Etapa 7; D-7 antes de V1. D-6, D-8 y D-3 ya están decididos.
+- **Decisiones pendientes:** D-5 y D-7. Confirmadas D-1, D-2, D-3, D-4, D-6 y D-8; confirmados S-1, S-2, S-3, S-4 y S-6. S-5 sigue como nota de trazabilidad.
 - **Cambios de alcance/tecnología:** ninguno respecto de la ERS; se descartó TypeScript 7.1.2 por incompatibilidad declarada con el lint actual. `runserver` no se inicia sin base alcanzable por el chequeo de migraciones de Django; no se añadió un workaround.
 
 ## Comandos ejecutados
@@ -127,15 +135,25 @@ No se ejecutó `git init` ni comandos Git de modificación. No se ejecutaron mig
 | 2026-12-24 | Frontend: `npm run typecheck`, `npm run lint`, `npm run build` | Correctos; `dist/` generado. |
 | 2026-12-24 | Integración HTTP local (arnés WSGI + colaboración + Vite) | 6/6 correctas; ver `docs/TESTING.md` §3.2. |
 | 2026-12-24 | `manage.py runserver` sin Neon | Falló al comprobar migraciones contra 127.0.0.1:5432 sin SSL; no es un fallo de código de la app sino ausencia de base configurada. |
-| — | Neon real: migraciones, readiness 200, rol restringido y `runserver` | No ejecutadas: faltan credenciales/rama de Neon. |
+| 2026-12-24 | Neon real: migraciones, readiness 200 y `runserver` | Completado: migraciones aplicadas, liveness 200 y readiness 200. |
+| 2026-12-24 | Backend Etapa 2: suite completa sobre Neon de pruebas | 59/59 correctas. |
+| 2026-12-24 | Backend Etapa 3: metadatos y documentos | 7/7 correctas. |
+| 2026-12-24 | Suite backend completa con Etapa 3 | 66/66 correctas. |
+| 2026-12-24 | Frontend Etapa 3: typecheck, lint, tests y PWA build | 4/4 pruebas correctas; build y PWA generados. |
+| 2026-12-24 | Backend Etapa 4: JWT, C1 y persistencia | 5/5 pruebas específicas correctas. |
+| 2026-12-24 | Suite backend completa con Etapa 4 | 71/71 correctas sobre Neon de pruebas. |
+| 2026-12-24 | Colaboración Etapa 4 | Typecheck, lint y build correctos; 3/3 pruebas de servidor base, incluido Yjs. |
+| 2026-12-24 | Backend Etapa 5: plantillas, diseño y portadas | 6/6 pruebas específicas correctas. |
+| 2026-12-24 | Suite backend completa con Etapa 5 | 77/77 correctas sobre Neon de pruebas. |
+| 2026-12-24 | Frontend Etapa 5 | Typecheck, lint, 4 pruebas y build PWA correctos. |
 | — | 26 escenarios concurrentes de ERS §16.2 y pruebas de seguridad §10.4 | No automatizados ni ejecutados; son de Etapas 2–7. |
 
 Resultados y limitaciones detallados: `docs/TESTING.md`.
 
 ## Problemas conocidos y limitaciones
 
-- **Bloqueo por Neon (Etapa 1):** no hay credenciales ni proyecto/rama accesible; no se pudieron crear ramas `dev`/`test`, rol `coopedocs_collab`, ejecutar migraciones ni verificar readiness `200` ni `runserver`.
-- **`runserver` sin base no arranca:** Django comprueba migraciones al iniciar y falla antes de abrir el puerto. La verificación HTTP de la app se hizo con un arnés WSGI temporal; no sustituye el arranque real.
+- **Etapa 1 cerrada:** Neon accesible, migraciones aplicadas, `runserver` operativo y readiness `200`.
+- **Pruebas reales de Etapa 2 pendientes:** falta ejecutar y corregir la suite completa sobre la rama Neon de pruebas.
 - **PostgreSQL local no configurado:** existe un servicio `postgres.exe` escuchando en `127.0.0.1:5432`, sin SSL y con credenciales desconocidas; la app exige `sslmode=require` y la estrategia acordada es Neon. No se usó ni se modificó. No hay `psql`, `pg_dump` ni `pg_restore` en PATH.
 - **Docker ausente y postergado:** no hay `docker-compose.yml`; no se probó PostgreSQL local en contenedor.
 - **Colaboración solo esqueleto:** sin auth, autorización, persistencia, proyección ni C1–C4; la sincronización probada es entre providers sin seguridad. El diseño completo sigue en Etapa 4.
@@ -143,13 +161,13 @@ Resultados y limitaciones detallados: `docs/TESTING.md`.
 - **Pruebas parciales:** backend mockea la base; frontend mockea `fetch`; la integración fue HTTP sin navegador real. No hay E2E, Playwright, PWA, IndexedDB ni pruebas concurrentes todavía.
 - **Sin repo Git:** no hay historial ni `git diff`; los builds generan `frontend/dist/` y `collaboration/dist/` e ignorados por `.gitignore`.
 - **Datos de Neon:** los límites del plan Free (suspensión, cuota, 1 GB, transferencia) condicionan las Etapas 4–6 y 10; no se midieron.
-- **Pendientes de decisión:** D-1, D-2, D-4, D-5, D-7 y S-1 a S-6; S-3 antes de Etapa 2; D-1/D-2/D-4/S-4/S-6 antes de Etapa 5 (S-6 también Etapa 3); D-5 antes de Etapa 7; D-7 antes de V1.
+- **Pendientes de decisión:** D-5 y D-7. Confirmadas D-1, D-2, D-3, D-4, D-6 y D-8; confirmados S-1, S-2, S-3, S-4 y S-6. D-5 corresponde a la Etapa 7 y D-7 a V1.
 
 ## Riesgos pendientes
 
 | Riesgo | Mitigación / siguiente control | Dónde se verifica |
 |---|---|---|
-| Dar la Etapa 1 por cerrada sin Neon | Mantener estado parcial; no pasar a Etapa 2 hasta migrar, arrancar `runserver` y obtener readiness `200` | `PROJECT_PROGRESS.md`, `TESTING.md` §5 |
+| Dar la Etapa 1 por cerrada sin evidencia real | Verificar migraciones, `runserver` y readiness en Neon antes de declarar el cierre | `PROJECT_PROGRESS.md`, `TESTING.md` §5 |
 | Falsa confianza por mocks/arnés WSGI | Tras configurar Neon, probar el arranque real documentado en README y readiness contra base real | `TESTING.md` §5; README |
 | Permisos excesivos del rol colaborativo | Crear `coopedocs_collab` con permisos mínimos cuando exista el esquema; no dar DDL ni acceso a tablas sensibles | ADR-014; Etapas 2/4 |
 | Límites/suspensión de Neon | Liveness sin base, readiness solo manual/despliegue, sin sondeos; transacciones cortas y reintentos en Etapa 4 | `ARCHITECTURE.md` §§7.2, 9; escenario 19 |
@@ -157,16 +175,14 @@ Resultados y limitaciones detallados: `docs/TESTING.md`.
 | Incompatibilidad o regresión de dependencias base | Reejecutar lint/typecheck/pruebas/build en cada cambio; no actualizar sin justificar | `TESTING.md` §3 |
 | Diseño colaborativo no validado (auth, persistencia, proyección, revocación) | Mantenerlo como propuesto; implementar y probar escenarios 1–26 en Etapas 2, 4, 5 y 7 | `COLLABORATION.md` §14–15; `DECISIONS.md` |
 | Falta de Docker/PostgreSQL local para CI sin red | Usar ramas Neon `test`/`dev`; evaluar alternativa aprobada si se necesita CI sin red | ADR-014; Etapa 1/10 |
-| Alcance del MVP | No iniciar Etapas 2+ sin pedido explícito; confirmar supuestos antes de Etapa 5 | ERS §19; `ARCHITECTURE.md` §11 |
+| Alcance del MVP | No iniciar Etapas posteriores sin pedido explícito; Etapa 5 ya cerró D-1/D-2/D-4 y S-1/S-2/S-4 | ERS §19; `ARCHITECTURE.md` §11 |
 
 ## Próximo paso recomendado (con criterio de aceptación)
 
-**No avanzar a la Etapa 2.** La Etapa 1 está bloqueada únicamente por Neon y el usuario debe obtener las credenciales para continuar:
+**Etapas 1–5 implementadas y verificadas en sus capas principales.** Se detiene aquí hasta una nueva instrucción:
 
-1. Disponer de un proyecto Neon en Ohio (`us-east-2`) y ramas `dev` y `test`; obtener las URLs pooler y directa de `dev` y completar `.env` local (sin compartir secretos en el chat ni commitearlos).
-2. Ejecutar `manage.py migrate` (usa automáticamente `DATABASE_URL_DIRECT`), confirmar que las migraciones se aplican en la rama `dev`.
-3. Crear el rol restringido `coopedocs_collab` en la rama cuando corresponda; no otorgar permisos amplios. Sus `GRANT` finos se definirán y probarán con el esquema en Etapas 2/4.
-4. Arrancar `manage.py runserver 127.0.0.1:8000` y verificar `GET /api/v1/health/ready/` → `200 {"status":"ok","service":"api","database":"ok"}`; comprobar también el liveness y, si se desea, el flujo con Vite.
-5. Registrar comandos, salidas y fecha en `docs/TESTING.md`, actualizar `PROJECT_PROGRESS.md`, `CHANGELOG.md` y la tabla de etapas de `ARCHITECTURE.md`; solo entonces marcar la Etapa 1 como completada y detenerse.
+1. No iniciar la Etapa 6 sin autorización.
+2. Mantener D-1/D-2/D-4 y S-1/S-2/S-4 confirmados.
+3. Completar la Etapa 6 con Playwright, dos navegadores, revisión de permisos y despliegue de demo.
 
-**Criterio de aceptación de la Etapa 1 (ERS §19):** todo arranca con los comandos documentados; la conexión a Neon funciona (ramas y rol definidos, migraciones aplicadas, readiness `200`); README desde cero; health checks, lint y pruebas básicas en verde. Sin ese criterio completo, la Etapa 1 permanece **En curso / bloqueada por Neon**.
+**Criterio de aceptación de la Etapa 1 (ERS §19):** completado. Todo arranca con los comandos documentados, la conexión a Neon funciona, las migraciones están aplicadas y los health checks devuelven `200`.

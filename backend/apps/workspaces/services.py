@@ -37,6 +37,18 @@ def create_workspace_with_owner(*, owner, name: str) -> Workspace:
                 user=owner,
                 role=WorkspaceRole.OWNER,
             )
+            from apps.documents.models import Collection
+
+            Collection.objects.get_or_create(
+                workspace=workspace,
+                name="General",
+                defaults={
+                    "template_key": "free",
+                    "template_version": 1,
+                    "theme_key": "plain",
+                    "layout_key": "document",
+                },
+            )
             return workspace
 
         slug = f"{base[:100].rstrip('-') or 'workspace'}-{uuid.uuid4().hex[:10]}"
@@ -45,5 +57,17 @@ def create_workspace_with_owner(*, owner, name: str) -> Workspace:
             workspace=workspace,
             user=owner,
             role=WorkspaceRole.OWNER,
+        )
+        from apps.documents.models import Collection
+
+        Collection.objects.get_or_create(
+            workspace=workspace,
+            name="General",
+            defaults={
+                "template_key": "free",
+                "template_version": 1,
+                "theme_key": "plain",
+                "layout_key": "document",
+            },
         )
         return workspace

@@ -1,6 +1,9 @@
+import uuid
+
+from config.collaboration import notify_collaboration
 from config.exceptions import Conflict
 from config.pagination import StandardResultsSetPagination
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
@@ -11,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.documents.models import Document
 from apps.workspaces.models import Workspace, WorkspaceMembership, WorkspaceRole
 from apps.workspaces.serializers import (
     MemberCreateSerializer,
@@ -50,6 +54,28 @@ def _workspace_or_404(user, workspace_id):
 def _require_owner(workspace: Workspace) -> None:
     if workspace.current_role != WorkspaceRole.OWNER:
         raise PermissionDenied(OWNER_ONLY_MESSAGE)
+
+
+def _notify_workspace_access_changed(workspace_id, user_ids=None):
+    document_ids = list(
+        Document.objects.filter(workspace_id=workspace_id, deleted_at__isnull=True).values_list(
+            "id", flat=True
+        )
+    )
+    for document_id in document_ids:
+        transaction.on_commit(
+            lambda document_id=document_id: notify_collaboration(
+                f"/internal/v1/documents/{document_id}/access-changed",
+                {
+                    "documentId": str(document_id),
+                    "eventId": str(uuid.uuid4()),
+                    "reason": "membership_changed",
+                    "userIds": [str(user_id) for user_id in user_ids]
+                    if user_ids is not None
+                    else None,
+                },
+            )
+        )
 
 
 def _paginate(request, view, queryset, serializer_class):
@@ -125,6 +151,7 @@ class WorkspaceDetailView(APIView):
     def delete(self, request, workspace_id):
         workspace = _workspace_or_404(request.user, workspace_id)
         _require_owner(workspace)
+        _notify_workspace_access_changed(workspace.id)
         workspace.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -170,6 +197,7 @@ class WorkspaceMemberListCreateView(APIView):
             )
         except IntegrityError as exc:
             raise Conflict("El usuario ya es miembro de este workspace.") from exc
+        _notify_workspace_access_changed(workspace.id, [target_user.id])
         return Response(
             MemberSerializer(membership).data,
             status=status.HTTP_201_CREATED,
@@ -192,12 +220,13 @@ class WorkspaceMemberDetailView(APIView):
             workspace=workspace,
             user_id=user_id,
         )
-        if membership.role == WorkspaceRole.OWNER:
-            raise Conflict(OWNER_IMMUTABLE_MESSAGE)
         serializer = MemberUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        if membership.role == WorkspaceRole.OWNER:
+            raise Conflict(OWNER_IMMUTABLE_MESSAGE)
         membership.role = serializer.validated_data["role"]
         membership.save(update_fields=["role", "updated_at"])
+        _notify_workspace_access_changed(workspace.id, [membership.user_id])
         return Response(MemberSerializer(membership).data)
 
     @extend_schema(tags=["members"], responses={204: None})
@@ -211,5 +240,7 @@ class WorkspaceMemberDetailView(APIView):
         )
         if membership.role == WorkspaceRole.OWNER:
             raise Conflict(OWNER_IMMUTABLE_MESSAGE)
+        removed_user_id = membership.user_id
         membership.delete()
+        _notify_workspace_access_changed(workspace.id, [removed_user_id])
         return Response(status=status.HTTP_204_NO_CONTENT)

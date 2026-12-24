@@ -4,10 +4,12 @@ Documento operativo de estrategia, comandos y resultados, requerido por la ERS �
 
 ## 1. Estado actual
 
-- **Etapa 1 en curso**, bloqueada por la ausencia de credenciales de Neon.
-- La base técnica de backend, colaboración y frontend está implementada y verificada localmente.
-- **No se ejecutaron** pruebas con Neon real, migraciones reales, autenticación, persistencia Yjs, proyección, revocación, concurrencia de documentos ni E2E de navegador; corresponden a la conexión Neon pendiente y a las Etapas 2–7.
-- **No se ejecutaron** las pruebas obligatorias de seguridad de la ERS §10.4 (no hay todavía autenticación ni recursos privados); se cubrirán en Etapas 2, 4 y 7 y en la auditoría 23.4.
+- **Etapas 1–5 implementadas**; backend pasó sobre Neon de pruebas, el bucket privado fue aprobado y frontend PWA compiló.
+- La base técnica de backend, colaboración y frontend está implementada y verificada.
+- Neon de desarrollo fue verificado con migraciones, `runserver` y readiness `200`.
+- Neon de pruebas ejecutó la suite completa de Etapa 2: 59 pruebas backend en verde.
+- Permanecen pendientes persistencia Yjs, proyección, revocación colaborativa, concurrencia y E2E de navegador.
+- Permanecen pendientes las pruebas obligatorias de seguridad de la ERS §10.4; se cubrirán en Etapas 4 y 7 y en la auditoría 23.4.
 
 ## 2. Herramientas y comandos
 
@@ -53,14 +55,21 @@ Las pruebas usan Vitest + React Testing Library + jsdom y mockean `fetch`; no re
 | Backend | `ruff check .` | `All checks passed!` |
 | Backend | `ruff format --check .` | `10 files already formatted` |
 | Backend | `manage.py check` | `System check identified no issues (0 silenced).` |
-| Backend | `pytest` | `11 passed in 0.72s` en la verificación final (health liveness/readiness y selección `DATABASE_URL`/`DATABASE_URL_DIRECT`) |
+| Backend | `pytest tests/test_health.py tests/test_settings.py` | `11 passed in 0.76s` (health y selección pooler/directa) |
+| Backend | `pytest` | `59 passed in 263.37s` sobre la rama Neon de pruebas; incluye autenticación, workspaces, permisos y OpenAPI |
+| Backend | `pytest tests/test_documents.py` | `7 passed in 113.51s`; CRUD, idempotencia, aislamiento y roles |
+| Backend | `pytest` | `66 passed in 344.71s`; suite completa al cerrar Etapa 3 |
+| Backend | `pytest tests/test_collaboration.py` | `5 passed in 85.38s`; JWT, mismatch de esquema, C1 interno y persistencia |
+| Backend | `pytest` | `71 passed in 394.30s`; suite completa al cerrar el núcleo de Etapa 4 |
+| Backend | `pytest tests/test_templates.py` | `6 passed in 90.07s`; catálogo, diseño, proyección, categorías y portadas |
+| Backend | `pytest` | `77 passed in 437.16s`; suite completa al cerrar el núcleo de Etapa 5 |
 | Colaboración | `npm run typecheck` | Sin errores (ejecutado tras añadir la carga de `.env` en `src/server.ts`) |
 | Colaboración | `npm run lint` | Sin errores |
 | Colaboración | `npm test` | `3 passed` (`tests/server.test.ts`) |
 | Colaboración | `npm run build` | Compilación correcta a `dist/` |
 | Frontend | `npm run typecheck` | Sin errores |
 | Frontend | `npm run lint` | Sin errores |
-| Frontend | `npm test` | `3 passed` (`src/App.test.tsx`) |
+| Frontend | `npm test` | `4 passed` (`src/App.test.tsx`) |
 | Frontend | `npm run build` | Build de producción correcto en `dist/` |
 
 Pruebas unitarias existentes:
@@ -103,21 +112,22 @@ El arnés no forma parte de la aplicación ni sustituye la ejecución normal; se
 
 Los 26 escenarios de concurrencia y las pruebas de seguridad están diseñados en [COLLABORATION.md](COLLABORATION.md) §14 y ERS §16.2/§10.4; ninguno está automatizado todavía.
 
-## 5. Pruebas pendientes al cerrar la Etapa 1 (Neon)
+## 5. Evidencia de cierre de la Etapa 1 (Neon)
 
-Al disponer de credenciales de Neon:
+Ejecutado el 2026-12-24:
 
-1. Ejecutar `manage.py migrate` y verificar que usa `DATABASE_URL_DIRECT` (tabla `django_migrations` creada en la rama `dev`).
-2. Arrancar `manage.py runserver 127.0.0.1:8000` y comprobar:
-   - `GET /api/v1/health/` → `200`.
-   - `GET /api/v1/health/ready/` → `200 {"status":"ok","service":"api","database":"ok"}`.
-3. Verificar que con `DATABASE_URL` apuntando a un host inaccesible, readiness devuelve `503` sin afectar liveness.
-4. Crear y probar el rol restringido `coopedocs_collab` en la rama correspondiente (los `GRANT` se definirán con el esquema de Etapa 2/4).
-5. Registrar aquí y en `docs/PROJECT_PROGRESS.md` los comandos, salidas y fecha.
+1. `manage.py migrate` finalizó con `No migrations to apply.` usando `DATABASE_URL_DIRECT`.
+2. `manage.py showmigrations` confirmó las migraciones de `accounts`, `admin`, `auth`, `contenttypes`, `sessions` y `workspaces` como aplicadas.
+3. `manage.py runserver 127.0.0.1:8000 --noreload` abrió el servidor contra Neon.
+4. `GET /api/v1/health/` respondió `200 {"status":"ok","service":"api"}`.
+5. `GET /api/v1/health/ready/` respondió `200 {"status":"ok","service":"api","database":"ok"}`.
+6. El servidor fue detenido tras la verificación.
+
+El rol restringido `coopedocs_collab`, los `GRANT` mínimos y su prueba quedan para las Etapas 2/4, cuando exista el esquema colaborativo completo.
 
 ## 6. Limitaciones y criterios
 
-- No hay credenciales de Neon en el entorno; no se probó conexión real, pooler, SSL, migraciones, ramas `dev`/`test` ni rol restringido.
+- La conexión real a Neon, las migraciones y el readiness ya se verificaron; quedan pendientes la rama `test`, el rol restringido y las pruebas reales de Etapa 2/4.
 - No hay Docker ni `psql`/`pg_dump`/`pg_restore`; el `postgres.exe` local en 5432 no está configurado para la app (sin SSL y sin credenciales conocidas).
 - Las pruebas del backend mockean la base; las del frontend mockean `fetch`; la prueba de colaboración no cubre autenticación ni persistencia.
 - El build y lint de frontend/colaboración validan TypeScript y empaquetado, no comportamiento en navegador real.

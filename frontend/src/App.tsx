@@ -1,4 +1,9 @@
 import { useEffect, useState } from 'react';
+import GuestEditor, {
+  GuestWorkspace,
+} from './features/guest/GuestEditor';
+import RegisterImport from './features/auth/RegisterImport';
+import type { GuestDocumentIndex } from './lib/guestDocuments';
 
 type ApiStatus = 'loading' | 'ok' | 'error';
 
@@ -48,6 +53,9 @@ function isHealthyPayload(payload: unknown): boolean {
 export default function App() {
   const [status, setStatus] = useState<ApiStatus>('loading');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [guestView, setGuestView] = useState(false);
+  const [guestDocument, setGuestDocument] = useState<GuestDocumentIndex | null>(null);
+  const [registerView, setRegisterView] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -82,6 +90,27 @@ export default function App() {
     setRefreshKey((value) => value + 1);
   };
 
+  if (guestDocument) {
+    return (
+      <GuestEditor
+        document={guestDocument}
+        onClose={() => setGuestDocument(null)}
+      />
+    );
+  }
+
+  if (registerView) {
+    return <RegisterImport onClose={() => setRegisterView(false)} />;
+  }
+
+  if (guestView) {
+    return (
+      <GuestWorkspace
+        onOpen={(document) => setGuestDocument(document)}
+      />
+    );
+  }
+
   return (
     <div className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-100">
       <div
@@ -107,9 +136,25 @@ export default function App() {
               <p className="text-xs text-slate-400">Documentos colaborativos</p>
             </div>
           </div>
-          <span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-xs font-medium text-slate-300">
-            Etapa 1 · Base
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setGuestView(true)}
+              className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-200"
+            >
+              Abrir modo invitado
+            </button>
+            <button
+              type="button"
+              onClick={() => setRegisterView(true)}
+              className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs font-medium text-sky-200"
+            >
+              Crear cuenta
+            </button>
+            <span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-xs font-medium text-slate-300">
+              Etapa 3 · Local
+            </span>
+          </div>
         </header>
 
         <main className="flex flex-1 flex-col justify-center py-16">

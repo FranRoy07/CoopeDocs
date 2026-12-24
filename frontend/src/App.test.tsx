@@ -72,4 +72,27 @@ describe('App', () => {
 
     expect(await screen.findByText('API no disponible')).toBeInTheDocument();
   });
+
+  it('opens the guest workspace and warns that data is local', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'ok', service: 'api' }),
+      }),
+    );
+    localStorage.clear();
+
+    render(<App />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Abrir modo invitado' }),
+    );
+
+    expect(screen.getByRole('heading', { name: 'Mis documentos locales' })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Estos documentos viven solo en este navegador/),
+    ).toBeInTheDocument();
+  });
 });

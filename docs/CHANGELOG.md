@@ -2,7 +2,135 @@
 
 Formato inspirado en *Keep a Changelog*. Este registro solo incluye cambios reales del repositorio. No hay versiones publicadas ni releases. El estado operativo está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
 
-## [Sin publicar] — 2026-12-24 — 23.3: cierre de Etapa 0 y base de Etapa 1 (en curso por Neon)
+## [Sin publicar] — 2026-12-24 — núcleo de Etapa 5
+
+Se implementó el catálogo mínimo de plantillas, el diseño por colección y el contenido estructurado de recetas.
+
+### Añadido
+
+- Catálogo Documento libre y Receta con temas/layouts compatibles.
+- Validación de tema/layout según plantilla.
+- Diseño por colección con `config_revision` y permisos Owner.
+- Inmutabilidad de plantilla cuando una colección tiene contenido.
+- Proyección saneada de campos, categorías, ingredientes y pasos.
+- Campos estructurados de Receta en Yjs para porciones, tiempos, categorías, ingredientes y pasos.
+- Modelo `Asset` y endpoints de URL prefirmada para portadas.
+- Límite de 5 MB y formatos JPEG, PNG y WebP con validación de tipo real.
+- Bucket privado `coopedocs-covers` creado en Neon Object Storage de Ohio.
+
+### Verificado
+
+- Backend: 77 pruebas totales y 6 pruebas específicas de plantillas.
+- Bucket Neon verificado en `aws-us-east-2`.
+- Frontend: typecheck, lint, 4 pruebas y build PWA.
+- Colaboración y backend conservan sus verificaciones previas.
+
+### Pendiente
+
+- Validación visual/E2E de la interfaz especializada.
+- Galería y filtros completos serán validados con la interfaz de Etapa 6.
+- D-1, D-2, D-4, S-1, S-2 y S-4 quedaron confirmados.
+
+## [Sin publicar] — 2026-12-24 — núcleo de Etapa 4
+
+Se implementó la base segura de colaboración y persistencia en nube.
+
+### Añadido
+
+- JWT EdDSA de colaboración firmado por Django con `kid`, audiencia, expiración y claims de documento/rol/epoch.
+- Endpoint `POST /api/v1/documents/{id}/collab-token/` con CSRF y resolución de rol efectivo.
+- Contrato interno C1 con autorización por secreto, estado activo, epoch, esquema y estado Yjs.
+- Modelos `DocumentPermission`, `DocumentState` y `DocumentProjection`.
+- Persistencia interna atómica de estado binario, revisión, proyección y título.
+- `onAuthenticate`, carga inicial Yjs, guardado con `onStoreDocument`, stateless `persisted` y awareness saneado en Hocuspocus.
+- Revalidación periódica de permisos y rutas C2/C3 de revocación.
+- Push C2 desde cambios de membresía/workspace y C3 desde logout.
+- Editor frontend `CloudEditor` con `HocuspocusProvider`, IndexedDB, Tiptap Collaboration y estado de guardado.
+
+### Verificado
+
+- Backend: 71 pruebas totales y 5 pruebas específicas de colaboración.
+- Colaboración: typecheck, lint, 3 pruebas y build.
+- Frontend: typecheck, lint, 4 pruebas y build PWA.
+- Migraciones Stage 4 aplicadas a Neon de desarrollo.
+
+### Pendiente a Etapa 6
+
+- Prueba real con dos navegadores autenticados y dos contextos.
+- Concurrencia ofensiva con roles, revocación activa y caída de Neon.
+- Playwright, persistencia inter-proceso y escenarios de seguridad completos.
+
+## [Sin publicar] — 2026-12-24 — cierre de Etapa 3
+
+Se implementó el editor local, el modo invitado y la persistencia local.
+
+### Añadido
+
+- Modelos Django `Collection` y `Document` con migración aplicada a Neon de desarrollo.
+- Endpoints de colecciones y CRUD documental con paginación, búsqueda, aislamiento y idempotencia por UUID.
+- Colección `General` creada automáticamente con cada workspace.
+- Editor Tiptap 3 sobre `Y.Doc`, con título, cuerpo enriquecido y persistencia `y-indexeddb`.
+- Interfaz de documentos locales para invitados con aviso de pérdida y borrado.
+- Registro desde el frontend e importación seleccionada de documentos locales como metadatos.
+- PWA con `vite-plugin-pwa` y Workbox, manifiesto y service worker.
+
+### Verificado
+
+- Backend: 66 pruebas totales en verde; 7 pruebas específicas de Etapa 3.
+- Ruff, formato y `manage.py check` correctos.
+- Frontend: typecheck, lint, 4 pruebas y build PWA correctos.
+- Migraciones completas sin cambios pendientes.
+
+### Diferido
+
+- Sincronización en nube, JWT, Hocuspocus Provider, presencia, persistencia colaborativa y confirmación de guardado permanecen en la Etapa 4.
+
+## [Sin publicar] — 2026-12-24 — cierre de Etapa 2
+
+Se completó el cierre verificable de cuentas y espacios.
+
+### Corregido
+
+- La actualización de miembros valida primero el rol solicitado: `owner` devuelve `400` como elección no asignable, mientras degradar o eliminar al propietario devuelve `409`.
+- La prueba OpenAPI solicita JSON explícitamente y ahora valida correctamente los endpoints de autenticación y workspaces.
+- Se añadió la extensión OpenAPI para la autenticación por cookie/CSRF y serializadores de respuesta para los health checks.
+
+### Confirmado
+
+- S-3: los permisos directos solo amplían el rol efectivo del workspace.
+- Workspaces aislados por membresía.
+- El propietario no puede ser degradado ni eliminado.
+- CSRF aplicado a mutations autenticadas.
+
+### Verificado
+
+- Backend: 59 pruebas pasaron sobre la rama Neon de pruebas.
+- Ruff check y formato correctos.
+- `manage.py check` sin issues.
+- Frontend: typecheck, lint, 3 pruebas y build correctos.
+- Colaboración: typecheck, lint, 3 pruebas y build correctos.
+
+## [Sin publicar] — 2026-12-24 — cierre de Etapa 1 con Neon
+
+Verificación real de la base técnica sobre Neon.
+
+### Verificado
+
+- `manage.py migrate` completó sin migraciones pendientes usando `DATABASE_URL_DIRECT`.
+- `manage.py showmigrations` confirmó aplicadas las migraciones de cuentas, workspaces y módulos Django.
+- `manage.py runserver 127.0.0.1:8000 --noreload` inició contra la base configurada.
+- `GET /api/v1/health/` respondió `200 {"status":"ok","service":"api"}`.
+- `GET /api/v1/health/ready/` respondió `200 {"status":"ok","service":"api","database":"ok"}`.
+- README, progreso operativo y pruebas registraron el cierre de la Etapa 1.
+
+### Estado
+
+- Etapa 1 completada.
+- El rol restringido `coopedocs_collab` permanece para las Etapas 2/4.
+- No se inició la implementación adicional de la Etapa 3.
+- Se detiene antes del cierre de la Etapa 2 a la espera de autorización.
+
+## [Sin publicar] — 2026-12-24 — 23.3: base histórica de Etapa 1
 
 Implementación de la base de la Etapa 1 y cierre de la preparación (Etapa 0). La Etapa 1 queda **en curso/bloqueada por Neon**: faltan credenciales, ramas/rol, migraciones reales, arranque con `runserver` y readiness `200`. No se inició la Etapa 2.
 

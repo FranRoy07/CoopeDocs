@@ -2,7 +2,7 @@
 
 Base técnica de **Coope Docs**, una plataforma web de documentos colaborativos con plantillas por propósito, edición en tiempo real y trabajo sin conexión.
 
-> **Estado actual (2026-12-24):** Etapa 0 completada. Etapa 1 (Arquitectura y base) en curso y **bloqueada por las credenciales de Neon**. La base de backend, colaboración y frontend está implementada y verificada localmente; falta crear las ramas/rol de Neon, ejecutar migraciones y obtener `200` en readiness. No avanzar a la Etapa 2 hasta cerrar la Etapa 1. El detalle operativo está en [`docs/PROJECT_PROGRESS.md`](docs/PROJECT_PROGRESS.md).
+> **Estado actual (2026-12-24):** Etapas 0–5 completadas en su implementación principal. Incluyen cuentas, documentos locales/nube, colaboración, plantillas Documento libre/Receta, diseño por colección y portadas privadas en Neon Object Storage. La E2E autenticada y los escenarios concurrentes continúan en la Etapa 6. El detalle operativo está en [`docs/PROJECT_PROGRESS.md`](docs/PROJECT_PROGRESS.md).
 
 ## Estructura
 
@@ -128,7 +128,7 @@ Para cerrar la Etapa 1 y desbloquear la Etapa 2:
 3. Ejecutar `manage.py migrate` y verificar que la conexión directa funciona.
 4. Crear el rol restringido `coopedocs_collab` sin permisos amplios; sus `GRANT` mínimos se definirán y probarán en las Etapas 2/4 junto con el esquema.
 5. Arrancar el backend con `runserver`, comprobar `GET /api/v1/health/ready/` → `200` y registrar la evidencia en `docs/TESTING.md` y `docs/PROJECT_PROGRESS.md`.
-6. Recién entonces marcar la Etapa 1 como completada. No implementar la Etapa 2 sin pedido explícito.
+6. Con estos criterios ya completados, la Etapa 1 quedó marcada como completada. No continuar con la Etapa 2 sin pedido explícito.
 
 ## Documentación
 

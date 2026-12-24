@@ -1,0 +1,97 @@
+import uuid
+
+from django.conf import settings
+from django.db import models
+from django.db.models import Q
+
+
+class WorkspaceRole(models.TextChoices):
+    OWNER = "owner", "Owner"
+    EDITOR = "editor", "Editor"
+    COMMENTER = "commenter", "Commenter"
+    VIEWER = "viewer", "Viewer"
+
+
+ASSIGNABLE_ROLE_VALUES = (
+    WorkspaceRole.VIEWER.value,
+    WorkspaceRole.COMMENTER.value,
+    WorkspaceRole.EDITOR.value,
+)
+ASSIGNABLE_ROLE_CHOICES = [
+    (WorkspaceRole.VIEWER.value, "Viewer"),
+    (WorkspaceRole.COMMENTER.value, "Commenter"),
+    (WorkspaceRole.EDITOR.value, "Editor"),
+]
+
+
+class WorkspaceStatus(models.TextChoices):
+    ACTIVE = "active", "Activo"
+    ARCHIVED = "archived", "Archivado"
+
+
+class Workspace(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=120)
+    slug = models.SlugField(max_length=120, unique=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_workspaces",
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=WorkspaceStatus.choices,
+        default=WorkspaceStatus.ACTIVE,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "id"]
+        indexes = [
+            models.Index(fields=["owner", "status"], name="workspace_owner_status_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.slug})"
+
+
+class WorkspaceMembership(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(
+        Workspace,
+        on_delete=models.CASCADE,
+        related_name="memberships",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="workspace_memberships",
+    )
+    role = models.CharField(max_length=16, choices=WorkspaceRole.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace", "user"],
+                name="unique_workspace_membership",
+            ),
+            models.UniqueConstraint(
+                fields=["workspace"],
+                condition=Q(role=WorkspaceRole.OWNER),
+                name="one_owner_membership_per_workspace",
+            ),
+            models.CheckConstraint(
+                condition=Q(role__in=WorkspaceRole.values),
+                name="valid_workspace_role",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "role"], name="membership_user_role_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id} @ {self.workspace_id} ({self.role})"

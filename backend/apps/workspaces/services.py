@@ -1,0 +1,49 @@
+import uuid
+
+from django.db import IntegrityError, transaction
+from django.utils.text import slugify
+
+from apps.workspaces.models import Workspace, WorkspaceMembership, WorkspaceRole
+
+SLUG_MAX_LENGTH = 120
+
+
+def _slug_with_suffix(base: str, suffix: int) -> str:
+    if suffix == 1:
+        return base
+    tail = f"-{suffix}"
+    head = base[: SLUG_MAX_LENGTH - len(tail)].rstrip("-") or "workspace"
+    return f"{head}{tail}"
+
+
+def create_workspace_with_owner(*, owner, name: str) -> Workspace:
+    base = slugify(name)[:SLUG_MAX_LENGTH].strip("-") or "workspace"
+    with transaction.atomic():
+        for suffix in range(1, 101):
+            slug = _slug_with_suffix(base, suffix)
+            if Workspace.objects.filter(slug=slug).exists():
+                continue
+            try:
+                with transaction.atomic():
+                    workspace = Workspace.objects.create(
+                        name=name,
+                        slug=slug,
+                        owner=owner,
+                    )
+            except IntegrityError:
+                continue
+            WorkspaceMembership.objects.create(
+                workspace=workspace,
+                user=owner,
+                role=WorkspaceRole.OWNER,
+            )
+            return workspace
+
+        slug = f"{base[:100].rstrip('-') or 'workspace'}-{uuid.uuid4().hex[:10]}"
+        workspace = Workspace.objects.create(name=name, slug=slug, owner=owner)
+        WorkspaceMembership.objects.create(
+            workspace=workspace,
+            user=owner,
+            role=WorkspaceRole.OWNER,
+        )
+        return workspace

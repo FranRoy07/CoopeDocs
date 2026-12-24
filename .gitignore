@@ -26,3 +26,4 @@ collaboration/coverage/
 .vite/
 *.tsbuildinfo
 npm-debug.log*
+.neon

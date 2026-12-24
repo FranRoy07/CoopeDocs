@@ -1,0 +1,215 @@
+from config.exceptions import Conflict
+from config.pagination import StandardResultsSetPagination
+from django.db import IntegrityError
+from django.db.models import Count, Exists, OuterRef, Subquery
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
+from rest_framework import status
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.models import User
+from apps.workspaces.models import Workspace, WorkspaceMembership, WorkspaceRole
+from apps.workspaces.serializers import (
+    MemberCreateSerializer,
+    MemberSerializer,
+    MemberUpdateSerializer,
+    PaginatedMemberSerializer,
+    PaginatedWorkspaceSerializer,
+    WorkspaceCreateSerializer,
+    WorkspaceSerializer,
+    WorkspaceUpdateSerializer,
+)
+
+OWNER_ONLY_MESSAGE = "Solo el propietario del workspace puede realizar esta acción."
+OWNER_IMMUTABLE_MESSAGE = "El propietario del workspace no puede ser degradado ni eliminado."
+
+
+def _workspace_queryset_for(user):
+    membership = WorkspaceMembership.objects.filter(
+        workspace=OuterRef("pk"),
+        user=user,
+    )
+    return (
+        Workspace.objects.filter(Exists(membership))
+        .select_related("owner")
+        .annotate(
+            member_count=Count("memberships"),
+            current_role=Subquery(membership.values("role")[:1]),
+        )
+        .order_by("-created_at", "id")
+    )
+
+
+def _workspace_or_404(user, workspace_id):
+    return get_object_or_404(_workspace_queryset_for(user), pk=workspace_id)
+
+
+def _require_owner(workspace: Workspace) -> None:
+    if workspace.current_role != WorkspaceRole.OWNER:
+        raise PermissionDenied(OWNER_ONLY_MESSAGE)
+
+
+def _paginate(request, view, queryset, serializer_class):
+    paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(queryset, request, view=view)
+    serializer = serializer_class(
+        page,
+        many=True,
+        context={"request": request, "view": view},
+    )
+    return paginator.get_paginated_response(serializer.data)
+
+
+class WorkspaceListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["workspaces"], responses={200: PaginatedWorkspaceSerializer})
+    def get(self, request):
+        return _paginate(
+            request,
+            self,
+            _workspace_queryset_for(request.user),
+            WorkspaceSerializer,
+        )
+
+    @extend_schema(
+        tags=["workspaces"],
+        request=WorkspaceCreateSerializer,
+        responses={201: WorkspaceSerializer},
+    )
+    def post(self, request):
+        serializer = WorkspaceCreateSerializer(
+            data=request.data,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        workspace = serializer.save()
+        workspace = _workspace_queryset_for(request.user).get(pk=workspace.pk)
+        return Response(
+            WorkspaceSerializer(workspace, context={"request": request}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class WorkspaceDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["workspaces"], responses={200: WorkspaceSerializer})
+    def get(self, request, workspace_id):
+        workspace = _workspace_or_404(request.user, workspace_id)
+        return Response(WorkspaceSerializer(workspace, context={"request": request}).data)
+
+    @extend_schema(
+        tags=["workspaces"],
+        request=WorkspaceUpdateSerializer,
+        responses={200: WorkspaceSerializer},
+    )
+    def patch(self, request, workspace_id):
+        workspace = _workspace_or_404(request.user, workspace_id)
+        _require_owner(workspace)
+        serializer = WorkspaceUpdateSerializer(
+            workspace,
+            data=request.data,
+            partial=True,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        workspace = _workspace_queryset_for(request.user).get(pk=workspace.pk)
+        return Response(WorkspaceSerializer(workspace, context={"request": request}).data)
+
+    @extend_schema(tags=["workspaces"], responses={204: None})
+    def delete(self, request, workspace_id):
+        workspace = _workspace_or_404(request.user, workspace_id)
+        _require_owner(workspace)
+        workspace.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WorkspaceMemberListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["members"], responses={200: PaginatedMemberSerializer})
+    def get(self, request, workspace_id):
+        workspace = _workspace_or_404(request.user, workspace_id)
+        queryset = (
+            WorkspaceMembership.objects.filter(workspace=workspace)
+            .select_related("user")
+            .order_by("created_at", "id")
+        )
+        return _paginate(request, self, queryset, MemberSerializer)
+
+    @extend_schema(
+        tags=["members"],
+        request=MemberCreateSerializer,
+        responses={201: MemberSerializer},
+    )
+    def post(self, request, workspace_id):
+        workspace = _workspace_or_404(request.user, workspace_id)
+        _require_owner(workspace)
+        serializer = MemberCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+        role = serializer.validated_data["role"]
+        target_user = User.objects.filter(email=email).first()
+        if target_user is None:
+            raise ValidationError({"email": ["No existe un usuario registrado con ese correo."]})
+        if WorkspaceMembership.objects.filter(
+            workspace=workspace,
+            user=target_user,
+        ).exists():
+            raise Conflict("El usuario ya es miembro de este workspace.")
+        try:
+            membership = WorkspaceMembership.objects.create(
+                workspace=workspace,
+                user=target_user,
+                role=role,
+            )
+        except IntegrityError as exc:
+            raise Conflict("El usuario ya es miembro de este workspace.") from exc
+        return Response(
+            MemberSerializer(membership).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class WorkspaceMemberDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["members"],
+        request=MemberUpdateSerializer,
+        responses={200: MemberSerializer},
+    )
+    def patch(self, request, workspace_id, user_id):
+        workspace = _workspace_or_404(request.user, workspace_id)
+        _require_owner(workspace)
+        membership = get_object_or_404(
+            WorkspaceMembership.objects.select_related("user"),
+            workspace=workspace,
+            user_id=user_id,
+        )
+        if membership.role == WorkspaceRole.OWNER:
+            raise Conflict(OWNER_IMMUTABLE_MESSAGE)
+        serializer = MemberUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        membership.role = serializer.validated_data["role"]
+        membership.save(update_fields=["role", "updated_at"])
+        return Response(MemberSerializer(membership).data)
+
+    @extend_schema(tags=["members"], responses={204: None})
+    def delete(self, request, workspace_id, user_id):
+        workspace = _workspace_or_404(request.user, workspace_id)
+        _require_owner(workspace)
+        membership = get_object_or_404(
+            WorkspaceMembership,
+            workspace=workspace,
+            user_id=user_id,
+        )
+        if membership.role == WorkspaceRole.OWNER:
+            raise Conflict(OWNER_IMMUTABLE_MESSAGE)
+        membership.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

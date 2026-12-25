@@ -2,7 +2,7 @@
 
 Base técnica de **Coope Docs**, una plataforma web de documentos colaborativos con plantillas por propósito, edición en tiempo real y trabajo sin conexión.
 
-> **Estado actual (2026-12-24):** Etapas 0–5 completadas en su implementación principal. Incluyen cuentas, documentos locales/nube, colaboración, plantillas Documento libre/Receta, diseño por colección y portadas privadas en Neon Object Storage. La E2E autenticada y los escenarios concurrentes continúan en la Etapa 6. El detalle operativo está en [`docs/PROJECT_PROGRESS.md`](docs/PROJECT_PROGRESS.md).
+> **Estado actual (2026-12-25):** Etapas 0–6 implementadas en su base MVP. Hay Playwright con base SQLite descartable, dos contextos de navegador, CI y plantillas de despliegue; el despliegue público real continúa pendiente de credenciales. El detalle operativo está en [`docs/PROJECT_PROGRESS.md`](docs/PROJECT_PROGRESS.md).
 
 ## Estructura
 

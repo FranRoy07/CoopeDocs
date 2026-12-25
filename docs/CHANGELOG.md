@@ -2,6 +2,34 @@
 
 Formato inspirado en *Keep a Changelog*. Este registro solo incluye cambios reales del repositorio. No hay versiones publicadas ni releases. El estado operativo está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
 
+## [Sin publicar] — 2026-12-25 — base de Etapa 6
+
+Se añadió la verificación E2E y la infraestructura mínima de cierre del MVP.
+
+### Añadido
+
+- Playwright Chromium y configuración con backend, frontend y SQLite descartable.
+- Prueba de modo invitado con IndexedDB y persistencia tras recarga.
+- Prueba de dos contextos con registro, workspace, receta, membresía, tokens y revocación.
+- GitHub Actions para backend, frontend y colaboración.
+- Plantilla `render.yaml` para Django y Hocuspocus.
+- Headers y redirects para Cloudflare Pages.
+- Gunicorn para el despliegue de Django.
+
+### Verificado
+
+- Playwright: 2/2 pruebas correctas.
+- Backend aislado: 77/77 pruebas correctas.
+- Frontend: 4/4 Vitest, typecheck, lint y build.
+- Backend estático: Ruff, formato y Django check.
+- Colaboración: typecheck, lint, 3 pruebas y build.
+
+### Pendiente
+
+- Publicación externa en Render/Cloudflare con dominios y credenciales reales.
+- Aprobar el flujo 16.4 contra el entorno desplegado.
+- Ejecutar los escenarios concurrentes completos y la auditoría de seguridad de Etapa 10.
+
 ## [Sin publicar] — 2026-12-24 — núcleo de Etapa 5
 
 Se implementó el catálogo mínimo de plantillas, el diseño por colección y el contenido estructurado de recetas.

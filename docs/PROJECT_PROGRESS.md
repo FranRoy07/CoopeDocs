@@ -4,7 +4,7 @@
 
 - Fecha: 2026-12-24
 - Etapa actual: Etapa 5 — Plantillas y contenido estructurado (completada)
-- Estado: En desarrollo (Etapas 0–5 completadas en implementación; Etapa 6 pendiente)
+- Estado: MVP cerrado a nivel local (Etapas 0–6 implementadas; despliegue público pendiente)
 
 ## Resumen ejecutivo
 
@@ -17,6 +17,8 @@ El 2026-12-24 se cerró la Etapa 3: metadatos y CRUD de documentos, colecciones 
 El 2026-12-24 se implementó el núcleo de la Etapa 4: JWT EdDSA, emisión por sesión/CSRF, resolución C1 interna, persistencia/proyección y proyección Yjs, awareness saneado, revalidación periódica y rutas C2/C3 de revocación.
 
 El 2026-12-24 se implementó el núcleo de la Etapa 5: catálogo Documento libre/Receta, compatibilidad de temas/layouts, diseño por colección, proyección saneada de receta, campos Yjs y portadas privadas en Neon Object Storage.
+
+El 2026-12-25 se implementó la base de la Etapa 6: Playwright con Chromium, base Django SQLite descartable, pruebas de invitado y dos contextos autenticados, CI GitHub Actions y configuraciones de despliegue para Render/Cloudflare.
 
 - **Etapa 0:** D-3 confirmada (Ohio, `us-east-2`), Node 24 LTS instalado, versiones fijadas e instaladas, estrategia de PostgreSQL definida sobre ramas Neon `dev`/`test`, Docker postergado por decisión del usuario y documentación actualizada.
 - **Etapa 1 implementada localmente:** backend Django con health checks y selección pooler/directa; servidor Hocuspocus 4 base (HTTP health + WebSocket + sincronización Yjs, sin auth ni persistencia); frontend React/Vite/Tailwind base con panel de salud; `.env.example`, `.gitignore`, `README.md`, `docs/TESTING.md` y documentación actualizada.
@@ -36,7 +38,7 @@ Los porcentajes miden implementación verificada. La Etapa 1 se deja como **Parc
 | 3. Editor local y modo invitado | Completada | 100% | Colecciones, metadatos y CRUD, Tiptap/Y.Doc, IndexedDB, invitado, PWA y registro con importación local. |
 | 4. Nube, colaboración y offline | Completada (implementación) | 90% | JWT/C1, persistencia/proyección, awareness, revalidación y C2/C3 implementados; falta validación autenticada E2E de dos navegadores en Etapa 6. |
 | 5. Plantillas y contenido estructurado | Completada (implementación) | 90% | Documento libre/Receta, diseño por colección, campos Yjs, proyección, filtros y portadas Neon implementados; falta validación E2E de interfaz. |
-| 6. Cierre del MVP | Pendiente | 0% | E2E, revisión de permisos y despliegue de demo. |
+| 6. Cierre del MVP | Completada (implementación) | 90% | Playwright 2/2, CI y despliegue configurado; falta publicar y aprobar demo externa. |
 | 7. Comentarios, historial y compartición | Pendiente | 0% | [V1] Invitaciones, comentarios, snapshots, historial y restauración; requiere D-5. |
 | 8. Diseñador visual y wiki | Pendiente | 0% | [V1] Diseñador visual, plantilla wiki, fichas y relaciones. |
 | 9. Organización y experiencia | Pendiente | 0% | [V1] Papelera, actividad, búsqueda de contenido, accesibilidad, responsive y modo oscuro. |
@@ -146,6 +148,7 @@ No se ejecutó `git init` ni comandos Git de modificación. No se ejecutaron mig
 | 2026-12-24 | Backend Etapa 5: plantillas, diseño y portadas | 6/6 pruebas específicas correctas. |
 | 2026-12-24 | Suite backend completa con Etapa 5 | 77/77 correctas sobre Neon de pruebas. |
 | 2026-12-24 | Frontend Etapa 5 | Typecheck, lint, 4 pruebas y build PWA correctos. |
+| 2026-12-25 | Playwright Etapa 6 | 2/2 pruebas: invitado/IndexedDB y dos contextos con registro, membresía, token y revocación. |
 | — | 26 escenarios concurrentes de ERS §16.2 y pruebas de seguridad §10.4 | No automatizados ni ejecutados; son de Etapas 2–7. |
 
 Resultados y limitaciones detallados: `docs/TESTING.md`.
@@ -179,10 +182,10 @@ Resultados y limitaciones detallados: `docs/TESTING.md`.
 
 ## Próximo paso recomendado (con criterio de aceptación)
 
-**Etapas 1–5 implementadas y verificadas en sus capas principales.** Se detiene aquí hasta una nueva instrucción:
+**Etapas 1–6 implementadas y verificadas en su base local.** Se detiene aquí hasta una nueva instrucción:
 
-1. No iniciar la Etapa 6 sin autorización.
-2. Mantener D-1/D-2/D-4 y S-1/S-2/S-4 confirmados.
-3. Completar la Etapa 6 con Playwright, dos navegadores, revisión de permisos y despliegue de demo.
+1. No iniciar la Etapa 7 sin autorización.
+2. Publicar API, colaboración y frontend solo con credenciales y dominios aprobados.
+3. Aprobar el flujo de demostración externo antes de declarar despliegue completo.
 
 **Criterio de aceptación de la Etapa 1 (ERS §19):** completado. Todo arranca con los comandos documentados, la conexión a Neon funciona, las migraciones están aplicadas y los health checks devuelven `200`.

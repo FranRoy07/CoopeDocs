@@ -9,7 +9,7 @@ from botocore.config import Config
 from config.authentication import enforce_csrf
 from config.exceptions import Conflict
 from config.pagination import StandardResultsSetPagination
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -139,7 +139,10 @@ class DocumentListCreateView(APIView):
         if collection:
             queryset = queryset.filter(collection_id=collection)
         if category:
-            queryset = queryset.filter(projection__categories__contains=[category])
+            if connection.vendor == "sqlite":
+                queryset = queryset.filter(projection__categories__icontains=category)
+            else:
+                queryset = queryset.filter(projection__categories__contains=[category])
         if search:
             queryset = queryset.filter(title__icontains=search)
         paginator = StandardResultsSetPagination()

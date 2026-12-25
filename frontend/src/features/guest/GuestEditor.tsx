@@ -1,5 +1,4 @@
 import Collaboration from '@tiptap/extension-collaboration';
-import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -17,7 +16,7 @@ import {
 
 interface DocumentEditorProps {
   title: string;
-  onTitleChange: (title: string) => void;
+  onTitleObserved: (title: string) => void;
   onStatusChange: (status: 'local' | 'synced') => void;
   persistence: IndexeddbPersistence;
   ydoc: Y.Doc;
@@ -25,7 +24,7 @@ interface DocumentEditorProps {
 
 function DocumentEditor({
   title,
-  onTitleChange,
+  onTitleObserved,
   onStatusChange,
   persistence,
   ydoc,
@@ -38,10 +37,10 @@ function DocumentEditor({
   }, [title, titleText]);
 
   useEffect(() => {
-    const observeTitle = () => onTitleChange(titleText.toString());
+    const observeTitle = () => onTitleObserved(titleText.toString());
     titleText.observe(observeTitle);
     return () => titleText.unobserve(observeTitle);
-  }, [onTitleChange, titleText]);
+  }, [onTitleObserved, titleText]);
 
   useEffect(() => {
     const provider = persistence;
@@ -56,9 +55,6 @@ function DocumentEditor({
     extensions: [
       StarterKit.configure({
         undoRedo: false,
-      }),
-      Link.configure({
-        openOnClick: false,
       }),
       Placeholder.configure({
         placeholder: 'Escribe aquí…',
@@ -119,6 +115,14 @@ export default function GuestEditor({
     });
   };
 
+  const handleTitleObserved = (nextTitle: string) => {
+    setTitle(nextTitle);
+    updateGuestDocument(document.id, {
+      title: nextTitle || 'Documento sin título',
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
   return (
     <main className="mx-auto min-h-screen w-full max-w-5xl px-6 py-8">
       <header className="mb-6 flex items-center justify-between gap-4">
@@ -142,7 +146,7 @@ export default function GuestEditor({
       {synced ? (
         <DocumentEditor
           title={title}
-          onTitleChange={handleTitleChange}
+          onTitleObserved={handleTitleObserved}
           onStatusChange={() => setSynced(true)}
           persistence={persistence}
           ydoc={ydoc}

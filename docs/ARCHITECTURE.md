@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Fecha | 2026-12-24 |
-| Estado | Etapas 1–5 implementadas y verificadas en sus capas principales; falta E2E autenticado |
+| Estado | Etapas 1–6 implementadas en base local; despliegue público pendiente |
 | Prompt | 23.1 (análisis), 23.2 (diseño colaborativo) y 23.3 (base de Etapa 0/1) |
 | ERS de referencia | Versión 2.1 (23/12/2026) |
 | Documentos relacionados | [COLLABORATION.md](COLLABORATION.md), [DECISIONS.md](DECISIONS.md), [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md), [CHANGELOG.md](CHANGELOG.md) |
@@ -488,7 +488,7 @@ La ERS 19 define diez etapas. El trabajo debe ser incremental, verificable y con
 | **3. Editor local** [MVP] | Tiptap sobre Y.Doc, persistencia en IndexedDB, modo invitado, PWA, metadatos y CRUD de documentos en la API. | Sin cuenta y sin red: crear, editar, cerrar y reabrir sin perder contenido. | **Completada:** editor local, modo invitado, PWA, CRUD e importación implementados y probados. |
 | **4. Nube, colaboración y offline** [MVP] | Importación de invitado, documentos creados offline, provider, token, autorización de sala, readOnly, persistencia, confirmación de guardado, awareness, reconexión, revocación. | Dos clientes convergen, también tras editar offline; recuperación tras reinicio; intrusos rechazados. | **Implementada:** JWT/C1, persistencia/proyección, awareness y C2/C3; falta E2E autenticado real. |
 | **5. Plantillas** [MVP] | Registro de componentes, colecciones, plantilla Receta, contenido estructurado, proyección, imágenes, galería, filtro, temas y layouts. | Dos personas editan una receta a la vez; cambiar tema no altera datos. | **Implementada:** catálogo, diseño, proyección, campos Yjs y portadas privadas; falta E2E visual. |
-| **6. Cierre del MVP** | E2E, revisión de permisos, despliegue de demo. | Flujo 16.4 aprobado en el entorno desplegado. | Pendiente |
+| **6. Cierre del MVP** | E2E, revisión de permisos, despliegue de demo. | Flujo 16.4 aprobado en el entorno desplegado. | **Implementada localmente:** Playwright 2/2, CI y plantillas Render/Cloudflare; falta publicación externa. |
 | **7. Comentarios e historial** [V1] | Invitaciones, comentarios, hilos, snapshots, restauración. | Permisos aplicados; restaurar conserva el historial. | Pendiente |
 | **8. Diseñador y wiki** [V1] | Diseñador visual, plantilla wiki, fichas, relaciones. | Se compone una colección sin código; relaciones sin filtraciones. | Pendiente |
 | **9. Organización** [V1] | Papelera, actividad, búsqueda de contenido, accesibilidad, responsive, modo oscuro. | Estados de carga, error y vacío completos. | Pendiente |

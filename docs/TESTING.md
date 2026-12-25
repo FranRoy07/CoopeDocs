@@ -4,7 +4,7 @@ Documento operativo de estrategia, comandos y resultados, requerido por la ERS �
 
 ## 1. Estado actual
 
-- **Etapas 1–5 implementadas**; backend pasó sobre Neon de pruebas, el bucket privado fue aprobado y frontend PWA compiló.
+- **Etapas 1–6 implementadas en base local**; backend aislado pasó, Playwright pasó y el frontend PWA compiló.
 - La base técnica de backend, colaboración y frontend está implementada y verificada.
 - Neon de desarrollo fue verificado con migraciones, `runserver` y readiness `200`.
 - Neon de pruebas ejecutó la suite completa de Etapa 2: 59 pruebas backend en verde.
@@ -63,6 +63,8 @@ Las pruebas usan Vitest + React Testing Library + jsdom y mockean `fetch`; no re
 | Backend | `pytest` | `71 passed in 394.30s`; suite completa al cerrar el núcleo de Etapa 4 |
 | Backend | `pytest tests/test_templates.py` | `6 passed in 90.07s`; catálogo, diseño, proyección, categorías y portadas |
 | Backend | `pytest` | `77 passed in 437.16s`; suite completa al cerrar el núcleo de Etapa 5 |
+| Backend | `pytest --ds=config.settings_e2e` | `77 passed in 4.37s` sobre SQLite descartable |
+| Frontend | `npm run test:e2e` | `2 passed in 27.9s`; invitado/IndexedDB y dos contextos con tokens y revocación |
 | Colaboración | `npm run typecheck` | Sin errores (ejecutado tras añadir la carga de `.env` en `src/server.ts`) |
 | Colaboración | `npm run lint` | Sin errores |
 | Colaboración | `npm test` | `3 passed` (`tests/server.test.ts`) |

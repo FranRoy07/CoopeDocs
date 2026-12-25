@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: coopedocs-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_DIRECT
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      - key: DJANGO_SECURE_COOKIES
+        value: true
+      - key: COLLAB_JWT_PRIVATE_KEY
+        sync: false
+      - key: INTERNAL_SERVICE_SECRET
+        generateValue: true
+
+  - type: web
+    name: coopedocs-collaboration
+    runtime: node
+    rootDir: collaboration
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: COLLAB_HOST
+        value: 0.0.0.0
+      - key: COLLAB_PORT
+        value: 10000
+      - key: COLLAB_JWT_PUBLIC_KEY
+        sync: false
+      - key: INTERNAL_SERVICE_SECRET
+        sync: false
+      - key: DJANGO_INTERNAL_API_URL
+        sync: false

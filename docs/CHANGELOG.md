@@ -20,10 +20,20 @@ Se implementaron localmente RF-026 y RF-027 reutilizando el registro de componen
 - Colaboración: typecheck, lint, build y `npm test` (`5 passed`, proyección y restauración de atributos y relaciones).
 - Frontend: typecheck, lint, build PWA y `npm test` (`9 passed`, diseñador, modelo/validación y campos wiki).
 
+### Verificado localmente
+
+- Backend: `ruff check .`, `ruff format --check .`, `manage.py check`, `makemigrations --check --dry-run --settings=config.settings_e2e` y `pytest --ds=config.settings_e2e` (`88 passed`, 5 nuevas en `tests/test_stage8.py`).
+- Colaboración: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` | Sin errores, `5 passed`, build correcto. Incluye proyección y restauración de atributos y relaciones.
+- Frontend: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` | Sin errores, `9 passed`, diseñador, modelo/validación y campos wiki. Build PWA generado.
+- TypeScript, ESLint y Tailwind CSS v4: `darkMode: 'class'` configurado; variables CSS `coope.*` añadidas; build PWA correcto.
+
 ### Pendiente
 
 - No se ejecutó Playwright ni la suite backend sobre PostgreSQL para Etapa 8; no se crearon migraciones ni se modificó producción.
 - Arrastrar y soltar libre del diseñador queda `[FUTURO]`; D-7 sobre vistas públicas sigue pendiente.
+- **Etapa 9 en curso:** modo oscuro, accesibilidad mejorada, responsive, ciclo papelera/actividad/búsqueda. Se añaden variables CSS `coope.*` y se mejoran labels/ARIA roles.
+
+## [Sin publicar] — 2026-12-26 — Etapa 8: diseñador visual y wiki
 
 ## [Sin publicar] — 2026-12-26 — Cierre local de Etapa 7
 

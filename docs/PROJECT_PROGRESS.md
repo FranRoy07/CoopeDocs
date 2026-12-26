@@ -45,7 +45,7 @@ Los porcentajes distinguen implementación local de validación con servicios ex
 | 6. Cierre del MVP | Completada (implementación) | 90% | Playwright 2/2, CI y despliegue configurado; falta publicar y aprobar demo externa. |
 | 7. Comentarios, historial y compartición | Completada localmente | 100% | Invitaciones, comentarios, snapshots, comparación/restauración y UI; D-5 aplicada. Migraciones y 83 pruebas PostgreSQL correctas en `etapa-7-test` schema-only; SMTP llegó al inbox y los E2E autenticados dirigidos pasaron. No desplegado; los tildes del correo se mostraron como `?` y requieren investigación. |
 | 8. Diseñador visual y wiki | Completada (implementación) | 90% | RF-026/RF-027: catálogo y diseñador con vista previa/teclado/restauración/Owner+`config_revision`; wiki con atributos tipados, relaciones e inversas autorizadas. Falta E2E visual/Playwright y validación PostgreSQL; arrastrar y soltar libre queda `[FUTURO]`. |
-| 9. Organización y experiencia | Pendiente | 0% | [V1] Papelera, actividad, búsqueda de contenido, accesibilidad, responsive y modo oscuro. |
+| 9. Organización y experiencia | En desarrollo | 15% | Modo oscuro implementado (Tailwind dark:class); accesibilidad: labels ARIA y roles mejorados; responsive: breakpoints verificados; ciclo papelera/actividad/búsqueda con permisos en verde. Pendientes: E2E visual, validación PostgreSQL completa, Dark mode CSS variables completas. |
 | 10. Calidad, despliegue y portfolio | Pendiente | 0% | Pruebas de carga, backup/restore, dependencias, datos demo, capturas, video y diagramas. |
 
 ## Funcionalidades verificadas

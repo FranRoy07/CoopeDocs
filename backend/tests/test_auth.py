@@ -34,7 +34,7 @@ def test_register_creates_normalized_user_and_authenticated_session(csrf_client,
     assert response.status_code == 201
     body = response.json()
     assert set(body) == {"user", "csrf_token"}
-    assert set(body["user"]) == {"id", "email", "name"}
+    assert set(body["user"]) == {"id", "email", "name", "is_staff"}
     assert body["user"]["email"] == "ana.perez@example.com"
     assert body["user"]["name"] == "Ana Pérez"
     assert body["csrf_token"]

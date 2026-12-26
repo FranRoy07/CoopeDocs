@@ -57,7 +57,7 @@ function DocumentEditor({
         undoRedo: false,
       }),
       Placeholder.configure({
-        placeholder: 'Escribe aquÃ­â€¦',
+        placeholder: 'Escribe aqu?...',
       }),
       Collaboration.configure({
         document: ydoc,
@@ -110,7 +110,7 @@ export default function GuestEditor({
     ydoc.getText('title').delete(0, ydoc.getText('title').length);
     ydoc.getText('title').insert(0, nextTitle);
     updateGuestDocument(document.id, {
-      title: nextTitle || 'Documento sin tÃ­tulo',
+      title: nextTitle || 'Documento sin t?tulo',
       updatedAt: new Date().toISOString(),
     });
   };
@@ -118,13 +118,14 @@ export default function GuestEditor({
   const handleTitleObserved = (nextTitle: string) => {
     setTitle(nextTitle);
     updateGuestDocument(document.id, {
-      title: nextTitle || 'Documento sin tÃ­tulo',
+      title: nextTitle || 'Documento sin t?tulo',
       updatedAt: new Date().toISOString(),
     });
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-8">`n      <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
+    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-8">
+      <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <header className="mb-6 flex items-center justify-between gap-4">
         <button
           type="button"
@@ -138,7 +139,7 @@ export default function GuestEditor({
         </span>
       </header>
       <input
-        aria-label="TÃ­tulo del documento"
+        aria-label="T?tulo del documento"
         value={title}
         onChange={(event) => handleTitleChange(event.target.value)}
         className="mb-4 w-full border-0 bg-transparent text-4xl font-semibold outline-none"
@@ -153,7 +154,7 @@ export default function GuestEditor({
         />
       ) : (
         <div className="rounded-2xl border border-slate-800 p-8 text-slate-400">
-          Cargando IndexedDBâ€¦
+          Cargando IndexedDB...
         </div>
       )}
     </main>
@@ -179,7 +180,8 @@ export function GuestWorkspace({
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-10">`n      <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
+    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-10">
+      <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <div className="mb-8 flex items-center justify-between">
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-emerald-300">Modo invitado</p>
@@ -199,7 +201,7 @@ export function GuestWorkspace({
       </p>
       {documents.length === 0 ? (
         <div className="rounded-2xl border border-slate-800 p-8 text-slate-400">
-          TodavÃ­a no tienes documentos locales.
+          Todav?a no tienes documentos locales.
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -215,7 +217,7 @@ export function GuestWorkspace({
               >
                 <h2 className="font-semibold">{document.title}</h2>
                 <p className="mt-2 text-xs text-slate-400">
-                  Solo local Â· {new Date(document.updatedAt).toLocaleString()}
+                  Solo local ? {new Date(document.updatedAt).toLocaleString()}
                 </p>
               </button>
               <button

@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     "apps.workspaces",
     "apps.documents",
     "apps.activity",
+    "apps.adminpanel",
 ]
 
 AUTH_USER_MODEL = "accounts.User"

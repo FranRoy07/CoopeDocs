@@ -15,6 +15,7 @@ interface AuthUser {
   id: string;
   email: string;
   name: string;
+  is_staff?: boolean;
 }
 
 const STATUS_VIEW: Record<

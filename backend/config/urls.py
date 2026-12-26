@@ -14,6 +14,7 @@ urlpatterns = [
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/workspaces/", include("apps.workspaces.urls")),
     path("api/v1/", include("apps.documents.urls")),
+    path("api/v1/admin/", include("apps.adminpanel.urls")),
     path(
         "internal/v1/collab/access/resolve",
         CollabAccessResolveView.as_view(),

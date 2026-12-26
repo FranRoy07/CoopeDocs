@@ -4,11 +4,13 @@ import CollectionDesigner from '../designer/CollectionDesigner';
 import type { CollectionDesign, TemplateSpec } from '../designer/designerModel';
 import { apiRequest } from '../../lib/api';
 import { getPendingGuestDocuments } from '../../lib/importGuestDocuments';
+import AdminPanel from '../admin/AdminPanel';
 
 interface AuthUser {
   id: string;
   email: string;
   name: string;
+  is_staff?: boolean;
 }
 
 interface Workspace {
@@ -132,6 +134,7 @@ export default function WorkspaceDashboard({
   const [activityItems, setActivityItems] = useState<ActivityItem[]>([]);
   const [loadingTrash, setLoadingTrash] = useState(false);
   const [loadingActivity, setLoadingActivity] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
 
   const refreshWorkspaces = async () => {
     try {
@@ -398,6 +401,10 @@ export default function WorkspaceDashboard({
     }
   };
 
+  if (showAdmin && user.is_staff) {
+    return <AdminPanel onClose={() => setShowAdmin(false)} />;
+  }
+
   if (designer) {
     return (
       <CollectionDesigner
@@ -447,13 +454,20 @@ export default function WorkspaceDashboard({
           <p className="text-sm text-slate-400">SesiÃ³n iniciada</p>
           <h1 className="text-2xl font-semibold">{user.name || user.email}</h1>
         </div>
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="rounded-lg border border-slate-700 px-3 py-2 text-sm"
-        >
-          Cerrar sesiÃ³n
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {user.is_staff ? (
+            <button type="button" onClick={() => setShowAdmin(true)} className="rounded-lg border border-sky-400/40 px-3 py-2 text-sm text-sky-200">
+              Administraci?n
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="rounded-lg border border-slate-700 px-3 py-2 text-sm"
+          >
+            Cerrar sesi?n
+          </button>
+        </div>
       </header>
 
       {pendingGuestDocs > 0 && onImportLocalDocs ? (

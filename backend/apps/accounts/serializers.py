@@ -7,9 +7,11 @@ from apps.accounts.models import User
 
 
 class UserSerializer(serializers.ModelSerializer):
+    is_staff = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = User
-        fields = ("id", "email", "name")
+        fields = ("id", "email", "name", "is_staff")
         read_only_fields = fields
 
 

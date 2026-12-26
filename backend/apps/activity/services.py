@@ -29,6 +29,7 @@ def record_activity(
     verb: str,
     target_type: str,
     target_id: str | None = None,
+    success: bool = True,
     **metadata,
 ) -> ActivityEvent | None:
     """Registra un evento de actividad sin contenido sensible.
@@ -48,5 +49,6 @@ def record_activity(
         verb=verb,
         target_type=target_type,
         target_id=str(target_id or "")[:64],
+        success=bool(success),
         metadata=sanitize_activity_metadata(metadata),
     )

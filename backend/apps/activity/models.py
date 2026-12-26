@@ -51,6 +51,7 @@ class ActivityEvent(models.Model):
         choices=[(kind, kind) for kind in sorted(ACTIVITY_TARGET_TYPES)],
     )
     target_id = models.CharField(max_length=64, blank=True, default="")
+    success = models.BooleanField(default=True)
     metadata = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

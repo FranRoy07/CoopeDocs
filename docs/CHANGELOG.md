@@ -1,4 +1,32 @@
-# Coope Docs — Registro de cambios
+# Coope Docs ? Registro de cambios
+
+## [Sin publicar] ? 2026-12-26 ? Etapas 11?17 + fix CI + documentaci?n
+
+### A?adido / Cambiado
+- **Etapa 11 (importaci?n invitado):** importaci?n real de documentos locales a cuenta con estado Yjs (`/api/v1/documents/import/`) y flujo UI de importaci?n.
+- **Etapa 12 (b?squeda avanzada):** filtros combinados, resaltado, orden, paginaci?n/"Cargar m?s".
+- **Etapa 13 (exportaci?n parcial):** exportaci?n `md/html/txt/json` con avisos de limitaciones. **PDF/DOCX pendiente**.
+- **Etapa 14 (accesibilidad):** foco visible, skip links, landmarks/ARIA, `aria-live`, alto contraste, reducci?n de movimiento.
+- **Etapa 15 (responsividad):** ajustes mobile/tablet en vistas principales y CTA de instalaci?n PWA.
+- **Etapa 16 (admin panel):** m?dulo `adminpanel` (usuarios/logs/config/health), rutas `/api/v1/admin/*`, UI de administraci?n para staff.
+- **Etapa 17 (UI polish):** paleta gris + verde apagado (sin neon), sistema de botones con estados, "Volver" consistente, correcci?n de mojibake/ortograf?a en UI.
+- **Actividad:** campo dedicado `ActivityEvent.success` + migraci?n.
+
+### Corregido
+- **CI/backend:** `WorkspaceActivityView` permite acceso seguro a actividad para usuarios con permiso directo (sin exponer eventos admin sensibles), corrigiendo el fallo persistente de `test_stage9`.
+- **CI workflow:** actualizaci?n de acciones (`checkout/setup-python/setup-node`) para evitar avisos de Node 20 deprecado.
+
+### Validaci?n
+- Backend: `pytest --ds=config.settings_e2e -q --tb=no` ?
+- Frontend: `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build` ?
+- Colaboraci?n: `npm test` ?
+- Playwright E2E: `npx playwright test --reporter=list` ? (2/2)
+
+### Pendiente
+- Exportaci?n PDF/DOCX
+- Validaci?n Neon/PostgreSQL real de cambios recientes
+- Ampliar cobertura E2E
+- Deploy/demo y verificaci?n CI remota tras push
 
 Formato inspirado en *Keep a Changelog*. Este registro solo incluye cambios reales del repositorio. No hay versiones publicadas ni releases. El estado operativo está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
 

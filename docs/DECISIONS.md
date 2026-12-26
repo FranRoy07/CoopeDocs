@@ -256,3 +256,23 @@
 ## E. Regla para nuevas decisiones
 
 Toda decisión que cambie tecnologías, arquitectura, modelo de datos o seguridad se registra aquí como ADR nuevo con estado **Propuesta** hasta que el usuario la confirme o la implementación la valide. Las preguntas D-n y los supuestos S-n solo se marcan como resueltos cuando el usuario los confirme; no se resuelven por inferencia (ERS 0.1.13). Ninguna decisión de este registro implica código implementado: el estado real de avance está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
+
+## D. Decisiones de sesi?n 2026-12-26 (Etapas 11?17)
+
+### D-2026-12-26-01 ? Exportaci?n PDF/DOCX queda pendiente
+- **Decisi?n:** no implementar PDF/DOCX en esta sesi?n; se entrega exportaci?n MD/HTML/TXT/JSON.
+- **Motivo:** prioridad a cerrar brechas funcionales/UX/CI y evitar a?adir dependencias complejas sin validaci?n.
+- **Estado:** pendiente para Etapa 19.
+
+### D-2026-12-26-02 ? Campo dedicado `ActivityEvent.success`
+- **Decisi?n:** agregar `success` booleano en `ActivityEvent` (default `true`) en vez de inferir por `metadata`.
+- **Motivo:** filtrado/admin m?s claro y estable.
+
+### D-2026-12-26-03 ? UI en paleta gris + verde apagado
+- **Decisi?n:** abandonar acentos neon y usar paleta gris + verde apagado con estados de bot?n visibles.
+- **Motivo:** preferencia de usuario y mejor legibilidad/consistencia visual.
+
+### D-2026-12-26-04 ? Acceso a activity para usuarios con permiso directo
+- **Decisi?n:** permitir lectura de actividad a usuarios con permiso directo sobre documentos del workspace, pero sin exponer eventos admin sensibles a no owners.
+- **Motivo:** corregir fallo CI y mantener principio de m?nimo privilegio.
+

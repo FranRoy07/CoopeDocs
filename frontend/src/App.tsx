@@ -7,6 +7,7 @@ import LoginForm from './features/auth/LoginForm';
 import WorkspaceDashboard from './features/workspaces/WorkspaceDashboard';
 import InvitationResponse from './features/workspaces/InvitationResponse';
 import type { GuestDocumentIndex } from './lib/guestDocuments';
+import { getPendingGuestDocuments } from './lib/importGuestDocuments';
 
 type ApiStatus = 'loading' | 'ok' | 'error';
 
@@ -68,6 +69,13 @@ export default function App() {
   const [loginView, setLoginView] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authRefresh, setAuthRefresh] = useState(0);
+  const [importForUser, setImportForUser] = useState<AuthUser | null>(null);
+  const [highContrast, setHighContrast] = useState(() => localStorage.getItem('coopedocs.contrast') === 'high');
+
+  useEffect(() => {
+    document.documentElement.dataset.contrast = highContrast ? 'high' : 'normal';
+    localStorage.setItem('coopedocs.contrast', highContrast ? 'high' : 'normal');
+  }, [highContrast]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -159,9 +167,21 @@ export default function App() {
     );
   }
 
+  if (importForUser) {
+    return (
+      <RegisterImport
+        initialUser={importForUser}
+        onClose={() => {
+          setImportForUser(null);
+          setAuthRefresh((value) => value + 1);
+        }}
+      />
+    );
+  }
+
   if (loginView) {
     return (
-      <main className="mx-auto min-h-screen w-full max-w-3xl px-6 py-10">
+      <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-3xl px-6 py-10">
         <button type="button" onClick={() => setLoginView(false)} className="text-sm text-slate-400">
           Volver
         </button>
@@ -173,6 +193,9 @@ export default function App() {
           onAuthenticated={(user) => {
             setAuthUser(user);
             setLoginView(false);
+            if (getPendingGuestDocuments().length > 0) {
+              setImportForUser(user);
+            }
           }}
         />
       </main>
@@ -198,6 +221,7 @@ export default function App() {
           setAuthUser(null);
           window.history.replaceState(null, '', '/');
         }}
+        onImportLocalDocs={() => setImportForUser(authUser)}
       />
     );
   }
@@ -212,6 +236,7 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-100">
+      <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -right-24 -top-32 h-96 w-96 rounded-full bg-emerald-400/10 blur-3xl"
@@ -235,7 +260,15 @@ export default function App() {
               <p className="text-xs text-slate-400">Documentos colaborativos</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setHighContrast((v) => !v)}
+              aria-pressed={highContrast}
+              className="rounded-full border border-slate-500 bg-slate-900 px-3 py-1 text-xs font-medium text-slate-100"
+            >
+              {highContrast ? 'Contraste normal' : 'Alto contraste'}
+            </button>
             <button
               type="button"
               onClick={() => setGuestView(true)}
@@ -263,7 +296,7 @@ export default function App() {
           </div>
         </header>
 
-        <main className="flex flex-1 flex-col justify-center py-16">
+        <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col justify-center py-16">
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-300">
             Coope Docs para tu equipo
           </p>

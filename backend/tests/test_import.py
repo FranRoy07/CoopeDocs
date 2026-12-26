@@ -1,13 +1,13 @@
-import pytest
+﻿import pytest
 from rest_framework.test import APIClient
 import uuid
+import base64
 
 
 @pytest.mark.django_db
 def test_import_document_success(make_user, login_client):
     """Test que un documento puede importarse desde modo invitado."""
-    from apps.documents.models import Collection
-    from apps.workspaces.models import WorkspaceMembership, WorkspaceRole
+    from apps.documents.models import Collection, DocumentState
 
     owner = make_user(email="owner-import@example.com", name="OwnerImport")
     client = login_client(owner)
@@ -22,7 +22,7 @@ def test_import_document_success(make_user, login_client):
     )
 
     # Datos de importación simulados desde modo invitado
-    yjs_state = "test-yjs-state-data"
+    yjs_state = base64.b64encode(b"test-yjs-state-data").decode("ascii")
     data = {
         "yjsState": yjs_state,
         "title": "Documento Importado",
@@ -34,13 +34,13 @@ def test_import_document_success(make_user, login_client):
     assert response.status_code == 201
     assert response.data["title"] == "Documento Importado"
     assert "id" in response.data
+    assert DocumentState.objects.filter(document_id=response.data["id"]).exists()
 
 
 @pytest.mark.django_db
 def test_import_document_missing_yjs_state(make_user, login_client):
     """Test que el endpoint rechaza importación sin yjsState."""
     from apps.documents.models import Collection
-    from apps.workspaces.models import WorkspaceMembership, WorkspaceRole
 
     owner = make_user(email="test-import@example.com", name="TestImport")
     client = login_client(owner)
@@ -71,7 +71,6 @@ def test_import_document_missing_yjs_state(make_user, login_client):
 def test_import_document_missing_fields(make_user, login_client):
     """Test que el endpoint rechaza importación con campos faltantes."""
     from apps.documents.models import Collection
-    from apps.workspaces.models import WorkspaceMembership, WorkspaceRole
 
     owner = make_user(email="test-import-3@example.com", name="TestImport3")
     client = login_client(owner)
@@ -86,7 +85,7 @@ def test_import_document_missing_fields(make_user, login_client):
     )
 
     # El usuario dueño ya está autenticado via login_client
-    yjs_state = "test-yjs-state-data"
+    yjs_state = base64.b64encode(b"test-yjs-state-data").decode("ascii")
     data = {
         "yjsState": yjs_state,
         "title": "Sin título",

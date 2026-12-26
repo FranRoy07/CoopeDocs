@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 
-import { listGuestDocuments, updateGuestDocument } from '../../lib/guestDocuments';
+import { listGuestDocuments } from '../../lib/guestDocuments';
+import { getPendingGuestDocuments, importGuestDocuments } from '../../lib/importGuestDocuments';
 
 interface AuthUser {
   id: string;
@@ -18,18 +19,44 @@ interface Collection {
   name: string;
 }
 
-export default function RegisterImport({ onClose }: { onClose: () => void }) {
+export default function RegisterImport({
+  onClose,
+  initialUser = null,
+}: {
+  onClose: () => void;
+  initialUser?: AuthUser | null;
+}) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [status, setStatus] = useState('');
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [status, setStatus] = useState(initialUser ? 'Selecciona dónde importar tus documentos locales.' : '');
+  const [user, setUser] = useState<AuthUser | null>(initialUser);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [selectedWorkspace, setSelectedWorkspace] = useState('');
   const [collections, setCollections] = useState<Collection[]>([]);
   const [selectedCollection, setSelectedCollection] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [importing, setImporting] = useState(false);
   const guestDocuments = listGuestDocuments();
+
+  useEffect(() => {
+    if (!user) return;
+    void (async () => {
+      try {
+        const workspacesResponse = await fetch('/api/v1/workspaces/', {
+          credentials: 'include',
+          headers: { Accept: 'application/json' },
+        });
+        if (!workspacesResponse.ok) throw new Error('workspaces');
+        const workspaceBody = (await workspacesResponse.json()) as { results: Workspace[] };
+        setWorkspaces(workspaceBody.results);
+        setSelectedWorkspace(workspaceBody.results[0]?.id ?? '');
+        setSelectedIds(getPendingGuestDocuments().map((document) => document.id));
+      } catch {
+        setStatus('No se pudieron cargar los workspaces.');
+      }
+    })();
+  }, [user]);
 
   useEffect(() => {
     if (!user || !selectedWorkspace) return;
@@ -70,81 +97,49 @@ export default function RegisterImport({ onClose }: { onClose: () => void }) {
         | { user: AuthUser }
         | { error: { message: string } };
       if (!response.ok || 'error' in body) {
-        throw new Error(
-          'error' in body ? body.error.message : 'No se pudo crear la cuenta.',
-        );
+        throw new Error('error' in body ? body.error.message : 'No se pudo crear la cuenta.');
       }
       setUser(body.user);
       setStatus('Cuenta creada. Elige qué documentos locales importar.');
-
-      const workspacesResponse = await fetch('/api/v1/workspaces/', {
-        credentials: 'include',
-        headers: { Accept: 'application/json' },
-      });
-      if (!workspacesResponse.ok) throw new Error('workspaces');
-      const workspaceBody = (await workspacesResponse.json()) as {
-        results: Workspace[];
-      };
-      setWorkspaces(workspaceBody.results);
-      setSelectedWorkspace(workspaceBody.results[0]?.id ?? '');
-      setSelectedIds(guestDocuments.map((document) => document.id));
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'No se pudo crear la cuenta.');
     }
   };
 
-  const importDocuments = async () => {
+  const importSelected = async () => {
     if (!selectedWorkspace || !selectedCollection) {
       setStatus('Selecciona un workspace y una colección.');
       return;
     }
+    setImporting(true);
     setStatus('Importando documentos…');
-    let importedCount = 0;
     try {
-      const csrfResponse = await fetch('/api/v1/auth/csrf/', {
-        credentials: 'include',
-        headers: { Accept: 'application/json' },
+      const selected = guestDocuments.filter((item) => selectedIds.includes(item.id) && !item.imported);
+      const result = await importGuestDocuments(selected, {
+        workspaceId: selectedWorkspace,
+        collectionId: selectedCollection,
       });
-      const csrfBody = (await csrfResponse.json()) as { csrf_token: string };
-
-      for (const document of guestDocuments.filter((item) => selectedIds.includes(item.id))) {
-        const response = await fetch('/api/v1/documents/', {
-          method: 'POST',
-          credentials: 'include',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfBody.csrf_token,
-          },
-          body: JSON.stringify({
-            id: document.id,
-            workspace: selectedWorkspace,
-            collection: selectedCollection,
-            title: document.title,
-            item_type: 'free',
-            origin: 'client',
-          }),
-        });
-        if (!response.ok) throw new Error('import');
-        updateGuestDocument(document.id, { imported: true });
-        importedCount += 1;
-      }
-      setStatus(
-        importedCount === 0
-          ? 'No seleccionaste documentos.'
-          : `${importedCount} documento(s) registrado(s). La copia local se conserva.`,
-      );
+      const parts: string[] = [];
+      if (result.imported) parts.push(`${result.imported} importado(s)`);
+      if (result.skipped) parts.push(`${result.skipped} ya importado(s)`);
+      if (result.failed) parts.push(`${result.failed} con error`);
+      setStatus(parts.length ? `${parts.join(', ')}. Las copias locales se conservan.` : 'No se seleccionaron documentos.');
     } catch {
       setStatus('La importación se interrumpió; las copias locales se conservaron.');
+    } finally {
+      setImporting(false);
     }
   };
 
+  const pendingCount = guestDocuments.filter((d) => !d.imported).length;
+
   return (
-    <main className="mx-auto min-h-screen w-full max-w-3xl px-6 py-10">
+    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-3xl px-6 py-10">
+      <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <button type="button" onClick={onClose} className="text-sm text-slate-400">
         Volver
       </button>
-      <h1 className="mt-6 text-3xl font-semibold">Crear cuenta</h1>
+      <h1 className="mt-6 text-3xl font-semibold">{initialUser ? 'Importar documentos locales' : 'Crear cuenta'}</h1>
       {!user ? (
         <form onSubmit={register} className="mt-8 space-y-4">
           <input
@@ -179,9 +174,15 @@ export default function RegisterImport({ onClose }: { onClose: () => void }) {
         </form>
       ) : (
         <section className="mt-8 space-y-5">
+          <p className="text-sm text-slate-400">
+            {pendingCount > 0
+              ? `Tienes ${pendingCount} documento(s) local(es) pendiente(s) de importar.`
+              : 'No hay documentos locales pendientes, pero puedes revisar la lista.'}
+          </p>
           <div>
             <label className="mb-2 block text-sm text-slate-400">Workspace</label>
             <select
+              aria-label="Workspace destino"
               value={selectedWorkspace}
               onChange={(event) => setSelectedWorkspace(event.target.value)}
               className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3"
@@ -196,6 +197,7 @@ export default function RegisterImport({ onClose }: { onClose: () => void }) {
           <div>
             <label className="mb-2 block text-sm text-slate-400">Colección</label>
             <select
+              aria-label="Colección destino"
               value={selectedCollection}
               onChange={(event) => setSelectedCollection(event.target.value)}
               className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3"
@@ -208,14 +210,16 @@ export default function RegisterImport({ onClose }: { onClose: () => void }) {
             </select>
           </div>
           <fieldset>
-            <legend className="mb-3 text-sm text-slate-400">
-              Documentos locales para importar
-            </legend>
+            <legend className="mb-3 text-sm text-slate-400">Documentos locales para importar</legend>
+            {guestDocuments.length === 0 ? (
+              <p className="text-sm text-slate-500">No hay documentos locales.</p>
+            ) : null}
             {guestDocuments.map((document) => (
               <label key={document.id} className="flex items-center gap-3 py-2">
                 <input
                   type="checkbox"
                   checked={selectedIds.includes(document.id)}
+                  disabled={Boolean(document.imported)}
                   onChange={(event) =>
                     setSelectedIds((current) =>
                       event.target.checked
@@ -224,16 +228,20 @@ export default function RegisterImport({ onClose }: { onClose: () => void }) {
                     )
                   }
                 />
-                <span>{document.title}</span>
+                <span>
+                  {document.title}
+                  {document.imported ? <span className="ml-2 text-xs text-emerald-300">(ya importado)</span> : null}
+                </span>
               </label>
             ))}
           </fieldset>
           <button
             type="button"
-            onClick={importDocuments}
-            className="rounded-xl bg-emerald-400 px-4 py-3 font-semibold text-slate-950"
+            disabled={importing}
+            onClick={() => void importSelected()}
+            className="rounded-xl bg-emerald-400 px-4 py-3 font-semibold text-slate-950 disabled:opacity-40"
           >
-            Importar seleccionados
+            {importing ? 'Importando…' : 'Importar seleccionados'}
           </button>
         </section>
       )}

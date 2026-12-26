@@ -291,6 +291,14 @@ export default function DocumentTools({
             Exportar
           </button>
         </div>
+        <p className="mt-3 text-xs text-amber-200/90">
+          Aviso: la exportación usa el contenido/texto disponible. Algunos campos estructurados, formato rico o metadatos pueden no representarse completamente según el formato.
+          {exportFormat === 'txt' ? ' Texto plano no conserva formato.' : ''}
+          {exportFormat === 'md' ? ' Markdown conserva estructura básica.' : ''}
+          {exportFormat === 'html' ? ' HTML exporta una versión simple del contenido.' : ''}
+          {exportFormat === 'json' ? ' JSON incluye datos/metadatos para uso técnico.' : ''}
+        </p>
+        <p className="mt-1 text-xs text-slate-400">PDF y DOCX quedan pendientes (no implementados por ahora).</p>
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">

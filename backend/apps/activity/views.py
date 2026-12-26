@@ -1,13 +1,14 @@
-from config.pagination import StandardResultsSetPagination
+﻿from config.pagination import StandardResultsSetPagination
 from django.db.models import Q
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.exceptions import PermissionDenied
 
 from apps.activity.models import ActivityEvent
 from apps.documents.models import Collection, Document
-from apps.documents.views import member_role, require_member
+from apps.documents.views import member_role
 from apps.workspaces.models import WorkspaceRole
 
 VERB_LABELS = {
@@ -29,13 +30,31 @@ VERB_LABELS = {
     "snapshot.restored": "Versión restaurada",
 }
 
+SENSITIVE_VERBS = {
+    "permission.created",
+    "permission.deleted",
+    "invitation.created",
+    "invitation.revoked",
+    "invitation.accepted",
+    "member.role_changed",
+    "member.removed",
+}
+
 
 class WorkspaceActivityView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=["activity"])
     def get(self, request, workspace_id):
-        role = require_member(request.user, workspace_id)
+        role = member_role(request.user, workspace_id)
+        has_direct_access = Document.objects.filter(
+            workspace_id=workspace_id,
+            direct_permissions__user=request.user,
+            deleted_at__isnull=True,
+        ).exists()
+        if role is None and not has_direct_access:
+            raise PermissionDenied("No tienes acceso a este workspace.")
+
         accessible_ids = [
             str(value)
             for value in Document.objects.filter(
@@ -48,11 +67,22 @@ class WorkspaceActivityView(APIView):
             )
             .values_list("id", flat=True)
         ]
-        visibility = Q(target_type__in={"workspace", "collection", "member"})
-        if role == WorkspaceRole.OWNER:
-            visibility |= Q(target_type="invitation")
-        visibility |= Q(metadata__documentId__in=accessible_ids)
-        visibility |= Q(target_type="document", target_id__in=accessible_ids)
+
+        visibility = Q()
+        if role is not None:
+            visibility |= Q(target_type__in={"workspace", "collection", "member"})
+            if role == WorkspaceRole.OWNER:
+                visibility |= Q(target_type="invitation")
+
+        # Eventos ligados a documentos accesibles.
+        doc_visibility = Q(metadata__documentId__in=accessible_ids) | Q(
+            target_type="document", target_id__in=accessible_ids
+        )
+        if role != WorkspaceRole.OWNER:
+            # No exponer eventos administrativos sensibles a no-propietarios.
+            doc_visibility &= ~Q(verb__in=SENSITIVE_VERBS)
+
+        visibility |= doc_visibility
 
         queryset = (
             ActivityEvent.objects.filter(workspace_id=workspace_id)

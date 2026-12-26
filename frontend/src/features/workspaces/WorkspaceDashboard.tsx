@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import CloudEditor from '../collaboration/CloudEditor';
 import CollectionDesigner from '../designer/CollectionDesigner';
 import type { CollectionDesign, TemplateSpec } from '../designer/designerModel';
 import { apiRequest } from '../../lib/api';
+import { getPendingGuestDocuments } from '../../lib/importGuestDocuments';
 
 interface AuthUser {
   id: string;
@@ -71,12 +72,34 @@ interface SearchResponse {
   perPage?: number;
 }
 
+interface TrashItem {
+  id: string;
+  title: string;
+  deletedAt: string;
+  deletedBy: string | null;
+  purgeAfter: string;
+  canRestore: boolean;
+  canPurge: boolean;
+}
+
+interface ActivityItem {
+  id: string;
+  verb: string;
+  label: string;
+  actor: { id: string; name: string } | null;
+  targetType: string;
+  target: { id?: string; title?: string; name?: string; unavailable?: boolean } | null;
+  createdAt: string;
+}
+
 export default function WorkspaceDashboard({
   user,
   onLogout,
+  onImportLocalDocs,
 }: {
   user: AuthUser;
   onLogout: () => void;
+  onImportLocalDocs?: () => void;
 }) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceId, setWorkspaceId] = useState('');
@@ -92,7 +115,7 @@ export default function WorkspaceDashboard({
   const [designer, setDesigner] = useState<DesignerState | null>(null);
   const [message, setMessage] = useState('');
 
-  // Búsqueda avanzada (Etapa 12)
+  // BÃºsqueda avanzada (Etapa 12)
   const [searchQuery, setSearchQuery] = useState('');
   const [searchAuthor, setSearchAuthor] = useState('');
   const [searchDateFrom, setSearchDateFrom] = useState('');
@@ -103,6 +126,12 @@ export default function WorkspaceDashboard({
   const [searchPage, setSearchPage] = useState(1);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+
+  // Etapa 14: papelera y actividad
+  const [trashItems, setTrashItems] = useState<TrashItem[]>([]);
+  const [activityItems, setActivityItems] = useState<ActivityItem[]>([]);
+  const [loadingTrash, setLoadingTrash] = useState(false);
+  const [loadingActivity, setLoadingActivity] = useState(false);
 
   const refreshWorkspaces = async () => {
     try {
@@ -227,9 +256,9 @@ export default function WorkspaceDashboard({
         `/api/v1/workspaces/${workspaceId}/invitations/`,
       );
       setInvitations(updated);
-      setMessage('Invitación enviada por correo.');
+      setMessage('InvitaciÃ³n enviada por correo.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo enviar la invitación.');
+      setMessage(error instanceof Error ? error.message : 'No se pudo enviar la invitaciÃ³n.');
     }
   };
 
@@ -244,9 +273,9 @@ export default function WorkspaceDashboard({
           invitation.id === invitationId ? { ...invitation, status: 'revoked' } : invitation,
         ),
       );
-      setMessage('Invitación revocada.');
+      setMessage('InvitaciÃ³n revocada.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo revocar la invitación.');
+      setMessage(error instanceof Error ? error.message : 'No se pudo revocar la invitaciÃ³n.');
     }
   };
 
@@ -258,15 +287,79 @@ export default function WorkspaceDashboard({
         apiRequest<CollectionDesign>(`/api/v1/collections/${collectionId}/`),
       ]);
       const template = catalog.find((item) => item.key === collection.template_key);
-      if (!template) throw new Error('La plantilla de esta colección no está registrada.');
+      if (!template) throw new Error('La plantilla de esta colecciÃ³n no estÃ¡ registrada.');
       setDesigner({ collection, template });
       setMessage('');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo abrir el diseñador.');
+      setMessage(error instanceof Error ? error.message : 'No se pudo abrir el diseÃ±ador.');
     }
   };
 
-  const runSearch = async (page = 1) => {
+  const loadTrash = async (wsId = workspaceId) => {
+    if (!wsId) { setTrashItems([]); return; }
+    setLoadingTrash(true);
+    try {
+      const res = await apiRequest<{ results: TrashItem[] }>(`/api/v1/workspaces/${wsId}/trash/`);
+      setTrashItems(res.results);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No se pudo cargar la papelera.');
+    } finally {
+      setLoadingTrash(false);
+    }
+  };
+
+  const loadActivity = async (wsId = workspaceId) => {
+    if (!wsId) { setActivityItems([]); return; }
+    setLoadingActivity(true);
+    try {
+      const res = await apiRequest<{ results: ActivityItem[] }>(`/api/v1/workspaces/${wsId}/activity/`);
+      setActivityItems(res.results);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No se pudo cargar la actividad.');
+    } finally {
+      setLoadingActivity(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!workspaceId) {
+      setTrashItems([]);
+      setActivityItems([]);
+      return;
+    }
+    void loadTrash(workspaceId);
+    void loadActivity(workspaceId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId]);
+
+  const restoreTrashItem = async (documentId: string) => {
+    try {
+      await apiRequest(`/api/v1/documents/${documentId}/restore/`, { method: 'POST', body: '{}' });
+      setMessage('Documento restaurado.');
+      await Promise.all([loadTrash(), loadActivity(), refreshWorkspaces()]);
+      // refresh docs list
+      if (workspaceId) {
+        const loadedDocuments = await apiRequest<{ results: DocumentRecord[] }>(
+          `/api/v1/documents/?workspace=${encodeURIComponent(workspaceId)}`,
+        );
+        setDocuments(loadedDocuments.results);
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No se pudo restaurar el documento.');
+    }
+  };
+
+  const purgeTrashItem = async (documentId: string) => {
+    try {
+      await apiRequest(`/api/v1/documents/${documentId}/purge/`, { method: 'DELETE' });
+      setMessage('Documento eliminado definitivamente.');
+      await Promise.all([loadTrash(), loadActivity()]);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No se pudo eliminar definitivamente.');
+    }
+  };
+
+  const runSearch = async (page = 1, append = false) => {
     if (!workspaceId || !searchQuery.trim()) {
       setSearchResults([]);
       setSearchTotal(0);
@@ -286,13 +379,13 @@ export default function WorkspaceDashboard({
       const result = await apiRequest<SearchResponse>(
         `/api/v1/workspaces/${workspaceId}/search/?${params.toString()}`,
       );
-      setSearchResults(result.results);
+      setSearchResults((current) => (append ? [...current, ...result.results] : result.results));
       setSearchTotal(result.total ?? result.results.length);
       setSearchPage(result.page ?? page);
       setHasSearched(true);
       setMessage('');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo ejecutar la búsqueda.');
+      setMessage(error instanceof Error ? error.message : 'No se pudo ejecutar la bÃºsqueda.');
     } finally {
       setSearching(false);
     }
@@ -303,7 +396,7 @@ export default function WorkspaceDashboard({
       await apiRequest('/api/v1/auth/logout/', { method: 'POST', body: '{}' });
       onLogout();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo cerrar sesión.');
+      setMessage(error instanceof Error ? error.message : 'No se pudo cerrar sesiÃ³n.');
     }
   };
 
@@ -346,11 +439,14 @@ export default function WorkspaceDashboard({
     );
   }
 
+  const pendingGuestDocs = getPendingGuestDocuments().length;
+
   return (
-    <main className="mx-auto min-h-screen w-full max-w-5xl px-6 py-8">
+    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-8">
+      <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-sm text-slate-400">Sesión iniciada</p>
+          <p className="text-sm text-slate-400">SesiÃ³n iniciada</p>
           <h1 className="text-2xl font-semibold">{user.name || user.email}</h1>
         </div>
         <button
@@ -358,9 +454,18 @@ export default function WorkspaceDashboard({
           onClick={() => void logout()}
           className="rounded-lg border border-slate-700 px-3 py-2 text-sm"
         >
-          Cerrar sesión
+          Cerrar sesiÃ³n
         </button>
       </header>
+
+      {pendingGuestDocs > 0 && onImportLocalDocs ? (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+          <span>Tienes {pendingGuestDocs} documento(s) local(es) pendientes de importar.</span>
+          <button type="button" onClick={onImportLocalDocs} className="rounded-lg bg-amber-300 px-3 py-2 font-semibold text-slate-950">
+            Importar ahora
+          </button>
+        </div>
+      ) : null}
 
       <section className="mt-8 grid gap-6 md:grid-cols-[1fr_2fr]">
         <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
@@ -377,6 +482,8 @@ export default function WorkspaceDashboard({
               setHasSearched(false);
               setSearchTotal(0);
               setSearchPage(1);
+              setTrashItems([]);
+              setActivityItems([]);
             }}
             className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
           >
@@ -408,14 +515,14 @@ export default function WorkspaceDashboard({
           </div>
           <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
             <input
-              aria-label="Título del nuevo documento"
+              aria-label="TÃ­tulo del nuevo documento"
               value={newDocument}
               onChange={(event) => setNewDocument(event.target.value)}
-              placeholder="Título"
+              placeholder="TÃ­tulo"
               className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
             />
             <select
-              aria-label="Colección"
+              aria-label="ColecciÃ³n"
               value={collectionId}
               onChange={(event) => setCollectionId(event.target.value)}
               className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
@@ -438,32 +545,51 @@ export default function WorkspaceDashboard({
               onClick={() => void openDesigner()}
               className="rounded-lg border border-sky-400/40 px-3 py-2 text-sm text-sky-200 disabled:opacity-40"
             >
-              Diseñar colección
+              DiseÃ±ar colecciÃ³n
             </button>
           </div>
           <ul className="mt-5 divide-y divide-slate-800">
             {documents.map((document) => (
               <li key={document.id} className="flex items-center justify-between gap-3 py-3">
-                <span>{document.title || 'Sin título'}</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActiveDocument({
-                      id: document.id,
-                      title: document.title,
-                      templateKey: document.item_type,
-                      workspaceId: document.workspace,
-                      collectionId: document.collection,
-                    })
-                  }
-                  className="text-sm text-sky-300"
-                >
-                  Abrir
-                </button>
+                <span>{document.title || 'Sin tÃ­tulo'}</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveDocument({
+                        id: document.id,
+                        title: document.title,
+                        templateKey: document.item_type,
+                        workspaceId: document.workspace,
+                        collectionId: document.collection,
+                      })
+                    }
+                    className="text-sm text-sky-300"
+                  >
+                    Abrir
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await apiRequest(`/api/v1/documents/${document.id}/`, { method: 'DELETE' });
+                        setDocuments((current) => current.filter((d) => d.id !== document.id));
+                        setMessage('Documento enviado a la papelera.');
+                        await Promise.all([loadTrash(), loadActivity()]);
+                      } catch (error) {
+                        setMessage(error instanceof Error ? error.message : 'No se pudo eliminar el documento.');
+                      }
+                    }}
+                    aria-label={`Enviar ${document.title || 'documento sin t?tulo'} a la papelera`}
+                    className="text-xs text-rose-300"
+                  >
+                    Papelera
+                  </button>
+                </div>
               </li>
             ))}
             {documents.length === 0 ? (
-              <li className="py-3 text-sm text-slate-400">No hay documentos todavía.</li>
+              <li className="py-3 text-sm text-slate-400">No hay documentos todavÃ­a.</li>
             ) : null}
           </ul>
         </div>
@@ -471,7 +597,7 @@ export default function WorkspaceDashboard({
 
       <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold">Búsqueda avanzada</h2>
+          <h2 className="font-semibold">BÃºsqueda avanzada</h2>
           {hasSearched ? <span className="text-xs text-slate-400">{searchTotal} resultado(s)</span> : null}
         </div>
         <div className="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-5">
@@ -480,11 +606,11 @@ export default function WorkspaceDashboard({
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter') void runSearch(1); }}
-            placeholder="Buscar por título o contenido"
+            placeholder="Buscar por tÃ­tulo o contenido"
             className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm lg:col-span-2"
           />
           <select
-            aria-label="Filtro colección"
+            aria-label="Filtro colecciÃ³n"
             value={searchCollection}
             onChange={(event) => setSearchCollection(event.target.value)}
             className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
@@ -510,7 +636,7 @@ export default function WorkspaceDashboard({
             <option value="relevance">Relevancia</option>
             <option value="date">Fecha</option>
             <option value="name">Nombre</option>
-            <option value="visits">Actualización</option>
+            <option value="visits">ActualizaciÃ³n</option>
           </select>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -527,7 +653,7 @@ export default function WorkspaceDashboard({
             onClick={() => void runSearch(1)}
             className="rounded-lg bg-sky-400 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-40"
           >
-            {searching ? 'Buscando…' : 'Buscar'}
+            {searching ? 'Buscandoâ€¦' : 'Buscar'}
           </button>
           {hasSearched ? (
             <button
@@ -559,7 +685,7 @@ export default function WorkspaceDashboard({
                     <div>
                       <p className="font-medium" dangerouslySetInnerHTML={{ __html: result.title }} />
                       <p className="text-xs text-slate-400">
-                        {result.collection || 'Sin colección'} · {new Date(result.updatedAt).toLocaleString()}
+                        {result.collection || 'Sin colecciÃ³n'} Â· {new Date(result.updatedAt).toLocaleString()}
                       </p>
                     </div>
                     <button
@@ -590,7 +716,7 @@ export default function WorkspaceDashboard({
                 <li className="py-3 text-sm text-slate-400">No se encontraron resultados.</li>
               ) : null}
             </ul>
-            <div className="mt-3 flex items-center gap-2">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={searchPage <= 1 || searching}
@@ -599,7 +725,7 @@ export default function WorkspaceDashboard({
               >
                 Anterior
               </button>
-              <span className="text-xs text-slate-400">Página {searchPage}</span>
+              <span className="text-xs text-slate-400">PÃ¡gina {searchPage}</span>
               <button
                 type="button"
                 disabled={searching || searchPage * 10 >= searchTotal}
@@ -608,9 +734,85 @@ export default function WorkspaceDashboard({
               >
                 Siguiente
               </button>
+              <button
+                type="button"
+                disabled={searching || searchResults.length >= searchTotal}
+                onClick={() => void runSearch(Math.floor(searchResults.length / 10) + 1, true)}
+                className="rounded border border-sky-700 px-3 py-1 text-sm text-sky-200 disabled:opacity-40"
+              >
+                Cargar mÃ¡s
+              </button>
             </div>
           </div>
         ) : null}
+      </section>
+
+      <section className="mt-6 grid gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-semibold">Papelera</h2>
+            <button type="button" onClick={() => void loadTrash()} className="text-xs text-slate-400 hover:text-slate-200">
+              Actualizar
+            </button>
+          </div>
+          {loadingTrash ? <p className="mt-3 text-sm text-slate-400">Cargandoâ€¦</p> : null}
+          <ul className="mt-4 divide-y divide-slate-800">
+            {trashItems.map((item) => (
+              <li key={item.id} className="py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium">{item.title || 'Sin tÃ­tulo'}</p>
+                    <p className="text-xs text-slate-400">
+                      Eliminado {new Date(item.deletedAt).toLocaleString()} {item.deletedBy ? `por ${item.deletedBy}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    {item.canRestore ? (
+                      <button type="button" aria-label={`Restaurar ${item.title || 'documento sin t?tulo'}`} onClick={() => void restoreTrashItem(item.id)} className="text-xs text-emerald-300">
+                        Restaurar
+                      </button>
+                    ) : null}
+                    {item.canPurge ? (
+                      <button type="button" aria-label={`Eliminar definitivamente ${item.title || 'documento sin t?tulo'}`} onClick={() => { if (window.confirm(`?Eliminar definitivamente "${item.title || 'Sin t?tulo'}"? Esta acci?n no se puede deshacer.`)) void purgeTrashItem(item.id); }} className="text-xs text-rose-300">
+                        Eliminar definitivo
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </li>
+            ))}
+            {!loadingTrash && trashItems.length === 0 ? (
+              <li className="py-3 text-sm text-slate-400">La papelera estÃ¡ vacÃ­a.</li>
+            ) : null}
+          </ul>
+        </section>
+
+        <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-semibold">Actividad reciente</h2>
+            <button type="button" onClick={() => void loadActivity()} className="text-xs text-slate-400 hover:text-slate-200">
+              Actualizar
+            </button>
+          </div>
+          {loadingActivity ? <p className="mt-3 text-sm text-slate-400">Cargandoâ€¦</p> : null}
+          <ul className="mt-4 space-y-3">
+            {activityItems.map((item) => (
+              <li key={item.id} className="text-sm">
+                <p>
+                  <span className="text-slate-200">{item.label}</span>
+                  {item.target?.title ? <span className="text-slate-400"> Â· {item.target.title}</span> : null}
+                  {item.target?.name ? <span className="text-slate-400"> Â· {item.target.name}</span> : null}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {item.actor?.name ?? 'Sistema'} Â· {new Date(item.createdAt).toLocaleString()}
+                </p>
+              </li>
+            ))}
+            {!loadingActivity && activityItems.length === 0 ? (
+              <li className="text-sm text-slate-400">No hay actividad reciente.</li>
+            ) : null}
+          </ul>
+        </section>
       </section>
 
       {workspace?.role === 'owner' ? (
@@ -618,7 +820,7 @@ export default function WorkspaceDashboard({
           <h2 className="font-semibold">Invitar a un workspace</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             <input
-              aria-label="Correo de invitación"
+              aria-label="Correo de invitaciÃ³n"
               type="email"
               value={inviteEmail}
               onChange={(event) => setInviteEmail(event.target.value)}
@@ -626,7 +828,7 @@ export default function WorkspaceDashboard({
               className="min-w-60 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
             />
             <select
-              aria-label="Rol de invitación"
+              aria-label="Rol de invitaciÃ³n"
               value={inviteRole}
               onChange={(event) => setInviteRole(event.target.value)}
               className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
@@ -641,13 +843,13 @@ export default function WorkspaceDashboard({
               onClick={() => void sendInvitation()}
               className="rounded-lg bg-sky-400 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-40"
             >
-              Enviar invitación
+              Enviar invitaciÃ³n
             </button>
           </div>
           <ul className="mt-4 space-y-2">
             {invitations.map((invitation) => (
               <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span>{invitation.email} · {invitation.role} · {invitation.status}</span>
+                <span>{invitation.email} Â· {invitation.role} Â· {invitation.status}</span>
                 {invitation.status === 'pending' ? (
                   <button
                     type="button"
@@ -666,3 +868,7 @@ export default function WorkspaceDashboard({
     </main>
   );
 }
+
+
+
+

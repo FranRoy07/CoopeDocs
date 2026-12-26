@@ -17,6 +17,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.activity.services import record_activity
 from apps.documents.models import (
     Comment,
     CommentThread,
@@ -28,6 +29,11 @@ from apps.documents.models import (
     SnapshotReason,
 )
 from apps.documents.projection import sanitize_projection
+from apps.documents.relations import (
+    authorized_target_ids,
+    redact_projection_relations,
+    resolve_relations,
+)
 from apps.documents.snapshots import create_snapshot
 from apps.documents.views import _effective_role, accessible_documents, require_member
 from apps.workspaces.models import WorkspaceRole
@@ -44,7 +50,8 @@ def _internal_authorized(request) -> bool:
     return hmac.compare_digest(authorization.removeprefix("Bearer ").strip(), secret)
 
 
-def _snapshot_data(snapshot: DocumentSnapshot) -> dict:
+def _snapshot_data(snapshot: DocumentSnapshot, user) -> dict:
+    authorized = authorized_target_ids(snapshot.document.collection_id, user)
     return {
         "id": str(snapshot.id),
         "document": str(snapshot.document_id),
@@ -53,7 +60,7 @@ def _snapshot_data(snapshot: DocumentSnapshot) -> dict:
         "reason": snapshot.reason,
         "label": snapshot.label,
         "author": snapshot.author.get_full_name() if snapshot.author else None,
-        "projection": snapshot.projection,
+        "projection": redact_projection_relations(snapshot.projection, authorized),
         "config_context": snapshot.config_context,
         "created_at": snapshot.created_at.isoformat(),
     }
@@ -128,6 +135,20 @@ def _notify_comments_changed(document_id) -> None:
     )
 
 
+class DocumentRelationsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, document_id):
+        document = Document.objects.filter(
+            id=document_id, deleted_at__isnull=True, status="active"
+        ).first()
+        if document is None or _effective_role(request.user.id, document) is None:
+            from django.http import Http404
+
+            raise Http404
+        return Response(resolve_relations(document, request.user))
+
+
 class DocumentCommentsView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -162,6 +183,14 @@ class DocumentCommentsView(APIView):
             )
             thread.updated_at = timezone.now()
             thread.save(update_fields=["updated_at"])
+            record_activity(
+                workspace=document.workspace,
+                actor=request.user,
+                verb="comment.created",
+                target_type="document",
+                target_id=str(document.id),
+                documentId=str(document.id),
+            )
             _notify_comments_changed(document.id)
         comment.refresh_from_db()
         return Response(_thread_data(thread), status=status.HTTP_201_CREATED)
@@ -192,6 +221,14 @@ class CommentReplyView(APIView):
             )
             thread.updated_at = timezone.now()
             thread.save(update_fields=["updated_at"])
+            record_activity(
+                workspace=document.workspace,
+                actor=request.user,
+                verb="comment.created",
+                target_type="document",
+                target_id=str(document.id),
+                documentId=str(document.id),
+            )
             _notify_comments_changed(document.id)
         return Response(_comment_data(comment), status=status.HTTP_201_CREATED)
 
@@ -294,8 +331,8 @@ class DocumentSnapshotsView(APIView):
 
     def get(self, request, document_id):
         document = _member_document(request.user, document_id)
-        snapshots = document.snapshots.select_related("author").all()
-        return Response([_snapshot_data(snapshot) for snapshot in snapshots])
+        snapshots = document.snapshots.select_related("author", "document").all()
+        return Response([_snapshot_data(snapshot, request.user) for snapshot in snapshots])
 
     def post(self, request, document_id):
         document = _member_document(request.user, document_id)
@@ -318,7 +355,7 @@ class DocumentSnapshotsView(APIView):
                 author_id=request.user.id,
                 label=label.strip(),
             )
-        return Response(_snapshot_data(snapshot), status=status.HTTP_201_CREATED)
+        return Response(_snapshot_data(snapshot, request.user), status=status.HTTP_201_CREATED)
 
 
 class SnapshotCompareView(APIView):
@@ -331,6 +368,7 @@ class SnapshotCompareView(APIView):
             from django.http import Http404
 
             raise Http404
+        authorized = authorized_target_ids(document.collection_id, request.user)
         compare_id = request.query_params.get("with", "current")
         if compare_id == "current":
             current = DocumentProjection.objects.filter(document=document).first()
@@ -341,7 +379,9 @@ class SnapshotCompareView(APIView):
                     .first()
                     or 0
                 ),
-                "projection": current.data if current else {},
+                "projection": redact_projection_relations(current.data, authorized)
+                if current
+                else {},
                 "created_at": timezone.now().isoformat(),
                 "label": "Versión actual",
             }
@@ -353,7 +393,7 @@ class SnapshotCompareView(APIView):
                 raise Http404
             right_side = {
                 "revision": other.revision,
-                "projection": other.projection,
+                "projection": redact_projection_relations(other.projection, authorized),
                 "created_at": other.created_at.isoformat(),
                 "label": other.label or other.get_reason_display(),
             }
@@ -362,7 +402,7 @@ class SnapshotCompareView(APIView):
                 "from": {
                     "id": str(selected.id),
                     "revision": selected.revision,
-                    "projection": selected.projection,
+                    "projection": redact_projection_relations(selected.projection, authorized),
                     "created_at": selected.created_at.isoformat(),
                     "label": selected.label or selected.get_reason_display(),
                 },
@@ -434,6 +474,14 @@ class SnapshotRestoreView(APIView):
                 "expectedEpoch": expected_epoch,
                 "actorUserId": str(request.user.id),
             },
+        )
+        record_activity(
+            workspace=document.workspace,
+            actor=request.user,
+            verb="snapshot.restored",
+            target_type="document",
+            target_id=str(document.id),
+            documentId=str(document.id),
         )
         return Response(result)
 

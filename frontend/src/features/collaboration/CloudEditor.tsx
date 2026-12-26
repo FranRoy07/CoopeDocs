@@ -8,6 +8,7 @@ import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
 import DocumentTools from './DocumentTools';
 import RecipeFields from '../templates/RecipeFields';
+import WikiFields from '../templates/WikiFields';
 
 interface CloudToken {
   documentId: string;
@@ -59,6 +60,7 @@ export default function CloudEditor({
   const [contentEpoch, setContentEpoch] = useState(1);
   const [staleEpoch, setStaleEpoch] = useState<number | null>(null);
   const [commentsRevision, setCommentsRevision] = useState(0);
+  const [relationsRevision, setRelationsRevision] = useState(0);
   const [copyStatus, setCopyStatus] = useState('');
   const persistenceRef = useRef<IndexeddbPersistence | null>(null);
   const restoreCopyState = useRef<Uint8Array | null>(null);
@@ -151,6 +153,7 @@ export default function CloudEditor({
                   );
                 }
                 setStatus('cloud');
+                setRelationsRevision((current) => current + 1);
               }
               if (message.type === 'comments-changed') {
                 setCommentsRevision((current) => current + 1);
@@ -389,10 +392,10 @@ export default function CloudEditor({
       <div className="overflow-hidden rounded-2xl border border-slate-800">
         <EditorContent editor={editor} className="min-h-[420px] px-6 py-5" />
       </div>
-      {templateKey === 'cooking' ? (
+      {templateKey === 'cooking' || templateKey === 'wiki' ? (
         <div className="mt-6">
           <label className="mb-5 block rounded-2xl border border-slate-800 p-4 text-sm text-slate-300">
-            Portada de la receta
+            Portada {templateKey === 'wiki' ? 'de la ficha' : 'de la receta'}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -402,7 +405,18 @@ export default function CloudEditor({
             />
             {coverStatus ? <span className="mt-2 block text-xs text-slate-400">{coverStatus}</span> : null}
           </label>
-          <RecipeFields ydoc={ydoc} readOnly={readOnly} />
+          {templateKey === 'cooking' ? (
+            <RecipeFields ydoc={ydoc} readOnly={readOnly} />
+          ) : (
+            <WikiFields
+              ydoc={ydoc}
+              readOnly={readOnly}
+              documentId={documentId}
+              collectionId={collectionId}
+              workspaceId={workspaceId}
+              relationsRevision={relationsRevision}
+            />
+          )}
         </div>
       ) : null}
       <DocumentTools

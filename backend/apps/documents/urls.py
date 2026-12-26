@@ -5,13 +5,23 @@ from apps.documents.v1 import (
     CommentReplyView,
     CommentThreadResolveView,
     DocumentCommentsView,
+    DocumentRelationsView,
     DocumentSnapshotsView,
     SnapshotCompareView,
     SnapshotRestoreView,
 )
+from apps.documents.organization_views import (
+    DocumentPermissionDeleteView,
+    DocumentPermissionsView,
+    DocumentPurgeView,
+    DocumentTrashRestoreView,
+    WorkspaceSearchView,
+    WorkspaceTrashView,
+)
 from apps.documents.views import (
     AssetConfirmView,
     CollabTokenView,
+    CollectionDesignResetView,
     CollectionDesignView,
     CollectionDetailView,
     CollectionListCreateView,
@@ -27,6 +37,16 @@ urlpatterns = [
         "workspaces/<uuid:workspace_id>/collections/",
         CollectionListCreateView.as_view(),
         name="collection-list",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/trash/",
+        WorkspaceTrashView.as_view(),
+        name="workspace-trash",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/search/",
+        WorkspaceSearchView.as_view(),
+        name="workspace-search",
     ),
     path("documents/", DocumentListCreateView.as_view(), name="document-list"),
     path("documents/<uuid:document_id>/", DocumentDetailView.as_view(), name="document-detail"),
@@ -51,6 +71,11 @@ urlpatterns = [
         name="collection-design",
     ),
     path(
+        "collections/<uuid:collection_id>/design/reset/",
+        CollectionDesignResetView.as_view(),
+        name="collection-design-reset",
+    ),
+    path(
         "documents/<uuid:document_id>/cover/upload/",
         CoverUploadView.as_view(),
         name="document-cover-upload",
@@ -64,6 +89,11 @@ urlpatterns = [
         "assets/<uuid:asset_id>/confirm/",
         AssetConfirmView.as_view(),
         name="asset-confirm",
+    ),
+    path(
+        "documents/<uuid:document_id>/relations/",
+        DocumentRelationsView.as_view(),
+        name="document-relations",
     ),
     path(
         "documents/<uuid:document_id>/comments/",
@@ -99,5 +129,25 @@ urlpatterns = [
         "documents/<uuid:document_id>/snapshots/<uuid:snapshot_id>/restore/",
         SnapshotRestoreView.as_view(),
         name="snapshot-restore",
+    ),
+    path(
+        "documents/<uuid:document_id>/restore/",
+        DocumentTrashRestoreView.as_view(),
+        name="document-trash-restore",
+    ),
+    path(
+        "documents/<uuid:document_id>/purge/",
+        DocumentPurgeView.as_view(),
+        name="document-purge",
+    ),
+    path(
+        "documents/<uuid:document_id>/permissions/",
+        DocumentPermissionsView.as_view(),
+        name="document-permissions",
+    ),
+    path(
+        "documents/<uuid:document_id>/permissions/<uuid:user_id>/",
+        DocumentPermissionDeleteView.as_view(),
+        name="document-permission-delete",
     ),
 ]

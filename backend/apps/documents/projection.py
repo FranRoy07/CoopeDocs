@@ -1,4 +1,7 @@
+import uuid
 from typing import Any
+
+from apps.documents.templates import ATTRIBUTE_TYPES
 
 MAX_TITLE_LENGTH = 240
 MAX_PLAIN_TEXT_LENGTH = 50000
@@ -6,6 +9,12 @@ MAX_CATEGORIES = 50
 MAX_CATEGORY_LENGTH = 80
 MAX_INGREDIENTS = 500
 MAX_STEPS = 500
+MAX_ATTRIBUTES = 100
+MAX_RELATIONS = 100
+MAX_ATTRIBUTE_KEY_LENGTH = 80
+MAX_ATTRIBUTE_TEXT_LENGTH = 500
+MAX_RELATION_TYPE_LENGTH = 64
+MAX_ID_LENGTH = 64
 
 
 def clean_text(value: Any, max_length: int) -> str:
@@ -24,6 +33,74 @@ def clean_integer(value: Any, minimum: int = 0, maximum: int = 100000) -> int | 
     return value
 
 
+def clean_uuid(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return str(uuid.UUID(value))
+    except (ValueError, AttributeError):
+        return None
+
+
+def clean_attribute(item: Any) -> dict[str, Any] | None:
+    if not isinstance(item, dict):
+        return None
+    kind = item.get("type")
+    if kind not in ATTRIBUTE_TYPES:
+        return None
+    key = clean_text(item.get("key"), MAX_ATTRIBUTE_KEY_LENGTH).strip()
+    if not key:
+        return None
+    raw_value = item.get("value")
+    if kind == "text":
+        value: Any = clean_text(raw_value, MAX_ATTRIBUTE_TEXT_LENGTH)
+    elif kind == "number":
+        if isinstance(raw_value, bool):
+            return None
+        if isinstance(raw_value, int):
+            value = raw_value
+        elif isinstance(raw_value, float) and raw_value == raw_value and abs(raw_value) < 1e15:
+            value = raw_value
+        else:
+            return None
+    elif kind == "boolean":
+        if not isinstance(raw_value, bool):
+            return None
+        value = raw_value
+    else:
+        if not isinstance(raw_value, str) or len(raw_value) != 10:
+            return None
+        try:
+            from datetime import date
+
+            date.fromisoformat(raw_value)
+        except ValueError:
+            return None
+        value = raw_value
+    return {
+        "id": clean_text(item.get("id"), MAX_ID_LENGTH),
+        "key": key,
+        "type": kind,
+        "value": value,
+    }
+
+
+def clean_relation(item: Any) -> dict[str, Any] | None:
+    if not isinstance(item, dict):
+        return None
+    target_id = clean_uuid(item.get("targetId"))
+    if target_id is None:
+        return None
+    relation_type = clean_text(item.get("type"), MAX_RELATION_TYPE_LENGTH).strip()
+    if not relation_type:
+        return None
+    return {
+        "id": clean_text(item.get("id"), MAX_ID_LENGTH),
+        "type": relation_type,
+        "targetId": target_id,
+    }
+
+
 def sanitize_projection(data: dict[str, Any] | None) -> dict[str, Any]:
     source = data if isinstance(data, dict) else {}
     fields = source.get("fields")
@@ -34,6 +111,10 @@ def sanitize_projection(data: dict[str, Any] | None) -> dict[str, Any]:
     ingredients = ingredients if isinstance(ingredients, list) else []
     steps = source.get("steps")
     steps = steps if isinstance(steps, list) else []
+    attributes = source.get("attributes")
+    attributes = attributes if isinstance(attributes, list) else []
+    relations = source.get("relations")
+    relations = relations if isinstance(relations, list) else []
 
     clean_categories = []
     for category in categories[:MAX_CATEGORIES]:
@@ -69,6 +150,24 @@ def sanitize_projection(data: dict[str, Any] | None) -> dict[str, Any]:
             }
         )
 
+    clean_attributes = []
+    for item in attributes[:MAX_ATTRIBUTES]:
+        cleaned = clean_attribute(item)
+        if cleaned is not None:
+            clean_attributes.append(cleaned)
+
+    clean_relations = []
+    seen_relations: set[tuple[str, str]] = set()
+    for item in relations[:MAX_RELATIONS]:
+        cleaned = clean_relation(item)
+        if cleaned is None:
+            continue
+        key = (cleaned["type"], cleaned["targetId"])
+        if key in seen_relations:
+            continue
+        seen_relations.add(key)
+        clean_relations.append(cleaned)
+
     return {
         "schemaVersion": clean_integer(source.get("schemaVersion"), 1, 100) or 1,
         "template": clean_text(source.get("template"), 64),
@@ -86,5 +185,7 @@ def sanitize_projection(data: dict[str, Any] | None) -> dict[str, Any]:
         "categories": clean_categories,
         "ingredients": clean_ingredients,
         "steps": clean_steps,
+        "attributes": clean_attributes,
+        "relations": clean_relations,
         "bodyText": clean_text(source.get("bodyText"), MAX_PLAIN_TEXT_LENGTH),
     }

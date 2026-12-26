@@ -20,8 +20,10 @@ def test_template_catalog_exposes_free_and_cooking(make_user, login_client):
 
     assert response.status_code == 200
     templates = {item["key"]: item for item in response.json()}
-    assert set(templates) == {"free", "cooking"}
+    assert set(templates) == {"free", "cooking", "wiki"}
     assert "ingredients" in templates["cooking"]["components"]
+    assert "character-sheet" in templates["wiki"]["components"]
+    assert templates["wiki"]["defaultDesign"]["schemaVersion"] == 1
 
 
 def test_cannot_change_template_but_owner_can_change_design(make_user, login_client):
@@ -64,12 +66,18 @@ def test_cannot_change_template_but_owner_can_change_design(make_user, login_cli
     )
     assert editor_response.status_code == 403
 
+    catalog = owner_client.get("/api/v1/templates/").json()
+    cooking = next(item for item in catalog if item["key"] == "cooking")
+    config = cooking["defaultDesign"]
+    for component in config["components"]:
+        if component["type"] == "steps":
+            component["settings"]["showDurations"] = False
     owner_response = owner_client.put(
         f"/api/v1/collections/{collection['id']}/design/",
         {
             "theme_key": "plain",
             "layout_key": "recipe-default",
-            "config": {"showSteps": True},
+            "config": config,
             "config_revision": 1,
         },
         format="json",

@@ -2,6 +2,29 @@
 
 Formato inspirado en *Keep a Changelog*. Este registro solo incluye cambios reales del repositorio. No hay versiones publicadas ni releases. El estado operativo está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
 
+## [Sin publicar] — 2026-12-26 — Etapa 8: diseñador visual y wiki
+
+Se implementaron localmente RF-026 y RF-027 reutilizando el registro de componentes, colecciones, proyección Yjs y permisos existentes.
+
+### Añadido
+
+- Registro de componentes con `COMPONENTS` y catálogo `/api/v1/templates/` ampliado con `componentSpecs`, `defaultDesign` y la plantilla `wiki` (`character-sheet`, `relation-list`, `article-index`).
+- Validación de configuración de colección contra el registro (componentes, claves de ajustes, tipos, rangos, orden y obligatorios) en creación, `PATCH` y `PUT /design/`; endpoint Owner-only `POST /design/reset/` para restaurar valores por defecto con control de `config_revision` (`409 Conflict`).
+- Diseñador visual en frontend: activar/desactivar, reordenar (botones y flechas ↑/↓ con teclado), configurar tema/layout/ajustes, vista previa antes de publicar, restauración de defaults y recarga ante conflicto de revisión. Arrastrar y soltar libre queda `[FUTURO]`.
+- Atributos tipados (`text`, `number`, `boolean`, `date`) y relaciones entre fichas de la misma colección en raíces Yjs `attributes`/`relations`, incluidos proyección, saneado y restauración desde snapshots.
+- Endpoint `/api/v1/documents/<id>/relations/` y UI `WikiFields`: relaciones salientes y referencias inversas resueltas con autorización por ficha; las relaciones a fichas eliminadas o sin permiso muestran “No disponible” sin devolver ni renderizar título, id u otros datos de destino. Redacción equivalente en proyecciones de snapshots.
+
+### Verificado localmente
+
+- Backend: `ruff check .`, `ruff format --check .`, `manage.py check`, `makemigrations --check --dry-run --settings=config.settings_e2e` y `pytest --ds=config.settings_e2e` (`88 passed`, 5 pruebas nuevas en `tests/test_stage8.py`).
+- Colaboración: typecheck, lint, build y `npm test` (`5 passed`, proyección y restauración de atributos y relaciones).
+- Frontend: typecheck, lint, build PWA y `npm test` (`9 passed`, diseñador, modelo/validación y campos wiki).
+
+### Pendiente
+
+- No se ejecutó Playwright ni la suite backend sobre PostgreSQL para Etapa 8; no se crearon migraciones ni se modificó producción.
+- Arrastrar y soltar libre del diseñador queda `[FUTURO]`; D-7 sobre vistas públicas sigue pendiente.
+
 ## [Sin publicar] — 2026-12-26 — Cierre local de Etapa 7
 
 Se implementaron localmente las invitaciones de workspace, comentarios e historial con restauración.

@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import CloudEditor from '../collaboration/CloudEditor';
+import CollectionDesigner from '../designer/CollectionDesigner';
+import type { CollectionDesign, TemplateSpec } from '../designer/designerModel';
+import { apiRequest } from '../../lib/api';
 
 interface AuthUser {
   id: string;
@@ -44,35 +47,9 @@ interface ActiveDocument {
   initialState?: Uint8Array;
 }
 
-async function csrfToken(): Promise<string> {
-  const response = await fetch('/api/v1/auth/csrf/', {
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-  });
-  if (!response.ok) throw new Error('No se pudo validar la solicitud.');
-  return ((await response.json()) as { csrf_token: string }).csrf_token;
-}
-
-async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  headers.set('Accept', 'application/json');
-  if (init.method && init.method !== 'GET') {
-    headers.set('X-CSRFToken', await csrfToken());
-  }
-  if (init.body) headers.set('Content-Type', 'application/json');
-  const response = await fetch(path, {
-    ...init,
-    headers,
-    credentials: 'include',
-  });
-  if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as
-      | { error?: { message?: string } }
-      | null;
-    throw new Error(payload?.error?.message ?? `Error ${response.status}.`);
-  }
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+interface DesignerState {
+  collection: CollectionDesign;
+  template: TemplateSpec;
 }
 
 export default function WorkspaceDashboard({
@@ -93,6 +70,7 @@ export default function WorkspaceDashboard({
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('commenter');
   const [activeDocument, setActiveDocument] = useState<ActiveDocument | null>(null);
+  const [designer, setDesigner] = useState<DesignerState | null>(null);
   const [message, setMessage] = useState('');
 
   const refreshWorkspaces = async () => {
@@ -241,6 +219,22 @@ export default function WorkspaceDashboard({
     }
   };
 
+  const openDesigner = async () => {
+    if (!collectionId) return;
+    try {
+      const [catalog, collection] = await Promise.all([
+        apiRequest<TemplateSpec[]>('/api/v1/templates/'),
+        apiRequest<CollectionDesign>(`/api/v1/collections/${collectionId}/`),
+      ]);
+      const template = catalog.find((item) => item.key === collection.template_key);
+      if (!template) throw new Error('La plantilla de esta colección no está registrada.');
+      setDesigner({ collection, template });
+      setMessage('');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No se pudo abrir el diseñador.');
+    }
+  };
+
   const logout = async () => {
     try {
       await apiRequest('/api/v1/auth/logout/', { method: 'POST', body: '{}' });
@@ -249,6 +243,25 @@ export default function WorkspaceDashboard({
       setMessage(error instanceof Error ? error.message : 'No se pudo cerrar sesión.');
     }
   };
+
+  if (designer) {
+    return (
+      <CollectionDesigner
+        collection={designer.collection}
+        template={designer.template}
+        canEdit={workspace?.role === 'owner'}
+        onPublished={(updated) =>
+          setDesigner((current) =>
+            current ? { ...current, collection: updated } : current,
+          )
+        }
+        onClose={() => {
+          setDesigner(null);
+          void refreshWorkspaces();
+        }}
+      />
+    );
+  }
 
   if (activeDocument) {
     return (
@@ -326,7 +339,7 @@ export default function WorkspaceDashboard({
             <h2 className="font-semibold">{workspace?.name ?? 'Documentos'}</h2>
             {workspace ? <span className="text-xs text-slate-400">Rol: {workspace.role}</span> : null}
           </div>
-          <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+          <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
             <input
               aria-label="Título del nuevo documento"
               value={newDocument}
@@ -351,6 +364,14 @@ export default function WorkspaceDashboard({
               className="rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-40"
             >
               Nuevo documento
+            </button>
+            <button
+              type="button"
+              disabled={!collectionId}
+              onClick={() => void openDesigner()}
+              className="rounded-lg border border-sky-400/40 px-3 py-2 text-sm text-sky-200 disabled:opacity-40"
+            >
+              Diseñar colección
             </button>
           </div>
           <ul className="mt-5 divide-y divide-slate-800">

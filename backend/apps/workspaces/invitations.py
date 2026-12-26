@@ -15,6 +15,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.activity.services import record_activity
 from apps.accounts.models import User
 from apps.workspaces.models import (
     ASSIGNABLE_ROLE_VALUES,
@@ -22,6 +23,7 @@ from apps.workspaces.models import (
     WorkspaceInvitation,
     WorkspaceMembership,
 )
+from apps.workspaces.email import QuotedPrintableEmailMessage
 from apps.workspaces.views import (
     _notify_workspace_access_changed,
     _require_owner,
@@ -89,19 +91,26 @@ class WorkspaceInvitationListCreateView(APIView):
         try:
             with transaction.atomic():
                 invitation.save()
-                sent = send_mail(
+                sent = QuotedPrintableEmailMessage(
                     subject=f"Invitación a {workspace.name} en Coope Docs",
-                    message=message,
+                    body=message,
                     from_email=settings.DEFAULT_FROM_EMAIL,
-                    recipient_list=[email],
-                    fail_silently=False,
-                )
+                    to=[email],
+                ).send(fail_silently=False)
                 if sent != 1:
                     raise ServiceUnavailable("No se pudo entregar la invitación por correo.")
         except (OSError, smtplib.SMTPException) as exc:
             raise ServiceUnavailable("No se pudo enviar la invitación por correo.") from exc
         except IntegrityError as exc:
             raise Conflict("Ya existe una invitación pendiente para este correo.") from exc
+        record_activity(
+            workspace=workspace,
+            actor=request.user,
+            verb="invitation.created",
+            target_type="invitation",
+            target_id=str(invitation.id),
+            role=role,
+        )
 
         return Response(_invitation_data(invitation), status=status.HTTP_201_CREATED)
 
@@ -121,6 +130,13 @@ class WorkspaceInvitationRevokeView(APIView):
             raise Conflict("Solo se pueden revocar invitaciones pendientes.")
         invitation.status = InvitationStatus.REVOKED
         invitation.save(update_fields=["status", "updated_at"])
+        record_activity(
+            workspace=workspace,
+            actor=request.user,
+            verb="invitation.revoked",
+            target_type="invitation",
+            target_id=str(invitation.id),
+        )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -211,6 +227,14 @@ class InvitationTokenView(APIView):
             invitation.status = InvitationStatus.ACCEPTED
             invitation.accepted_by = request.user
             invitation.save(update_fields=["status", "accepted_by", "updated_at"])
+            record_activity(
+                workspace=invitation.workspace,
+                actor=request.user,
+                verb="invitation.accepted",
+                target_type="invitation",
+                target_id=str(invitation.id),
+                role=invitation.role,
+            )
             transaction.on_commit(
                 lambda: _notify_workspace_access_changed(
                     invitation.workspace_id,

@@ -186,13 +186,20 @@ function replaceDocumentContent(destination: Y.Doc, source: Y.Doc): void {
       cloneXmlNode(destinationBody, node);
     }
 
-    for (const name of ['fields', 'categories', 'ingredients', 'steps']) {
+    for (const name of [
+      'fields',
+      'categories',
+      'ingredients',
+      'steps',
+      'attributes',
+      'relations',
+    ]) {
       replaceMap(source.getMap(name), destination.getMap(name));
     }
   });
 }
 
-function documentProjection(document: Y.Doc): {
+export function documentProjection(document: Y.Doc): {
   title: string;
   plainText: string;
   data: Record<string, unknown>;
@@ -228,10 +235,23 @@ function documentProjection(document: Y.Doc): {
     },
   );
   const fields = document.getMap('fields').toJSON() as Record<string, unknown>;
+  const attributes: Array<Record<string, unknown>> = Array.from(
+    document.getMap<Y.Map<unknown>>('attributes').entries(),
+  ).map(([id, item]): Record<string, unknown> => ({
+    id,
+    ...(item.toJSON() as Record<string, unknown>),
+  }));
+  const relations: Array<Record<string, unknown>> = Array.from(
+    document.getMap<Y.Map<unknown>>('relations').entries(),
+  ).map(([id, item]): Record<string, unknown> => ({
+    id,
+    ...(item.toJSON() as Record<string, unknown>),
+  }));
   const plainText = [
     bodyText,
     ...ingredients.map((item) => String(item.name ?? '')),
     ...steps.map((item) => String(item.bodyText ?? '')),
+    ...attributes.map((item) => String(item.value ?? '')),
   ]
     .filter(Boolean)
     .join(' ')
@@ -247,6 +267,8 @@ function documentProjection(document: Y.Doc): {
       categories,
       ingredients,
       steps,
+      attributes,
+      relations,
       bodyText,
     },
   };

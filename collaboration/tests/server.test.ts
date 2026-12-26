@@ -2,7 +2,11 @@ import type { AddressInfo } from 'node:net';
 import { HocuspocusProvider, type HocuspocusProviderConfiguration } from '@hocuspocus/provider';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { createCollaborationServer, type CollaborationServer } from '../src/app.js';
+import {
+  createCollaborationServer,
+  documentProjection,
+  type CollaborationServer,
+} from '../src/app.js';
 
 let collaboration: CollaborationServer;
 let address: AddressInfo;
@@ -101,6 +105,38 @@ describe('collaboration server', () => {
     }
   });
 
+  it('projects typed attributes and relations from a wiki Y.Doc', () => {
+    const document = new Y.Doc();
+    try {
+      document.getText('title').insert(0, 'Ficha de personaje');
+      const attribute = new Y.Map<unknown>();
+      attribute.set('key', 'Nivel');
+      attribute.set('type', 'number');
+      attribute.set('value', 12);
+      document.getMap('attributes').set('a1', attribute);
+      const relation = new Y.Map<unknown>();
+      relation.set('type', 'aliado');
+      relation.set('targetId', '00000000-0000-4000-8000-000000000099');
+      document.getMap('relations').set('r1', relation);
+
+      const projection = documentProjection(document);
+
+      expect(projection.data.attributes).toEqual([
+        { id: 'a1', key: 'Nivel', type: 'number', value: 12 },
+      ]);
+      expect(projection.data.relations).toEqual([
+        {
+          id: 'r1',
+          type: 'aliado',
+          targetId: '00000000-0000-4000-8000-000000000099',
+        },
+      ]);
+      expect(projection.plainText).toContain('12');
+    } finally {
+      document.destroy();
+    }
+  });
+
   it('restores a snapshot, advances the epoch, and closes connected clients', async () => {
     await collaboration.close();
     const originalFetch = globalThis.fetch;
@@ -108,6 +144,15 @@ describe('collaboration server', () => {
     const originalDjangoUrl = process.env.DJANGO_INTERNAL_API_URL;
     const snapshotDocument = new Y.Doc();
     snapshotDocument.getText('title').insert(0, 'Versión anterior');
+    const snapshotAttribute = new Y.Map<unknown>();
+    snapshotAttribute.set('key', 'Nivel');
+    snapshotAttribute.set('type', 'number');
+    snapshotAttribute.set('value', 12);
+    snapshotDocument.getMap('attributes').set('a1', snapshotAttribute);
+    const snapshotRelation = new Y.Map<unknown>();
+    snapshotRelation.set('type', 'aliado');
+    snapshotRelation.set('targetId', '00000000-0000-4000-8000-000000000099');
+    snapshotDocument.getMap('relations').set('r1', snapshotRelation);
     const snapshotState = Buffer.from(Y.encodeStateAsUpdate(snapshotDocument)).toString(
       'base64',
     );
@@ -209,6 +254,19 @@ describe('collaboration server', () => {
         Uint8Array.from(Buffer.from(String(commit?.body.yjsState), 'base64')),
       );
       expect(restoredState.getText('title').toString()).toBe('Versión anterior');
+      expect(
+        (restoredState.getMap('attributes').get('a1') as Y.Map<unknown> | undefined)?.toJSON(),
+      ).toEqual({
+        key: 'Nivel',
+        type: 'number',
+        value: 12,
+      });
+      expect(
+        (restoredState.getMap('relations').get('r1') as Y.Map<unknown> | undefined)?.toJSON(),
+      ).toEqual({
+        type: 'aliado',
+        targetId: '00000000-0000-4000-8000-000000000099',
+      });
       restoredState.destroy();
       expect(JSON.parse(statelessMessages[0] ?? '{}').type).toBe('restore-started');
       expect(statelessMessages.map((message) => JSON.parse(message).type)).toContain(

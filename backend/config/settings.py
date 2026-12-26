@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.workspaces",
     "apps.documents",
+    "apps.activity",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -145,6 +146,18 @@ EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Coope Docs <noreply@coopedocs.local>")
+
+
+def env_positive_int(name: str, default: int) -> int:
+    try:
+        value = int(os.getenv(name, str(default)).strip())
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+TRASH_RETENTION_DAYS = env_positive_int("TRASH_RETENTION_DAYS", 30)
+ACTIVITY_RETENTION_DAYS = env_positive_int("ACTIVITY_RETENTION_DAYS", 90)
 
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],

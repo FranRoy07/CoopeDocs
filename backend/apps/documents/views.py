@@ -10,6 +10,7 @@ from config.authentication import enforce_csrf
 from config.exceptions import Conflict
 from config.pagination import StandardResultsSetPagination
 from django.db import IntegrityError, connection, transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -19,7 +20,9 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.activity.services import record_activity
 from apps.documents.collaboration import sign_collaboration_token
+from apps.documents.organization import notify_document_access_changed
 from apps.documents.models import (
     Asset,
     AssetStatus,
@@ -34,6 +37,7 @@ from apps.documents.models import (
 from apps.documents.projection import sanitize_projection
 from apps.documents.serializers import (
     CollectionCreateSerializer,
+    CollectionDesignResetSerializer,
     CollectionDesignSerializer,
     CollectionSerializer,
     CollectionUpdateSerializer,
@@ -47,7 +51,14 @@ from apps.documents.snapshots import (
     AUTOMATIC_SNAPSHOT_INTERVAL,
     create_snapshot,
 )
-from apps.documents.templates import TEMPLATES, get_template, validate_collection_design
+from apps.documents.templates import (
+    TEMPLATES,
+    catalog_entry,
+    default_design,
+    get_template,
+    validate_collection_config,
+    validate_collection_design,
+)
 from apps.workspaces.models import WorkspaceMembership, WorkspaceRole
 from apps.workspaces.policies import effective_document_role
 
@@ -79,7 +90,7 @@ def require_editor(user, workspace_id):
 
 def accessible_documents(user):
     return Document.objects.filter(
-        workspace__memberships__user=user,
+        Q(workspace__memberships__user=user) | Q(direct_permissions__user=user),
         deleted_at__isnull=True,
     ).distinct()
 
@@ -114,10 +125,11 @@ class CollectionListCreateView(APIView):
             raise ValidationError(
                 {"layout_key": ["Tema o layout no compatibles con la plantilla."]}
             )
+        data["config"] = validate_collection_config(data["template_key"], data.get("config"))
         try:
             collection = Collection.objects.create(
                 workspace_id=workspace_id,
-                **serializer.validated_data,
+                **data,
             )
         except IntegrityError as exc:
             raise Conflict("Ya existe una colección con ese nombre.") from exc
@@ -199,6 +211,13 @@ class DocumentListCreateView(APIView):
             )
         except IntegrityError as exc:
             raise Conflict("El identificador del documento ya está en uso.") from exc
+        record_activity(
+            workspace=document.workspace,
+            actor=request.user,
+            verb="document.created",
+            target_type="document",
+            target_id=str(document.id),
+        )
         return Response(
             DocumentSerializer(document).data,
             status=status.HTTP_201_CREATED,
@@ -226,12 +245,25 @@ class DocumentDetailView(APIView):
             accessible_documents(request.user),
             id=document_id,
         )
-        require_editor(request.user, document.workspace_id)
+        if _effective_role(request.user.id, document) not in {
+            WorkspaceRole.OWNER,
+            WorkspaceRole.EDITOR,
+        }:
+            raise PermissionDenied("Tu rol no permite editar este documento.")
         serializer = DocumentUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        previous_title = document.title
         if "title" in serializer.validated_data:
             document.title = serializer.validated_data["title"].strip()
         document.save(update_fields=["title", "updated_at"])
+        if document.title != previous_title:
+            record_activity(
+                workspace=document.workspace,
+                actor=request.user,
+                verb="document.renamed",
+                target_type="document",
+                target_id=str(document.id),
+            )
         return Response(DocumentSerializer(document).data)
 
     @extend_schema(tags=["documents"], responses={204: None})
@@ -240,10 +272,23 @@ class DocumentDetailView(APIView):
             accessible_documents(request.user),
             id=document_id,
         )
-        require_editor(request.user, document.workspace_id)
+        if _effective_role(request.user.id, document) not in {
+            WorkspaceRole.OWNER,
+            WorkspaceRole.EDITOR,
+        }:
+            raise PermissionDenied("Tu rol no permite enviar este documento a la papelera.")
         document.deleted_at = timezone.now()
+        document.deleted_by = request.user
         document.status = "archived"
-        document.save(update_fields=["deleted_at", "status", "updated_at"])
+        document.save(update_fields=["deleted_at", "deleted_by", "status", "updated_at"])
+        record_activity(
+            workspace=document.workspace,
+            actor=request.user,
+            verb="document.trashed",
+            target_type="document",
+            target_id=str(document.id),
+        )
+        notify_document_access_changed(document.id, "document_deleted")
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -252,7 +297,7 @@ class TemplateCatalogView(APIView):
 
     @extend_schema(tags=["templates"])
     def get(self, request):
-        return Response(list(TEMPLATES.values()))
+        return Response([catalog_entry(key) for key in TEMPLATES])
 
 
 class CollectionDetailView(APIView):
@@ -286,7 +331,7 @@ class CollectionDetailView(APIView):
         if "layout_key" in data:
             collection.layout_key = data["layout_key"]
         if "config" in data:
-            collection.config = data["config"]
+            collection.config = validate_collection_config(collection.template_key, data["config"])
         if "config_revision" in data:
             collection.config_revision = data["config_revision"]
         if not validate_collection_design(
@@ -301,6 +346,16 @@ class CollectionDetailView(APIView):
             collection.save()
         except IntegrityError as exc:
             raise Conflict("Ya existe una colección con ese nombre.") from exc
+        if {"theme_key", "layout_key", "config"} & data.keys():
+            record_activity(
+                workspace=collection.workspace,
+                actor=request.user,
+                verb="design.changed",
+                target_type="collection",
+                target_id=str(collection.id),
+                themeKey=collection.theme_key,
+                layoutKey=collection.layout_key,
+            )
         return Response(CollectionSerializer(collection).data)
 
 
@@ -328,9 +383,10 @@ class CollectionDesignView(APIView):
             raise ValidationError(
                 {"layout_key": ["Tema o layout no compatibles con la plantilla."]}
             )
+        clean_config = validate_collection_config(collection.template_key, data.get("config"))
         collection.theme_key = data["theme_key"]
         collection.layout_key = data["layout_key"]
-        collection.config = data["config"]
+        collection.config = clean_config
         collection.config_revision += 1
         collection.save(
             update_fields=[
@@ -340,6 +396,60 @@ class CollectionDesignView(APIView):
                 "config_revision",
                 "updated_at",
             ]
+        )
+        record_activity(
+            workspace=collection.workspace,
+            actor=request.user,
+            verb="design.changed",
+            target_type="collection",
+            target_id=str(collection.id),
+            themeKey=collection.theme_key,
+            layoutKey=collection.layout_key,
+        )
+        return Response(CollectionSerializer(collection).data)
+
+
+class CollectionDesignResetView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["collections"],
+        request=CollectionDesignResetSerializer,
+        responses={200: CollectionSerializer},
+    )
+    def post(self, request, collection_id):
+        collection = get_object_or_404(Collection, id=collection_id)
+        role = member_role(request.user, collection.workspace_id)
+        if role is None:
+            raise PermissionDenied("No tienes acceso a este workspace.")
+        if role != WorkspaceRole.OWNER:
+            raise PermissionDenied("Solo el propietario puede cambiar el diseño.")
+        serializer = CollectionDesignResetSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if serializer.validated_data["config_revision"] != collection.config_revision:
+            raise Conflict("La revisión de diseño cambió; vuelve a cargar la colección.")
+        template = get_template(collection.template_key)
+        collection.theme_key = template["themes"][0]
+        collection.layout_key = template["layouts"][0]
+        collection.config = default_design(collection.template_key)
+        collection.config_revision += 1
+        collection.save(
+            update_fields=[
+                "theme_key",
+                "layout_key",
+                "config",
+                "config_revision",
+                "updated_at",
+            ]
+        )
+        record_activity(
+            workspace=collection.workspace,
+            actor=request.user,
+            verb="design.reset",
+            target_type="collection",
+            target_id=str(collection.id),
+            themeKey=collection.theme_key,
+            layoutKey=collection.layout_key,
         )
         return Response(CollectionSerializer(collection).data)
 
@@ -643,6 +753,7 @@ class CollabPersistView(APIView):
         expected_epoch = request.data.get("contentEpoch")
         plain_text = str(request.data.get("plainText", ""))[:50000]
         title = str(request.data.get("title", ""))[:240]
+        editor_user_id = request.data.get("editorUserId")
         data = request.data.get("data")
         if not isinstance(yjs_state_value, str) or not isinstance(expected_epoch, int):
             return Response(
@@ -689,8 +800,25 @@ class CollabPersistView(APIView):
             state.content_epoch = document.content_epoch
             state.save()
 
+            previous_title = document.title
             document.title = title or document.title
             document.save(update_fields=["title", "updated_at"])
+            if document.title != previous_title:
+                from apps.accounts.models import User
+
+                actor = None
+                if isinstance(editor_user_id, str):
+                    try:
+                        actor = User.objects.filter(id=uuid.UUID(editor_user_id)).first()
+                    except ValueError:
+                        actor = None
+                record_activity(
+                    workspace=document.workspace,
+                    actor=actor,
+                    verb="document.renamed",
+                    target_type="document",
+                    target_id=str(document.id),
+                )
             DocumentProjection.objects.update_or_create(
                 document=document,
                 defaults={

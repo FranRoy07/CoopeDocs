@@ -258,7 +258,7 @@ export default function App() {
               Iniciar sesión
             </button>
             <span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-xs font-medium text-slate-300">
-              Etapa 7 · Preview local
+              Etapa 8 · Preview local
             </span>
           </div>
         </header>
@@ -341,7 +341,7 @@ export default function App() {
         </main>
 
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-5 text-xs text-slate-500">
-          <span>Coope Docs · Preview local de Etapa 7</span>
+          <span>Coope Docs · Preview local de Etapa 8</span>
           <span>Django · Hocuspocus · React</span>
         </footer>
       </div>

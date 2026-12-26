@@ -4,7 +4,7 @@ Documento operativo de estrategia, comandos y resultados, requerido por la ERS �
 
 ## 1. Estado actual
 
-- **Etapas 0–7 implementadas localmente**; las migraciones y las 83 pruebas backend PostgreSQL de Etapa 7 pasaron en la rama Neon schema-only `etapa-7-test`. Pasaron flujos E2E autenticados dirigidos y el correo SMTP de prueba llegó al inbox; algunos tildes aparecieron como `?` y la causa queda pendiente de investigar.
+- **Etapas 0–8 implementadas localmente**; las migraciones y las 83 pruebas backend PostgreSQL de Etapa 7 pasaron en la rama Neon schema-only `etapa-7-test`. Pasaron flujos E2E autenticados dirigidos y el correo SMTP de prueba llegó al inbox; algunos tildes aparecieron como `?` y la causa queda pendiente de investigar. Etapa 8 se validó con pruebas enfocadas (88 backend en SQLite, 5 colaboración, 9 frontend) sin E2E visual ni PostgreSQL propios.
 - La base técnica de backend, colaboración y frontend está implementada y verificada.
 - Neon de desarrollo fue verificado con migraciones, `runserver` y readiness `200`.
 - Neon de pruebas ejecutó la suite completa de Etapa 2: 59 pruebas backend en verde.
@@ -123,14 +123,27 @@ El arnés no forma parte de la aplicación ni sustituye la ejecución normal; se
 
 Las pruebas SQLite siguen siendo útiles para la suite local rápida; la validación PostgreSQL de Etapa 7 se ejecutó aparte en una rama schema-only que no copia filas de producción. Esto no valida casos con datos preexistentes ni sustituye la matriz completa de concurrencia/seguridad. Los flujos UI dirigidos de invitación, comentarios e historial/restauración sí se ejercitaron localmente. El correo SMTP de prueba llegó al inbox; el problema observado en los tildes queda abierto. No se hizo despliegue.
 
+### 3.4 Verificación de Etapa 8 — 2026-12-26
+
+| Módulo | Comando/escenario | Resultado |
+|---|---|---|
+| Backend | `ruff check .`, `ruff format --check .`, `manage.py check`, `makemigrations --check --dry-run --settings=config.settings_e2e` | Sin errores; 65 archivos formateados; sin cambios de modelo pendientes de migración. |
+| Backend | `pytest --ds=config.settings_e2e` | `88 passed in 10.92s` en SQLite descartable (5 pruebas nuevas respecto de Etapa 7). |
+| Backend | `pytest tests/test_templates.py tests/test_stage8.py --ds=config.settings_e2e` | Catálogo con `wiki`; diseñador Owner-only con `config_revision`, publicación, validación de componentes/ajustes y reset; proyección saneada de atributos tipados y relaciones; resolución autorizada de relaciones salientes/inversas sin títulos ni `targetId` para fichas eliminadas, de otra colección o sin permiso; redacción de proyecciones de snapshots. |
+| Colaboración | `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` | Sin errores; `5 passed`; incluye proyección de `attributes`/`relations` y su restauración desde snapshot. |
+| Frontend | `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` | Sin errores; `9 passed`; incluye validación Zod del diseño, reordenación por teclado, vista previa antes de publicar, restauración de defaults, conflicto `409`, y campos wiki sin exponer ids/títulos no disponibles. Build PWA generado. |
+| Playwright | `npm run test:e2e` | **No ejecutado** en esta ronda: `playwright.config.ts` lanza `run_e2e.bat` (no autorizado por riesgo de borrar `backend/e2e.sqlite3`). |
+
+Etapa 8 no añade migraciones ni dependencias. No se ejecutó la suite contra PostgreSQL ni se creó rama de pruebas nueva; el estado de producción y `backend/e2e.sqlite3` se conservó.
+
 ## 4. Cobertura por niveles (ERS §16)
 
 | Nivel | Alcance | Estado |
 |---|---|---|
 | L1 — Yjs puro | Semántica CRDT, updates duplicados/fuera de orden | Parcial; conversión/reemplazo Yjs cubiertos por prueba C4, matriz completa pendiente |
 | L2 — Hocuspocus real | Auth, readOnly, awareness, persistencia, proyección, revocación, epoch | Parcial; health, sincronización básica y restore C4 local; falta validar Hocuspocus integrado con PostgreSQL y los casos auth/offline/concurrencia |
-| L3 — API y contrato | DRF, permisos, tokens, C1–C4 | Parcial; suites backend y endpoints internos, incluyendo invitaciones/comentarios/snapshots/restore, en SQLite de prueba |
-| L4 — E2E navegador | Playwright, IndexedDB, service worker, dos contextos | Playwright de etapas anteriores 2/2; flujos UI dirigidos de invitación, comentarios e historial/restauración de Etapa 7 verificados localmente. Faltan escenarios offline/concurrentes de la matriz completa. |
+| L3 — API y contrato | DRF, permisos, tokens, C1–C4, diseño y relaciones | Parcial; suites backend y endpoints internos, incluyendo invitaciones/comentarios/snapshots/restore, diseñador y relaciones autorizadas, en SQLite de prueba |
+| L4 — E2E navegador | Playwright, IndexedDB, service worker, dos contextos | Playwright de etapas anteriores 2/2; flujos UI dirigidos de invitación, comentarios e historial/restauración de Etapa 7 verificados localmente; Etapa 8 cubierta con pruebas de componentes RTL, sin Playwright nuevo. Faltan escenarios offline/concurrentes de la matriz completa. |
 | L5 — Operación | Reinicios ordenado/abrupto, suspensión de Neon, cuotas | No iniciado (Etapas 4, 6 y 10) |
 
 Los 26 escenarios de concurrencia y las pruebas de seguridad están diseñados en [COLLABORATION.md](COLLABORATION.md) §14 y ERS §16.2/§10.4; ninguno está automatizado todavía.
@@ -153,7 +166,8 @@ El rol restringido `coopedocs_collab`, los `GRANT` mínimos y su prueba quedan p
 - Las migraciones y la suite PostgreSQL de Etapa 7 se verificaron en Neon `etapa-7-test`, rama schema-only sin filas copiadas de producción. No se ejecutó sobre producción ni se probaron migraciones con un clon con datos.
 - No hay Docker ni `psql`/`pg_dump`/`pg_restore`; el `postgres.exe` local en 5432 no está configurado para la app (sin SSL y sin credenciales conocidas).
 - La suite de Etapa 7 usa SQLite descartable; las pruebas frontend mockean HTTP; la prueba C4 local usa un mock del contrato Django interno, no Neon.
-- El build y lint de frontend/colaboración validan TypeScript y empaquetado; los E2E UI dirigidos no sustituyen la matriz completa de concurrencia, seguridad y offline.
+- El build y lint de frontend/colaboración validan TypeScript y empaquetado; los E2E UI dirigidos y las pruebas de componentes de Etapa 8 no sustituyen la matriz completa de concurrencia, seguridad y offline ni un E2E visual del diseñador y la wiki.
+- Etapa 8 no se ejecutó contra PostgreSQL ni mediante Playwright: `run_e2e.bat` no se invocó sin autorización y `backend/e2e.sqlite3` se conservó intacto. Arrastrar y soltar libre del diseñador queda marcado `[FUTURO]` conforme a la ERS.
 - SMTP Brevo autenticó y el correo de prueba llegó al inbox, pero algunos tildes aparecieron como `?`; falta investigar la codificación. La prueba de invitación E2E usó el backend de correo local, no envió una invitación externa. No reenviar correo sin autorización.
 - No se usan secretos reales en pruebas; los ejemplos de URL en `tests/test_settings.py` son ficticios (`ep-example...`).
 - No se registran resultados sin haber ejecutado el comando correspondiente; cualquier nueva prueba debe añadir fecha, comando y salida real.

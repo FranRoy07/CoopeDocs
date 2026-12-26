@@ -102,6 +102,10 @@ class CollectionDesignSerializer(serializers.Serializer):
     config_revision = serializers.IntegerField(min_value=1)
 
 
+class CollectionDesignResetSerializer(serializers.Serializer):
+    config_revision = serializers.IntegerField(min_value=1)
+
+
 class CoverUploadSerializer(serializers.Serializer):
     mime_type = serializers.ChoiceField(
         choices=("image/jpeg", "image/png", "image/webp"),

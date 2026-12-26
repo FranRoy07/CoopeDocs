@@ -1,5 +1,6 @@
 from django.urls import path
 
+from apps.activity.views import WorkspaceActivityView
 from apps.workspaces.invitations import (
     InvitationTokenView,
     WorkspaceInvitationListCreateView,
@@ -39,5 +40,10 @@ urlpatterns = [
         "invitation/<str:token>/",
         InvitationTokenView.as_view(),
         name="workspace-invitation-token",
+    ),
+    path(
+        "<uuid:workspace_id>/activity/",
+        WorkspaceActivityView.as_view(),
+        name="workspace-activity",
     ),
 ]

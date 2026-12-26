@@ -13,6 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.activity.services import record_activity
 from apps.accounts.models import User
 from apps.documents.models import Document
 from apps.workspaces.models import Workspace, WorkspaceMembership, WorkspaceRole
@@ -197,6 +198,14 @@ class WorkspaceMemberListCreateView(APIView):
             )
         except IntegrityError as exc:
             raise Conflict("El usuario ya es miembro de este workspace.") from exc
+        record_activity(
+            workspace=workspace,
+            actor=request.user,
+            verb="member.role_changed",
+            target_type="member",
+            target_id=str(target_user.id),
+            role=role,
+        )
         _notify_workspace_access_changed(workspace.id, [target_user.id])
         return Response(
             MemberSerializer(membership).data,
@@ -226,6 +235,14 @@ class WorkspaceMemberDetailView(APIView):
             raise Conflict(OWNER_IMMUTABLE_MESSAGE)
         membership.role = serializer.validated_data["role"]
         membership.save(update_fields=["role", "updated_at"])
+        record_activity(
+            workspace=workspace,
+            actor=request.user,
+            verb="member.role_changed",
+            target_type="member",
+            target_id=str(membership.user_id),
+            role=membership.role,
+        )
         _notify_workspace_access_changed(workspace.id, [membership.user_id])
         return Response(MemberSerializer(membership).data)
 
@@ -242,5 +259,12 @@ class WorkspaceMemberDetailView(APIView):
             raise Conflict(OWNER_IMMUTABLE_MESSAGE)
         removed_user_id = membership.user_id
         membership.delete()
+        record_activity(
+            workspace=workspace,
+            actor=request.user,
+            verb="member.removed",
+            target_type="member",
+            target_id=str(removed_user_id),
+        )
         _notify_workspace_access_changed(workspace.id, [removed_user_id])
         return Response(status=status.HTTP_204_NO_CONTENT)

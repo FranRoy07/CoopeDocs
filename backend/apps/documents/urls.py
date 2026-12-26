@@ -18,6 +18,7 @@ from apps.documents.organization_views import (
     WorkspaceSearchView,
     WorkspaceTrashView,
 )
+from apps.documents.document_import import DocumentImportView
 from apps.documents.views import (
     AssetConfirmView,
     CollabTokenView,
@@ -139,6 +140,11 @@ urlpatterns = [
         "documents/<uuid:document_id>/purge/",
         DocumentPurgeView.as_view(),
         name="document-purge",
+    ),
+    path(
+        "documents/import/",
+        DocumentImportView.as_view(),
+        name="document-import",
     ),
     path(
         "documents/<uuid:document_id>/permissions/",

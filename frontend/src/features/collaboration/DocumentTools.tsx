@@ -89,7 +89,14 @@ export default function DocumentTools({
   const [comparison, setComparison] = useState<SnapshotComparison | null>(null);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
+  const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json'>('md');
   const canComment = role === 'owner' || role === 'editor' || role === 'commenter';
+
+  const exportDocument = () => {
+    const url = `/api/v1/documents/${documentId}/export/${encodeURIComponent(exportFormat)}/`;
+    // Descarga misma-origen; el navegador envía cookies de sesión.
+    window.open(url, '_blank', 'noopener');
+  };
 
   useEffect(() => {
     let active = true;
@@ -261,7 +268,32 @@ export default function DocumentTools({
   };
 
   return (
-    <section className="mt-8 grid gap-6 lg:grid-cols-2">
+    <div className="mt-8 space-y-6">
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+        <h2 className="text-lg font-semibold">Exportar documento</h2>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Formato de exportación"
+            value={exportFormat}
+            onChange={(event) => setExportFormat(event.target.value as 'md' | 'html' | 'txt' | 'json')}
+            className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+          >
+            <option value="md">Markdown (.md)</option>
+            <option value="html">HTML (.html)</option>
+            <option value="txt">Texto plano (.txt)</option>
+            <option value="json">JSON (.json)</option>
+          </select>
+          <button
+            type="button"
+            onClick={exportDocument}
+            className="rounded-lg bg-sky-400 px-3 py-2 text-sm font-semibold text-slate-950"
+          >
+            Exportar
+          </button>
+        </div>
+      </section>
+
+      <section className="grid gap-6 lg:grid-cols-2">
       <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
         <h2 className="text-lg font-semibold">Comentarios</h2>
         {canComment ? (
@@ -457,6 +489,7 @@ export default function DocumentTools({
         ) : null}
       </section>
       {status ? <p role="status" className="lg:col-span-2 text-sm text-slate-300">{status}</p> : null}
-    </section>
+      </section>
+    </div>
   );
 }

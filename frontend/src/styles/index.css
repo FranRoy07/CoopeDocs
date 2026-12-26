@@ -8,3 +8,10 @@ body {
   min-width: 320px;
   min-height: 100vh;
 }
+
+mark {
+  background: #fde68a;
+  color: #0f172a;
+  border-radius: 2px;
+  padding: 0 2px;
+}

@@ -19,6 +19,7 @@ from apps.documents.organization_views import (
     WorkspaceTrashView,
 )
 from apps.documents.document_import import DocumentImportView
+from apps.documents.export import DocumentExportView
 from apps.documents.views import (
     AssetConfirmView,
     CollabTokenView,
@@ -55,6 +56,16 @@ urlpatterns = [
         "documents/<uuid:document_id>/collab-token/",
         CollabTokenView.as_view(),
         name="document-collab-token",
+    ),
+    path(
+        "documents/<uuid:document_id>/export/",
+        DocumentExportView.as_view(),
+        name="document-export",
+    ),
+    path(
+        "documents/<uuid:document_id>/export/<str:fmt>/",
+        DocumentExportView.as_view(),
+        name="document-export-format",
     ),
     path(
         "templates/",

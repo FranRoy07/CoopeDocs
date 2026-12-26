@@ -52,6 +52,25 @@ interface DesignerState {
   template: TemplateSpec;
 }
 
+interface SearchResult {
+  id: string;
+  title: string;
+  plainTitle: string;
+  collection: string;
+  collectionId: string | null;
+  itemType: string;
+  snippet: string;
+  updatedAt: string;
+}
+
+interface SearchResponse {
+  query: string;
+  results: SearchResult[];
+  total?: number;
+  page?: number;
+  perPage?: number;
+}
+
 export default function WorkspaceDashboard({
   user,
   onLogout,
@@ -72,6 +91,18 @@ export default function WorkspaceDashboard({
   const [activeDocument, setActiveDocument] = useState<ActiveDocument | null>(null);
   const [designer, setDesigner] = useState<DesignerState | null>(null);
   const [message, setMessage] = useState('');
+
+  // Búsqueda avanzada (Etapa 12)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchAuthor, setSearchAuthor] = useState('');
+  const [searchDateFrom, setSearchDateFrom] = useState('');
+  const [searchOrder, setSearchOrder] = useState<'relevance' | 'date' | 'name' | 'visits'>('relevance');
+  const [searchCollection, setSearchCollection] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [searchPage, setSearchPage] = useState(1);
+  const [searching, setSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
 
   const refreshWorkspaces = async () => {
     try {
@@ -235,6 +266,38 @@ export default function WorkspaceDashboard({
     }
   };
 
+  const runSearch = async (page = 1) => {
+    if (!workspaceId || !searchQuery.trim()) {
+      setSearchResults([]);
+      setSearchTotal(0);
+      setHasSearched(false);
+      return;
+    }
+    setSearching(true);
+    try {
+      const params = new URLSearchParams();
+      params.set('q', searchQuery.trim());
+      params.set('page', String(page));
+      params.set('per_page', '10');
+      params.set('order', searchOrder);
+      if (searchCollection) params.set('collection_id', searchCollection);
+      if (searchAuthor.trim()) params.set('author', searchAuthor.trim());
+      if (searchDateFrom) params.set('date_from', searchDateFrom);
+      const result = await apiRequest<SearchResponse>(
+        `/api/v1/workspaces/${workspaceId}/search/?${params.toString()}`,
+      );
+      setSearchResults(result.results);
+      setSearchTotal(result.total ?? result.results.length);
+      setSearchPage(result.page ?? page);
+      setHasSearched(true);
+      setMessage('');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No se pudo ejecutar la búsqueda.');
+    } finally {
+      setSearching(false);
+    }
+  };
+
   const logout = async () => {
     try {
       await apiRequest('/api/v1/auth/logout/', { method: 'POST', body: '{}' });
@@ -310,6 +373,10 @@ export default function WorkspaceDashboard({
               setCollections([]);
               setDocuments([]);
               setInvitations([]);
+              setSearchResults([]);
+              setHasSearched(false);
+              setSearchTotal(0);
+              setSearchPage(1);
             }}
             className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
           >
@@ -400,6 +467,150 @@ export default function WorkspaceDashboard({
             ) : null}
           </ul>
         </div>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-semibold">Búsqueda avanzada</h2>
+          {hasSearched ? <span className="text-xs text-slate-400">{searchTotal} resultado(s)</span> : null}
+        </div>
+        <div className="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-5">
+          <input
+            aria-label="Buscar documentos"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            onKeyDown={(event) => { if (event.key === 'Enter') void runSearch(1); }}
+            placeholder="Buscar por título o contenido"
+            className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm lg:col-span-2"
+          />
+          <select
+            aria-label="Filtro colección"
+            value={searchCollection}
+            onChange={(event) => setSearchCollection(event.target.value)}
+            className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+          >
+            <option value="">Todas las colecciones</option>
+            {collections.map((item) => (
+              <option key={item.id} value={item.id}>{item.name}</option>
+            ))}
+          </select>
+          <input
+            aria-label="Filtro autor"
+            value={searchAuthor}
+            onChange={(event) => setSearchAuthor(event.target.value)}
+            placeholder="Autor"
+            className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+          />
+          <select
+            aria-label="Ordenar por"
+            value={searchOrder}
+            onChange={(event) => setSearchOrder(event.target.value as 'relevance' | 'date' | 'name' | 'visits')}
+            className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+          >
+            <option value="relevance">Relevancia</option>
+            <option value="date">Fecha</option>
+            <option value="name">Nombre</option>
+            <option value="visits">Actualización</option>
+          </select>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <input
+            aria-label="Fecha desde"
+            type="date"
+            value={searchDateFrom}
+            onChange={(event) => setSearchDateFrom(event.target.value)}
+            className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+          />
+          <button
+            type="button"
+            disabled={!workspaceId || !searchQuery.trim() || searching}
+            onClick={() => void runSearch(1)}
+            className="rounded-lg bg-sky-400 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-40"
+          >
+            {searching ? 'Buscando…' : 'Buscar'}
+          </button>
+          {hasSearched ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSearchAuthor('');
+                setSearchDateFrom('');
+                setSearchCollection('');
+                setSearchOrder('relevance');
+                setSearchResults([]);
+                setSearchTotal(0);
+                setHasSearched(false);
+                setSearchPage(1);
+              }}
+              className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300"
+            >
+              Limpiar
+            </button>
+          ) : null}
+        </div>
+
+        {hasSearched ? (
+          <div className="mt-4">
+            <ul className="divide-y divide-slate-800">
+              {searchResults.map((result) => (
+                <li key={result.id} className="py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-medium" dangerouslySetInnerHTML={{ __html: result.title }} />
+                      <p className="text-xs text-slate-400">
+                        {result.collection || 'Sin colección'} · {new Date(result.updatedAt).toLocaleString()}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveDocument({
+                          id: result.id,
+                          title: result.plainTitle || result.title.replace(/<[^>]+>/g, ''),
+                          templateKey: result.itemType,
+                          workspaceId,
+                          collectionId: result.collectionId || collectionId,
+                        })
+                      }
+                      className="text-sm text-sky-300"
+                    >
+                      Abrir
+                    </button>
+                  </div>
+                  {result.snippet ? (
+                    <p
+                      className="mt-1 text-sm text-slate-300"
+                      dangerouslySetInnerHTML={{ __html: result.snippet }}
+                    />
+                  ) : null}
+                </li>
+              ))}
+              {searchResults.length === 0 ? (
+                <li className="py-3 text-sm text-slate-400">No se encontraron resultados.</li>
+              ) : null}
+            </ul>
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                type="button"
+                disabled={searchPage <= 1 || searching}
+                onClick={() => void runSearch(searchPage - 1)}
+                className="rounded border border-slate-700 px-3 py-1 text-sm disabled:opacity-40"
+              >
+                Anterior
+              </button>
+              <span className="text-xs text-slate-400">Página {searchPage}</span>
+              <button
+                type="button"
+                disabled={searching || searchPage * 10 >= searchTotal}
+                onClick={() => void runSearch(searchPage + 1)}
+                className="rounded border border-slate-700 px-3 py-1 text-sm disabled:opacity-40"
+              >
+                Siguiente
+              </button>
+            </div>
+          </div>
+        ) : null}
       </section>
 
       {workspace?.role === 'owner' ? (

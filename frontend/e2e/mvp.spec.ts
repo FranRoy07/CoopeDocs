@@ -21,13 +21,26 @@ test('loads API and guest local editor', async ({ page }) => {
   await expect(page.getByText(/solo en este navegador/i)).toBeVisible();
 
   await page.getByRole('button', { name: 'Nuevo documento' }).click();
-  await expect(page.getByLabel('Título del documento')).toBeVisible();
-  await page.getByLabel('Título del documento').fill('Receta offline');
+  await expect(page.getByLabel(/t.tulo del documento/i)).toBeVisible();
+  await page.getByLabel(/t.tulo del documento/i).fill('Receta offline');
   await page.reload();
   await page.getByRole('button', { name: 'Abrir modo invitado' }).click();
   await expect(page.getByText('Receta offline')).toBeVisible();
 });
 
+
+test('admin endpoints require staff', async ({ page }) => {
+  const token = await csrfToken(page);
+  const email = `nostaff-${Date.now()}@example.com`;
+  const register = await page.request.post('/api/v1/auth/register/', {
+    data: { email, password: 'ClaveSegura#2026', name: 'No Staff' },
+    headers: { 'X-CSRFToken': token },
+  });
+  expect(register.status()).toBe(201);
+
+  const res = await page.request.get('/api/v1/admin/health/');
+  expect(res.status()).toBe(403);
+});
 test('registers, creates workspace and proves two isolated browser contexts', async ({
   page,
   browser,

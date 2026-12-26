@@ -1,3 +1,4 @@
+import io
 import json
 
 from django.http import HttpResponse
@@ -22,19 +23,19 @@ def _filename(title: str, ext: str) -> str:
 
 
 def _as_text(title: str, plain_text: str) -> str:
-    heading = title or "Sin título"
+    heading = title or "Sin t?tulo"
     body = plain_text or ""
     return f"{heading}\n\n{body}".strip() + "\n"
 
 
 def _as_markdown(title: str, plain_text: str) -> str:
-    heading = title or "Sin título"
+    heading = title or "Sin t?tulo"
     body = plain_text or ""
     return f"# {heading}\n\n{body}".strip() + "\n"
 
 
 def _as_html(title: str, plain_text: str) -> str:
-    heading = title or "Sin título"
+    heading = title or "Sin t?tulo"
     body = plain_text or ""
 
     def esc(s: str) -> str:
@@ -76,6 +77,71 @@ def _as_html(title: str, plain_text: str) -> str:
 """
 
 
+def _as_pdf(title: str, plain_text: str) -> bytes:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.units import cm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+
+    def esc(value: str) -> str:
+        return (value or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+    out = io.BytesIO()
+    doc = SimpleDocTemplate(
+        out,
+        pagesize=A4,
+        leftMargin=2 * cm,
+        rightMargin=2 * cm,
+        topMargin=2 * cm,
+        bottomMargin=2 * cm,
+    )
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "DocTitle", parent=styles["Title"], fontSize=18, leading=22, spaceAfter=14
+    )
+    body_style = ParagraphStyle(
+        "DocBody", parent=styles["Normal"], fontSize=11, leading=14, spaceAfter=8
+    )
+    story = [Paragraph(esc(title or "Sin t?tulo"), title_style), Spacer(1, 0.2 * cm)]
+    content = (plain_text or "").strip()
+    if not content:
+        story.append(Paragraph("(Documento vac?o)", body_style))
+    else:
+        for para in content.split("\n\n"):
+            para = para.strip()
+            if not para:
+                continue
+            story.append(Paragraph(esc(para).replace("\n", "<br/>"), body_style))
+    doc.build(story)
+    return out.getvalue()
+
+
+def _as_docx(title: str, plain_text: str) -> bytes:
+    from docx import Document as DocxDocument
+
+    doc = DocxDocument()
+    doc.add_heading(title or "Sin t?tulo", level=1)
+    lines = (plain_text or "").splitlines()
+    if not any(line.strip() for line in lines):
+        doc.add_paragraph("")
+    else:
+        buf: list[str] = []
+        for line in lines:
+            if line.strip() == "":
+                if buf:
+                    doc.add_paragraph("\n".join(buf))
+                    buf = []
+                else:
+                    doc.add_paragraph("")
+            else:
+                buf.append(line)
+        if buf:
+            doc.add_paragraph("\n".join(buf))
+    out = io.BytesIO()
+    doc.save(out)
+    return out.getvalue()
+
+
 class DocumentExportView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -98,7 +164,7 @@ class DocumentExportView(APIView):
         projection = getattr(document, "projection", None)
         plain_text = getattr(projection, "plain_text", "") or ""
         data = getattr(projection, "data", {}) or {}
-        title = document.title or "Sin título"
+        title = document.title or "Sin t?tulo"
 
         if fmt == "json":
             payload = {
@@ -109,6 +175,7 @@ class DocumentExportView(APIView):
                 "collection": document.collection.name if document.collection else None,
                 "itemType": document.item_type,
                 "plainText": plain_text,
+                "text": plain_text,
                 "data": data,
                 "updatedAt": document.updated_at.isoformat(),
                 "createdAt": document.created_at.isoformat(),
@@ -118,6 +185,14 @@ class DocumentExportView(APIView):
                 content_type="application/json; charset=utf-8",
             )
             response["Content-Disposition"] = f'attachment; filename="{_filename(title, "json")}"'
+            return response
+
+        if fmt in {"md", "markdown"}:
+            response = HttpResponse(
+                _as_markdown(title, plain_text),
+                content_type="text/markdown; charset=utf-8",
+            )
+            response["Content-Disposition"] = f'attachment; filename="{_filename(title, "md")}"'
             return response
 
         if fmt == "html":
@@ -134,9 +209,21 @@ class DocumentExportView(APIView):
             response["Content-Disposition"] = f'attachment; filename="{_filename(title, "txt")}"'
             return response
 
-        # default: markdown
-        response = HttpResponse(
-            _as_markdown(title, plain_text), content_type="text/markdown; charset=utf-8"
+        if fmt == "pdf":
+            response = HttpResponse(_as_pdf(title, plain_text), content_type="application/pdf")
+            response["Content-Disposition"] = f'attachment; filename="{_filename(title, "pdf")}"'
+            return response
+
+        if fmt == "docx":
+            response = HttpResponse(
+                _as_docx(title, plain_text),
+                content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+            response["Content-Disposition"] = f'attachment; filename="{_filename(title, "docx")}"'
+            return response
+
+        return HttpResponse(
+            json.dumps({"error": "Formato no soportado. Usa md, html, txt, json, pdf o docx."}),
+            status=400,
+            content_type="application/json; charset=utf-8",
         )
-        response["Content-Disposition"] = f'attachment; filename="{_filename(title, "md")}"'
-        return response

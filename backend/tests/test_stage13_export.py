@@ -91,6 +91,20 @@ def test_document_export_formats_and_permissions(monkeypatch, make_user, login_c
     assert payload["title"] == "Receta de Pan"
     assert payload["plainText"] == "Harina, agua y sal."
 
+    # PDF
+    res_pdf = owner_client.get(f"/api/v1/documents/{doc['id']}/export/pdf/")
+    assert res_pdf.status_code == 200
+    assert "application/pdf" in res_pdf["Content-Type"]
+    assert res_pdf.content.startswith(b"%PDF")
+    assert ".pdf" in res_pdf["Content-Disposition"]
+
+    # DOCX
+    res_docx = owner_client.get(f"/api/v1/documents/{doc['id']}/export/docx/")
+    assert res_docx.status_code == 200
+    assert "openxmlformats" in res_docx["Content-Type"]
+    assert res_docx.content.startswith(b"PK")
+    assert ".docx" in res_docx["Content-Disposition"]
+
     # Sin acceso
     denied = other_client.get(f"/api/v1/documents/{doc['id']}/export/md/")
     assert denied.status_code == 403

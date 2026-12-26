@@ -56,7 +56,7 @@ Y se agreg? mejora t?cnica pedida:
 | Invitado + importaci?n a cuenta | Implementado | Incluye importaci?n de estado Yjs |
 | B?squeda avanzada | Implementado | Filtros, highlight, orden, paginaci?n |
 | Papelera / Actividad | Implementado | UI + API; fix de permisos en activity |
-| Exportaci?n | Parcial | MD/HTML/TXT/JSON listo; PDF/DOCX pendiente |
+| Exportaci?n | Implementada | MD/HTML/TXT/JSON/PDF/DOCX (PDF/DOCX simples) |
 | Comentarios / Snapshots / Restore | Implementado | Etapa 7 (validaci?n hist?rica local) |
 | Admin panel | Implementado (base) | Usuarios/logs/config/health, solo staff |
 | Accesibilidad / Responsividad / UI polish | Implementado (base) | Falta QA manual fina y auditor?a externa |
@@ -66,12 +66,12 @@ Y se agreg? mejora t?cnica pedida:
 
 ## Pendientes principales (lo que falta)
 
-1. **Exportaci?n PDF/DOCX** (funcional pendiente).
-2. **Validar migraciones/cambios en Neon/PostgreSQL real** (incluye `adminpanel` y `activity.success`).
-3. **Ampliar cobertura E2E Playwright** (admin, b?squeda, export, importaci?n, papelera, etc.).
-4. **Commit + push + verificar CI remoto en verde**.
-5. **Deploy + smoke test** (backend/frontend/collaboration).
-6. **Actualizar documentaci?n final de cierre** cuando se complete lo anterior (esta etapa dej? base actualizada).
+1. **Validar migraciones/cambios en Neon/PostgreSQL real** (incluye `adminpanel` y `activity.success`).
+2. **Ampliar cobertura E2E Playwright** (m?s flujos: b?squeda/export/import/papelera/admin UI).
+3. **Commit + push + verificar CI remoto en verde**.
+4. **Deploy + smoke test** (backend/frontend/collaboration).
+5. **Cierre documental final** cuando se complete deploy/validaci?n real.
+
 
 ## Archivos relevantes de esta sesi?n (resumen)
 

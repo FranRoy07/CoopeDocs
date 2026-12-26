@@ -89,12 +89,12 @@ export default function DocumentTools({
   const [comparison, setComparison] = useState<SnapshotComparison | null>(null);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
-  const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json'>('md');
+  const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'pdf' | 'docx'>('md');
   const canComment = role === 'owner' || role === 'editor' || role === 'commenter';
 
   const exportDocument = () => {
     const url = `/api/v1/documents/${documentId}/export/${encodeURIComponent(exportFormat)}/`;
-    // Descarga misma-origen; el navegador envía cookies de sesión.
+    // Descarga misma-origen; el navegador env├¡a cookies de sesi├│n.
     window.open(url, '_blank', 'noopener');
   };
 
@@ -227,9 +227,9 @@ export default function DocumentTools({
       );
       setSnapshots((current) => [snapshot, ...current]);
       setSnapshotLabel('');
-      setStatus('Versión guardada.');
+      setStatus('Versi├│n guardada.');
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'No se pudo guardar la versión.');
+      setStatus(error instanceof Error ? error.message : 'No se pudo guardar la versi├│n.');
     }
   };
 
@@ -239,14 +239,14 @@ export default function DocumentTools({
         `/api/v1/documents/${documentId}/snapshots/${snapshotId}/compare/`,
       );
       setComparison(result);
-      setStatus('Comparación lista.');
+      setStatus('Comparaci├│n lista.');
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'No se pudo comparar la versión.');
+      setStatus(error instanceof Error ? error.message : 'No se pudo comparar la versi├│n.');
     }
   };
 
   const restore = async (snapshot: Snapshot) => {
-    if (!window.confirm(`¿Restaurar «${snapshot.label || `Revisión ${snapshot.revision}`}»?`)) {
+    if (!window.confirm(`┬┐Restaurar ┬½${snapshot.label || `Revisi├│n ${snapshot.revision}`}┬╗?`)) {
       return;
     }
     try {
@@ -260,10 +260,10 @@ export default function DocumentTools({
           }),
         },
       );
-      setStatus('Versión restaurada; se está reconectando al documento.');
+      setStatus('Versi├│n restaurada; se est├í reconectando al documento.');
       onRestore(result.newEpoch);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'No se pudo restaurar la versión.');
+      setStatus(error instanceof Error ? error.message : 'No se pudo restaurar la versi├│n.');
     }
   };
 
@@ -273,9 +273,9 @@ export default function DocumentTools({
         <h2 className="text-lg font-semibold">Exportar documento</h2>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <select
-            aria-label="Formato de exportación"
+            aria-label="Formato de exportaci├│n"
             value={exportFormat}
-            onChange={(event) => setExportFormat(event.target.value as 'md' | 'html' | 'txt' | 'json')}
+            onChange={(event) => setExportFormat(event.target.value as 'md' | 'html' | 'txt' | 'json' | 'pdf' | 'docx')}
             className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
           >
             <option value="md">Markdown (.md)</option>
@@ -292,13 +292,14 @@ export default function DocumentTools({
           </button>
         </div>
         <p className="mt-3 text-xs text-amber-200/90">
-          Aviso: la exportación usa el contenido/texto disponible. Algunos campos estructurados, formato rico o metadatos pueden no representarse completamente según el formato.
+          Aviso: la exportaci?n usa el contenido/texto disponible. Algunos campos estructurados, formato rico o metadatos pueden no representarse completamente seg?n el formato.
           {exportFormat === 'txt' ? ' Texto plano no conserva formato.' : ''}
-          {exportFormat === 'md' ? ' Markdown conserva estructura básica.' : ''}
-          {exportFormat === 'html' ? ' HTML exporta una versión simple del contenido.' : ''}
-          {exportFormat === 'json' ? ' JSON incluye datos/metadatos para uso técnico.' : ''}
+          {exportFormat === 'md' ? ' Markdown conserva estructura b?sica.' : ''}
+          {exportFormat === 'html' ? ' HTML exporta una versi?n simple del contenido.' : ''}
+          {exportFormat === 'json' ? ' JSON incluye datos/metadatos para uso t?cnico.' : ''}
+          {exportFormat === 'pdf' ? ' PDF se genera como documento simple (texto/t?tulo) para lectura/impresi?n.' : ''}
+          {exportFormat === 'docx' ? ' DOCX se genera como documento editable simple (texto/t?tulo).' : ''}
         </p>
-        <p className="mt-1 text-xs text-slate-400">PDF y DOCX quedan pendientes (no implementados por ahora).</p>
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">
@@ -413,7 +414,7 @@ export default function DocumentTools({
             </article>
           ))}
           {!loading && threads.length === 0 ? (
-            <p className="text-sm text-slate-400">Todavía no hay comentarios.</p>
+            <p className="text-sm text-slate-400">Todav├¡a no hay comentarios.</p>
           ) : null}
         </div>
       </section>
@@ -427,16 +428,16 @@ export default function DocumentTools({
               onClick={() => void createSnapshot()}
               className="rounded-lg bg-[#5f7f67] hover:bg-[#6a8b72] px-3 py-2 text-sm font-semibold text-[#f3f7f4] border border-[#6f8f77] transition-colors"
             >
-              Guardar versión
+              Guardar versi├│n
             </button>
           ) : null}
         </div>
         {role === 'owner' || role === 'editor' ? (
           <input
-            aria-label="Descripción de la versión"
+            aria-label="Descripci├│n de la versi├│n"
             value={snapshotLabel}
             onChange={(event) => setSnapshotLabel(event.target.value)}
-            placeholder="Descripción opcional"
+            placeholder="Descripci├│n opcional"
             className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
           />
         ) : null}
@@ -446,10 +447,10 @@ export default function DocumentTools({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-medium">
-                    {snapshot.label || `Revisión ${snapshot.revision}`}
+                    {snapshot.label || `Revisi├│n ${snapshot.revision}`}
                   </p>
                   <p className="text-xs text-slate-400">
-                    {snapshot.reason} · {snapshot.author ?? 'Sistema'} ·{' '}
+                    {snapshot.reason} ┬À {snapshot.author ?? 'Sistema'} ┬À{' '}
                     {new Date(snapshot.created_at).toLocaleString()}
                   </p>
                 </div>
@@ -481,7 +482,7 @@ export default function DocumentTools({
         {comparison ? (
           <div className="mt-5 rounded-xl border border-[#6f8f77]/40 bg-[#5f7f67]/8 p-3">
             <h3 className="text-sm font-semibold">
-              {comparison.from.label} → {comparison.to.label}
+              {comparison.from.label} ÔåÆ {comparison.to.label}
             </h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {[comparison.from, comparison.to].map((version) => (

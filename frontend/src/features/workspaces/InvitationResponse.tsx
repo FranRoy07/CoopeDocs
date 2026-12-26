@@ -110,7 +110,7 @@ export default function InvitationResponse({
               <button
                 type="button"
                 onClick={() => void respond('accept')}
-                className="rounded-lg bg-emerald-400 px-4 py-2 font-semibold text-slate-950"
+                className="rounded-lg bg-[#5f7f67] px-4 py-2 font-semibold text-slate-950"
               >
                 Aceptar
               </button>
@@ -124,8 +124,8 @@ export default function InvitationResponse({
             </div>
           </>
         ) : null}
-        <button type="button" onClick={onDone} className="mt-5 text-sm text-sky-300">
-          Volver a mis workspaces
+        <button type="button" onClick={onDone} className="mt-5 btn-ghost btn-sm">
+          ? Volver a mis workspaces
         </button>
         {message ? <p role="status" className="mt-4 text-sm text-slate-300">{message}</p> : null}
       </section>

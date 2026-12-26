@@ -130,9 +130,9 @@ export default function GuestEditor({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300"
+          className="btn-ghost btn-sm"
         >
-          Volver
+          ? Volver
         </button>
         <span role="status" aria-live="polite" className="rounded-full border border-slate-700 px-3 py-1 text-xs text-slate-400">
           {synced ? 'Guardado en este dispositivo' : 'Cargando documento local...'}
@@ -163,8 +163,10 @@ export default function GuestEditor({
 
 export function GuestWorkspace({
   onOpen,
+  onClose,
 }: {
   onOpen: (document: GuestDocumentIndex) => void;
+  onClose: () => void;
 }) {
   const [documents, setDocuments] = useState(() => listGuestDocuments());
 
@@ -182,22 +184,25 @@ export function GuestWorkspace({
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-10">
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
-      <div className="mb-8 flex items-center justify-between">
+      <div className="mb-6">
+        <button type="button" onClick={onClose} className="btn-ghost btn-sm">? Volver al inicio</button>
+      </div>
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-emerald-300">Modo invitado</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-[#b7cbbd]">Modo invitado</p>
           <h1 className="mt-2 text-3xl font-semibold">Mis documentos locales</h1>
         </div>
         <button
           type="button"
           onClick={createDocument}
-          className="rounded-xl bg-emerald-400 px-4 py-2 font-semibold text-slate-950"
+          className="btn-primary self-start"
         >
           Nuevo documento
         </button>
       </div>
       <p className="mb-6 text-sm text-amber-200/90">
         Estos documentos viven solo en este navegador. Si borras los datos del navegador, se
-        perderÃ¡n.
+        perderán.
       </p>
       {documents.length === 0 ? (
         <div className="rounded-2xl border border-slate-800 p-8 text-slate-400">

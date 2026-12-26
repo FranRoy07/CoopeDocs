@@ -167,7 +167,7 @@ export default function RegisterImport({
           />
           <button
             type="submit"
-            className="rounded-xl bg-emerald-400 px-4 py-3 font-semibold text-slate-950"
+            className="btn-primary w-full"
           >
             Crear cuenta
           </button>
@@ -230,7 +230,7 @@ export default function RegisterImport({
                 />
                 <span>
                   {document.title}
-                  {document.imported ? <span className="ml-2 text-xs text-emerald-300">(ya importado)</span> : null}
+                  {document.imported ? <span className="ml-2 text-xs text-[#b7cbbd]">(ya importado)</span> : null}
                 </span>
               </label>
             ))}
@@ -239,7 +239,7 @@ export default function RegisterImport({
             type="button"
             disabled={importing}
             onClick={() => void importSelected()}
-            className="rounded-xl bg-emerald-400 px-4 py-3 font-semibold text-slate-950 disabled:opacity-40"
+            className="btn-primary w-full disabled:opacity-45"
           >
             {importing ? 'Importando…' : 'Importar seleccionados'}
           </button>

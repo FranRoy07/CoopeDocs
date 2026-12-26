@@ -235,7 +235,7 @@ export default function WikiFields({
 
   const renderRelation = (relation: ResolvedRelation, keyPrefix: string) => (
     <li key={`${keyPrefix}-${relation.id}`} className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="rounded bg-slate-800 px-2 py-1 text-xs text-emerald-300">
+      <span className="rounded bg-slate-800 px-2 py-1 text-xs text-[#b7cbbd]">
         {relation.type}
       </span>
       {relation.available ? (
@@ -360,7 +360,7 @@ export default function WikiFields({
               type="button"
               onClick={addAttribute}
               disabled={!newKey.trim()}
-              className="rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-40"
+              className="btn-primary btn-sm disabled:opacity-45"
             >
               Agregar
             </button>
@@ -374,7 +374,7 @@ export default function WikiFields({
           <button
             type="button"
             onClick={() => void loadResolved()}
-            className="text-xs text-sky-300"
+            className="text-xs text-[#b7cbbd]"
           >
             Actualizar relaciones
           </button>
@@ -428,7 +428,7 @@ export default function WikiFields({
             <button
               type="button"
               onClick={addRelation}
-              className="rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-slate-950"
+              className="btn-primary btn-sm"
             >
               Relacionar
             </button>

@@ -90,12 +90,12 @@ export default function LoginForm({
         </label>
         <button
           type="submit"
-          className="w-full rounded-lg bg-emerald-400 px-4 py-3 font-semibold text-slate-950"
+          className="btn-primary w-full"
         >
           Entrar
         </button>
       </form>
-      <button type="button" onClick={onRegister} className="mt-4 text-sm text-sky-300">
+      <button type="button" onClick={onRegister} className="mt-4 text-sm text-[#b7cbbd]">
         Crear una cuenta
       </button>
       {message ? <p role="status" className="mt-4 text-sm text-slate-300">{message}</p> : null}

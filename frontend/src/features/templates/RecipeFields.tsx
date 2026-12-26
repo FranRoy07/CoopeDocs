@@ -217,7 +217,7 @@ export default function RecipeFields({
       <div>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">Ingredientes</h2>
-          <button type="button" disabled={readOnly} onClick={addIngredient} className="text-sm text-emerald-300">
+          <button type="button" disabled={readOnly} onClick={addIngredient} className="text-sm text-[#b7cbbd]">
             Agregar
           </button>
         </div>
@@ -264,7 +264,7 @@ export default function RecipeFields({
       <div>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">Pasos</h2>
-          <button type="button" disabled={readOnly} onClick={addStep} className="text-sm text-emerald-300">
+          <button type="button" disabled={readOnly} onClick={addStep} className="text-sm text-[#b7cbbd]">
             Agregar
           </button>
         </div>

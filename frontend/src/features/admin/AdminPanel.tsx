@@ -69,7 +69,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <div className="mb-6 flex items-center justify-between gap-4">
         <div>
-          <button type="button" onClick={onClose} className="text-sm text-slate-400">Volver</button>
+          <button type="button" onClick={onClose} className="btn-ghost btn-sm">? Volver al panel</button>
           <h1 className="mt-2 text-2xl font-semibold">Panel de administración</h1>
         </div>
       </div>
@@ -79,7 +79,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
         <h2 className="font-semibold">Usuarios</h2>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <input aria-label="Buscar usuario" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o correo" className="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
-          <button type="button" onClick={() => void loadUsers()} className="rounded bg-sky-400 px-3 py-2 text-sm font-semibold text-slate-950">Buscar</button>
+          <button type="button" onClick={() => void loadUsers()} className="rounded bg-[#5f7f67] hover:bg-[#6a8b72] px-3 py-2 text-sm font-semibold text-[#f3f7f4] border border-[#6f8f77] transition-colors">Buscar</button>
         </div>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
@@ -92,8 +92,8 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
                   <td>{u.isActive ? 'Sí' : 'No'}</td>
                   <td>{u.isStaff ? 'Sí' : 'No'}</td>
                   <td className="flex flex-wrap gap-2 py-2">
-                    <button type="button" className="text-emerald-300" onClick={() => void saveUser(u, { isActive: !u.isActive })}>{u.isActive ? 'Desactivar' : 'Activar'}</button>
-                    <button type="button" className="text-sky-300" onClick={() => void saveUser(u, { isStaff: !u.isStaff })}>{u.isStaff ? 'Quitar admin' : 'Hacer admin'}</button>
+                    <button type="button" className="text-[#b7cbbd]" onClick={() => void saveUser(u, { isActive: !u.isActive })}>{u.isActive ? 'Desactivar' : 'Activar'}</button>
+                    <button type="button" className="text-[#b7cbbd]" onClick={() => void saveUser(u, { isStaff: !u.isStaff })}>{u.isStaff ? 'Quitar admin' : 'Hacer admin'}</button>
                   </td>
                 </tr>
               ))}
@@ -112,7 +112,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
           <input aria-label="Filtrar logs por verbo" value={logVerb} onChange={(e) => setLogVerb(e.target.value)} placeholder="Verbo/acción" className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
           <div className="flex gap-2">
             <input aria-label="Fecha desde" type="date" value={logDateFrom} onChange={(e) => setLogDateFrom(e.target.value)} className="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
-            <button type="button" onClick={() => void loadLogs()} className="rounded bg-sky-400 px-3 py-2 text-sm font-semibold text-slate-950">Filtrar</button>
+            <button type="button" onClick={() => void loadLogs()} className="rounded bg-[#5f7f67] hover:bg-[#6a8b72] px-3 py-2 text-sm font-semibold text-[#f3f7f4] border border-[#6f8f77] transition-colors">Filtrar</button>
           </div>
         </div>
         <div className="mt-4 overflow-x-auto">
@@ -143,7 +143,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
               <label className="block text-sm">Feature flags (JSON)
                 <textarea aria-label="Feature flags JSON" value={JSON.stringify(config.featureFlags, null, 2)} onChange={(e) => { try { setConfig({ ...config, featureFlags: JSON.parse(e.target.value) }); setMsg(''); } catch { setMsg('JSON de feature flags inválido.'); } }} className="mt-1 min-h-28 w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs" />
               </label>
-              <button type="button" onClick={() => void saveConfig()} className="rounded bg-emerald-400 px-3 py-2 text-sm font-semibold text-slate-950">Guardar configuración</button>
+              <button type="button" onClick={() => void saveConfig()} className="btn-primary btn-sm">Guardar configuración</button>
             </div>
           ) : <p className="text-sm text-slate-400">Cargando…</p>}
         </div>
@@ -151,7 +151,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
           <h2 className="font-semibold">Salud</h2>
           {health ? (
             <ul className="mt-3 space-y-2 text-sm">
-              <li>Base de datos: <span className={health.database.ok ? 'text-emerald-300' : 'text-rose-300'}>{health.database.ok ? 'OK' : 'Error'}</span>{health.database.error ? ` (${health.database.error})` : ''}</li>
+              <li>Base de datos: <span className={health.database.ok ? 'text-[#b7cbbd]' : 'text-rose-300'}>{health.database.ok ? 'OK' : 'Error'}</span>{health.database.error ? ` (${health.database.error})` : ''}</li>
               <li>Storage configurado: {health.storage.configured ? 'Sí' : 'No'}</li>
               <li>Redis: {health.redis.status} ({health.redis.configured ? 'configurado' : 'no configurado'})</li>
               <li>Hora servidor: {new Date(health.time).toLocaleString()}</li>

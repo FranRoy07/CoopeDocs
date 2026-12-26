@@ -23,14 +23,14 @@ const STATUS_VIEW: Record<
   { badgeClass: string; dotClass: string; label: string; message: string }
 > = {
   loading: {
-    badgeClass: 'border-sky-400/30 bg-sky-400/10 text-sky-200',
-    dotClass: 'bg-sky-300',
+    badgeClass: 'border-[#6f8f77]/50 bg-[#5f7f67]/10 text-[#d7e5da]',
+    dotClass: 'bg-[#9bb29f]',
     label: 'Comprobando',
     message: 'Comprobando el estado de la API…',
   },
   ok: {
-    badgeClass: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200',
-    dotClass: 'bg-emerald-300',
+    badgeClass: 'border-[#6f8f77]/50 bg-[#5f7f67]/15 text-[#d7e5da]',
+    dotClass: 'bg-[#9bb29f]',
     label: 'API operativa',
     message: 'La API respondió correctamente. La base está lista para continuar.',
   },
@@ -193,8 +193,8 @@ export default function App() {
   if (loginView) {
     return (
       <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-3xl px-6 py-10">
-        <button type="button" onClick={() => setLoginView(false)} className="text-sm text-slate-400">
-          Volver
+        <button type="button" onClick={() => setLoginView(false)} className="btn-ghost btn-sm mb-4">
+          ? Volver al inicio
         </button>
         <LoginForm
           onRegister={() => {
@@ -241,6 +241,7 @@ export default function App() {
     return (
       <GuestWorkspace
         onOpen={(document) => setGuestDocument(document)}
+        onClose={() => setGuestView(false)}
       />
     );
   }
@@ -250,11 +251,11 @@ export default function App() {
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -top-32 h-96 w-96 rounded-full bg-emerald-400/10 blur-3xl"
+        className="pointer-events-none absolute -right-24 -top-32 h-96 w-96 rounded-full bg-[#5f7f67]/12 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-sky-400/10 blur-3xl"
+        className="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-[#5f7f67]/10 blur-3xl"
       />
 
       <div className="relative mx-auto flex min-h-screen w-full max-w-5xl flex-col px-6 py-8 sm:px-10">
@@ -262,7 +263,7 @@ export default function App() {
           <div className="flex items-center gap-3">
             <div
               aria-hidden="true"
-              className="grid size-10 place-items-center rounded-xl bg-emerald-400 text-sm font-bold text-slate-950"
+              className="grid size-10 place-items-center rounded-xl bg-[#5f7f67] text-sm font-bold text-[#f3f7f4]"
             >
               CD
             </div>
@@ -276,7 +277,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => { void installPrompt.prompt(); void installPrompt.userChoice.finally(() => setInstallPrompt(null)); }}
-                className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-200"
+                className="rounded-full border border-emerald-400/30 bg-[#5f7f67]/12 px-3 py-1 text-xs font-medium text-[#d7e5da]"
               >
                 Instalar app
               </button>
@@ -292,21 +293,21 @@ export default function App() {
             <button
               type="button"
               onClick={() => setGuestView(true)}
-              className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-200"
+              className="rounded-full border border-emerald-400/30 bg-[#5f7f67]/12 px-3 py-1 text-xs font-medium text-[#d7e5da]"
             >
               Abrir modo invitado
             </button>
             <button
               type="button"
               onClick={() => setRegisterView(true)}
-              className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs font-medium text-sky-200"
+              className="rounded-full border border-[#6f8f77]/50 bg-[#5f7f67]/10 px-3 py-1 text-xs font-medium text-[#d7e5da]"
             >
               Crear cuenta
             </button>
             <button
               type="button"
               onClick={() => setLoginView(true)}
-              className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs font-medium text-sky-200"
+              className="rounded-full border border-[#6f8f77]/50 bg-[#5f7f67]/10 px-3 py-1 text-xs font-medium text-[#d7e5da]"
             >
               Iniciar sesión
             </button>
@@ -317,7 +318,7 @@ export default function App() {
         </header>
 
         <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col justify-center py-16">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-300">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#b7cbbd]">
             Coope Docs para tu equipo
           </p>
           <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">

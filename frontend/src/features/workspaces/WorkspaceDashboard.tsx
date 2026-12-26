@@ -117,7 +117,7 @@ export default function WorkspaceDashboard({
   const [designer, setDesigner] = useState<DesignerState | null>(null);
   const [message, setMessage] = useState('');
 
-  // BÃºsqueda avanzada (Etapa 12)
+  // Búsqueda avanzada (Etapa 12)
   const [searchQuery, setSearchQuery] = useState('');
   const [searchAuthor, setSearchAuthor] = useState('');
   const [searchDateFrom, setSearchDateFrom] = useState('');
@@ -259,9 +259,9 @@ export default function WorkspaceDashboard({
         `/api/v1/workspaces/${workspaceId}/invitations/`,
       );
       setInvitations(updated);
-      setMessage('InvitaciÃ³n enviada por correo.');
+      setMessage('Invitaci?n enviada por correo.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo enviar la invitaciÃ³n.');
+      setMessage(error instanceof Error ? error.message : 'No se pudo enviar la invitaci?n.');
     }
   };
 
@@ -276,9 +276,9 @@ export default function WorkspaceDashboard({
           invitation.id === invitationId ? { ...invitation, status: 'revoked' } : invitation,
         ),
       );
-      setMessage('InvitaciÃ³n revocada.');
+      setMessage('Invitaci?n revocada.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo revocar la invitaciÃ³n.');
+      setMessage(error instanceof Error ? error.message : 'No se pudo revocar la invitaci?n.');
     }
   };
 
@@ -290,11 +290,11 @@ export default function WorkspaceDashboard({
         apiRequest<CollectionDesign>(`/api/v1/collections/${collectionId}/`),
       ]);
       const template = catalog.find((item) => item.key === collection.template_key);
-      if (!template) throw new Error('La plantilla de esta colecciÃ³n no estÃ¡ registrada.');
+      if (!template) throw new Error('La plantilla de esta colecci?n no está registrada.');
       setDesigner({ collection, template });
       setMessage('');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo abrir el diseÃ±ador.');
+      setMessage(error instanceof Error ? error.message : 'No se pudo abrir el diseñador.');
     }
   };
 
@@ -386,7 +386,7 @@ export default function WorkspaceDashboard({
       setHasSearched(true);
       setMessage('');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo ejecutar la bÃºsqueda.');
+      setMessage(error instanceof Error ? error.message : 'No se pudo ejecutar la búsqueda.');
     } finally {
       setSearching(false);
     }
@@ -397,7 +397,7 @@ export default function WorkspaceDashboard({
       await apiRequest('/api/v1/auth/logout/', { method: 'POST', body: '{}' });
       onLogout();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo cerrar sesiÃ³n.');
+      setMessage(error instanceof Error ? error.message : 'No se pudo cerrar sesión.');
     }
   };
 
@@ -451,12 +451,12 @@ export default function WorkspaceDashboard({
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-sm text-slate-400">SesiÃ³n iniciada</p>
+          <p className="text-sm text-slate-400">Sesión iniciada</p>
           <h1 className="text-2xl font-semibold">{user.name || user.email}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
           {user.is_staff ? (
-            <button type="button" onClick={() => setShowAdmin(true)} className="rounded-lg border border-sky-400/40 px-3 py-2 text-sm text-sky-200">
+            <button type="button" onClick={() => setShowAdmin(true)} className="rounded-lg border border-[#6f8f77]/60 px-3 py-2 text-sm text-[#d7e5da]">
               Administraci?n
             </button>
           ) : null}
@@ -514,7 +514,7 @@ export default function WorkspaceDashboard({
               placeholder="Nombre"
               className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
             />
-            <button type="button" onClick={() => void createWorkspace()} className="text-sm text-emerald-300">
+            <button type="button" onClick={() => void createWorkspace()} className="text-sm text-[#b7cbbd]">
               Crear
             </button>
           </div>
@@ -527,14 +527,14 @@ export default function WorkspaceDashboard({
           </div>
           <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
             <input
-              aria-label="TÃ­tulo del nuevo documento"
+              aria-label="Título del nuevo documento"
               value={newDocument}
               onChange={(event) => setNewDocument(event.target.value)}
-              placeholder="TÃ­tulo"
+              placeholder="Título"
               className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
             />
             <select
-              aria-label="ColecciÃ³n"
+              aria-label="Colecci?n"
               value={collectionId}
               onChange={(event) => setCollectionId(event.target.value)}
               className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
@@ -547,7 +547,7 @@ export default function WorkspaceDashboard({
               type="button"
               disabled={!newDocument.trim() || !collectionId}
               onClick={() => void createDocument()}
-              className="rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-40"
+              className="btn-primary btn-sm disabled:opacity-45"
             >
               Nuevo documento
             </button>
@@ -555,15 +555,15 @@ export default function WorkspaceDashboard({
               type="button"
               disabled={!collectionId}
               onClick={() => void openDesigner()}
-              className="rounded-lg border border-sky-400/40 px-3 py-2 text-sm text-sky-200 disabled:opacity-40"
+              className="rounded-lg border border-[#6f8f77]/60 px-3 py-2 text-sm text-[#d7e5da] disabled:opacity-40"
             >
-              DiseÃ±ar colecciÃ³n
+              Dise?ar colecci?n
             </button>
           </div>
           <ul className="mt-5 divide-y divide-slate-800">
             {documents.map((document) => (
               <li key={document.id} className="flex items-center justify-between gap-3 py-3">
-                <span>{document.title || 'Sin tÃ­tulo'}</span>
+                <span>{document.title || 'Sin título'}</span>
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
@@ -576,7 +576,7 @@ export default function WorkspaceDashboard({
                         collectionId: document.collection,
                       })
                     }
-                    className="text-sm text-sky-300"
+                    className="text-sm text-[#b7cbbd]"
                   >
                     Abrir
                   </button>
@@ -601,7 +601,7 @@ export default function WorkspaceDashboard({
               </li>
             ))}
             {documents.length === 0 ? (
-              <li className="py-3 text-sm text-slate-400">No hay documentos todavÃ­a.</li>
+              <li className="py-3 text-sm text-slate-400">No hay documentos todavía.</li>
             ) : null}
           </ul>
         </div>
@@ -609,7 +609,7 @@ export default function WorkspaceDashboard({
 
       <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold">BÃºsqueda avanzada</h2>
+          <h2 className="font-semibold">Búsqueda avanzada</h2>
           {hasSearched ? <span className="text-xs text-slate-400">{searchTotal} resultado(s)</span> : null}
         </div>
         <div className="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-5">
@@ -618,11 +618,11 @@ export default function WorkspaceDashboard({
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter') void runSearch(1); }}
-            placeholder="Buscar por tÃ­tulo o contenido"
+            placeholder="Buscar por título o contenido"
             className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm lg:col-span-2"
           />
           <select
-            aria-label="Filtro colecciÃ³n"
+            aria-label="Filtro colecci?n"
             value={searchCollection}
             onChange={(event) => setSearchCollection(event.target.value)}
             className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
@@ -648,7 +648,7 @@ export default function WorkspaceDashboard({
             <option value="relevance">Relevancia</option>
             <option value="date">Fecha</option>
             <option value="name">Nombre</option>
-            <option value="visits">ActualizaciÃ³n</option>
+            <option value="visits">Actualizaci?n</option>
           </select>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -663,7 +663,7 @@ export default function WorkspaceDashboard({
             type="button"
             disabled={!workspaceId || !searchQuery.trim() || searching}
             onClick={() => void runSearch(1)}
-            className="rounded-lg bg-sky-400 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-40"
+            className="rounded-lg bg-[#5f7f67] hover:bg-[#6a8b72] px-3 py-2 text-sm font-semibold text-[#f3f7f4] border border-[#6f8f77] transition-colors disabled:opacity-40"
           >
             {searching ? 'Buscandoâ€¦' : 'Buscar'}
           </button>
@@ -697,7 +697,7 @@ export default function WorkspaceDashboard({
                     <div>
                       <p className="font-medium" dangerouslySetInnerHTML={{ __html: result.title }} />
                       <p className="text-xs text-slate-400">
-                        {result.collection || 'Sin colecciÃ³n'} Â· {new Date(result.updatedAt).toLocaleString()}
+                        {result.collection || 'Sin colecci?n'} ? {new Date(result.updatedAt).toLocaleString()}
                       </p>
                     </div>
                     <button
@@ -711,7 +711,7 @@ export default function WorkspaceDashboard({
                           collectionId: result.collectionId || collectionId,
                         })
                       }
-                      className="text-sm text-sky-300"
+                      className="text-sm text-[#b7cbbd]"
                     >
                       Abrir
                     </button>
@@ -737,7 +737,7 @@ export default function WorkspaceDashboard({
               >
                 Anterior
               </button>
-              <span className="text-xs text-slate-400">PÃ¡gina {searchPage}</span>
+              <span className="text-xs text-slate-400">Página {searchPage}</span>
               <button
                 type="button"
                 disabled={searching || searchPage * 10 >= searchTotal}
@@ -750,9 +750,9 @@ export default function WorkspaceDashboard({
                 type="button"
                 disabled={searching || searchResults.length >= searchTotal}
                 onClick={() => void runSearch(Math.floor(searchResults.length / 10) + 1, true)}
-                className="rounded border border-sky-700 px-3 py-1 text-sm text-sky-200 disabled:opacity-40"
+                className="rounded border border-[#6f8f77]/60 px-3 py-1 text-sm text-[#d7e5da] disabled:opacity-45 hover:bg-[#5f7f67]/10"
               >
-                Cargar mÃ¡s
+                Cargar más
               </button>
             </div>
           </div>
@@ -773,14 +773,14 @@ export default function WorkspaceDashboard({
               <li key={item.id} className="py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-sm font-medium">{item.title || 'Sin tÃ­tulo'}</p>
+                    <p className="text-sm font-medium">{item.title || 'Sin título'}</p>
                     <p className="text-xs text-slate-400">
                       Eliminado {new Date(item.deletedAt).toLocaleString()} {item.deletedBy ? `por ${item.deletedBy}` : ''}
                     </p>
                   </div>
                   <div className="flex gap-2">
                     {item.canRestore ? (
-                      <button type="button" aria-label={`Restaurar ${item.title || 'documento sin t?tulo'}`} onClick={() => void restoreTrashItem(item.id)} className="text-xs text-emerald-300">
+                      <button type="button" aria-label={`Restaurar ${item.title || 'documento sin t?tulo'}`} onClick={() => void restoreTrashItem(item.id)} className="text-xs text-[#b7cbbd]">
                         Restaurar
                       </button>
                     ) : null}
@@ -794,7 +794,7 @@ export default function WorkspaceDashboard({
               </li>
             ))}
             {!loadingTrash && trashItems.length === 0 ? (
-              <li className="py-3 text-sm text-slate-400">La papelera estÃ¡ vacÃ­a.</li>
+              <li className="py-3 text-sm text-slate-400">La papelera está vac?a.</li>
             ) : null}
           </ul>
         </section>
@@ -812,11 +812,11 @@ export default function WorkspaceDashboard({
               <li key={item.id} className="text-sm">
                 <p>
                   <span className="text-slate-200">{item.label}</span>
-                  {item.target?.title ? <span className="text-slate-400"> Â· {item.target.title}</span> : null}
-                  {item.target?.name ? <span className="text-slate-400"> Â· {item.target.name}</span> : null}
+                  {item.target?.title ? <span className="text-slate-400"> ? {item.target.title}</span> : null}
+                  {item.target?.name ? <span className="text-slate-400"> ? {item.target.name}</span> : null}
                 </p>
                 <p className="text-xs text-slate-400">
-                  {item.actor?.name ?? 'Sistema'} Â· {new Date(item.createdAt).toLocaleString()}
+                  {item.actor?.name ?? 'Sistema'} ? {new Date(item.createdAt).toLocaleString()}
                 </p>
               </li>
             ))}
@@ -832,7 +832,7 @@ export default function WorkspaceDashboard({
           <h2 className="font-semibold">Invitar a un workspace</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             <input
-              aria-label="Correo de invitaciÃ³n"
+              aria-label="Correo de invitaci?n"
               type="email"
               value={inviteEmail}
               onChange={(event) => setInviteEmail(event.target.value)}
@@ -840,7 +840,7 @@ export default function WorkspaceDashboard({
               className="min-w-60 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
             />
             <select
-              aria-label="Rol de invitaciÃ³n"
+              aria-label="Rol de invitaci?n"
               value={inviteRole}
               onChange={(event) => setInviteRole(event.target.value)}
               className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
@@ -853,15 +853,15 @@ export default function WorkspaceDashboard({
               type="button"
               disabled={!inviteEmail.trim()}
               onClick={() => void sendInvitation()}
-              className="rounded-lg bg-sky-400 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-40"
+              className="rounded-lg bg-[#5f7f67] hover:bg-[#6a8b72] px-3 py-2 text-sm font-semibold text-[#f3f7f4] border border-[#6f8f77] transition-colors disabled:opacity-40"
             >
-              Enviar invitaciÃ³n
+              Enviar invitaci?n
             </button>
           </div>
           <ul className="mt-4 space-y-2">
             {invitations.map((invitation) => (
               <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span>{invitation.email} Â· {invitation.role} Â· {invitation.status}</span>
+                <span>{invitation.email} ? {invitation.role} ? {invitation.status}</span>
                 {invitation.status === 'pending' ? (
                   <button
                     type="button"

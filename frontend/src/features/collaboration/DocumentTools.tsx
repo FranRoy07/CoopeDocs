@@ -286,7 +286,7 @@ export default function DocumentTools({
           <button
             type="button"
             onClick={exportDocument}
-            className="rounded-lg bg-sky-400 px-3 py-2 text-sm font-semibold text-slate-950"
+            className="rounded-lg bg-[#5f7f67] hover:bg-[#6a8b72] px-3 py-2 text-sm font-semibold text-[#f3f7f4] border border-[#6f8f77] transition-colors"
           >
             Exportar
           </button>
@@ -316,7 +316,7 @@ export default function DocumentTools({
               type="button"
               disabled={!newComment.trim()}
               onClick={() => void createThread()}
-              className="h-fit rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-40"
+              className="h-fit btn-primary btn-sm disabled:opacity-45"
             >
               Comentar
             </button>
@@ -335,7 +335,7 @@ export default function DocumentTools({
                   <button
                     type="button"
                     onClick={() => void resolveThread(thread.id, !thread.is_resolved)}
-                    className="text-xs text-emerald-300"
+                    className="text-xs text-[#b7cbbd]"
                   >
                     {thread.is_resolved ? 'Reabrir' : 'Resolver'}
                   </button>
@@ -355,7 +355,7 @@ export default function DocumentTools({
                           }
                           className="min-h-16 flex-1 rounded border border-slate-700 bg-slate-950 p-2 text-sm"
                         />
-                        <button type="button" onClick={() => void saveComment()} className="text-xs text-emerald-300">
+                        <button type="button" onClick={() => void saveComment()} className="text-xs text-[#b7cbbd]">
                           Guardar
                         </button>
                       </div>
@@ -404,7 +404,7 @@ export default function DocumentTools({
                   <button
                     type="button"
                     onClick={() => void reply(thread.id)}
-                    className="text-sm text-emerald-300"
+                    className="text-sm text-[#b7cbbd]"
                   >
                     Responder
                   </button>
@@ -425,7 +425,7 @@ export default function DocumentTools({
             <button
               type="button"
               onClick={() => void createSnapshot()}
-              className="rounded-lg bg-sky-400 px-3 py-2 text-sm font-semibold text-slate-950"
+              className="rounded-lg bg-[#5f7f67] hover:bg-[#6a8b72] px-3 py-2 text-sm font-semibold text-[#f3f7f4] border border-[#6f8f77] transition-colors"
             >
               Guardar versión
             </button>
@@ -457,7 +457,7 @@ export default function DocumentTools({
                   <button
                     type="button"
                     onClick={() => void compare(snapshot.id)}
-                    className="text-xs text-sky-300"
+                    className="text-xs text-[#b7cbbd]"
                   >
                     Comparar
                   </button>
@@ -479,7 +479,7 @@ export default function DocumentTools({
           <p className="mt-4 text-sm text-slate-400">No hay versiones guardadas.</p>
         ) : null}
         {comparison ? (
-          <div className="mt-5 rounded-xl border border-sky-400/30 bg-sky-400/5 p-3">
+          <div className="mt-5 rounded-xl border border-[#6f8f77]/40 bg-[#5f7f67]/8 p-3">
             <h3 className="text-sm font-semibold">
               {comparison.from.label} → {comparison.to.label}
             </h3>

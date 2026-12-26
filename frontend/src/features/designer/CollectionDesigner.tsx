@@ -228,8 +228,8 @@ export default function CollectionDesigner({
     <main className="mx-auto min-h-screen w-full max-w-6xl px-6 py-8">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <button type="button" onClick={onClose} className="text-sm text-slate-400">
-            Volver
+          <button type="button" onClick={onClose} className="btn-ghost btn-sm">
+            ? Volver
           </button>
           <div>
             <h1 className="text-2xl font-semibold">Diseñador: {collection.name}</h1>
@@ -251,7 +251,7 @@ export default function CollectionDesigner({
             <button
               type="button"
               onClick={() => void publish()}
-              className="rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-slate-950"
+              className="btn-primary btn-sm"
             >
               Publicar diseño
             </button>
@@ -398,7 +398,7 @@ export default function CollectionDesigner({
                 key={item.type}
                 className="rounded-xl border border-slate-800 bg-slate-950/40 p-4"
               >
-                <p className="text-xs uppercase tracking-wide text-emerald-300">
+                <p className="text-xs uppercase tracking-wide text-[#b7cbbd]">
                   {specs.get(item.type)?.name ?? item.type}
                 </p>
                 <p className="mt-1 text-sm text-slate-200">
@@ -412,7 +412,7 @@ export default function CollectionDesigner({
             <button
               type="button"
               onClick={() => void reloadCollection()}
-              className="mt-3 rounded-lg border border-sky-400/40 px-3 py-2 text-sm text-sky-200"
+              className="mt-3 rounded-lg border border-[#6f8f77]/60 px-3 py-2 text-sm text-[#d7e5da]"
             >
               Recargar diseño publicado
             </button>

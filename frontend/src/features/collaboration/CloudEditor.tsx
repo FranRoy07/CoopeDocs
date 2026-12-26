@@ -340,8 +340,8 @@ export default function CloudEditor({
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
-          <button type="button" onClick={onClose} className="shrink-0 text-sm text-slate-400">
-            Volver
+          <button type="button" onClick={onClose} className="btn-ghost btn-sm shrink-0">
+            ? Volver
           </button>
           <h1 className="break-words text-2xl font-semibold sm:text-3xl">{title}</h1>
         </div>

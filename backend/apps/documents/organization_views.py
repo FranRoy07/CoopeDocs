@@ -126,8 +126,8 @@ class WorkspaceSearchView(APIView):
         if not _user_has_workspace_access(request.user, workspace_id):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("No tienes acceso a la búsquedas de este workspace.")
-        query, limit = validate_search_params(request)
-        return Response(search_workspace_documents(request.user, workspace_id, query, limit))
+        params = validate_search_params(request)
+        return Response(search_workspace_documents(request.user, workspace_id, params))
 
 
 class DocumentPermissionsView(APIView):

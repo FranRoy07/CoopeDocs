@@ -64,10 +64,12 @@ def _import_document_yjs(yjs_state: str, title: str, workspace_id: str, collecti
         raise Conflict("Error al guardar documento. Intente nuevamente.") from exc
     
     # Crear proyección vacía
-    DocumentProjection.objects.create(
+    DocumentProjection.objects.update_or_create(
         document=document,
-        data={"schemaVersion": 1},
-        plain_text=title,
+        defaults={
+            "data": {"schemaVersion": 1},
+            "plain_text": title,
+        },
     )
     
     # Registrar actividad

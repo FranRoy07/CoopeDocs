@@ -181,8 +181,9 @@ def test_trash_lifecycle_expiration_and_explicit_purge(monkeypatch, make_user, l
         format="json",
     )
     doc = create_document(owner_client, workspace["id"], collection["id"], "Borrador")
-    DocumentProjection.objects.create(
-        document_id=doc["id"], plain_text="contenido privado", data={"schemaVersion": 1}
+    DocumentProjection.objects.update_or_create(
+        document_id=doc["id"],
+        defaults={"plain_text": "contenido privado", "data": {"schemaVersion": 1}},
     )
 
     assert editor_client.delete(f"/api/v1/documents/{doc['id']}/").status_code == 204
@@ -251,7 +252,9 @@ def test_content_search_respects_permissions_and_workspace(monkeypatch, make_use
         f"/api/v1/workspaces/{workspace['id']}/search/?q=levadura"
     ).json()
     assert set(item["id"] for item in result["results"]) == {visible["id"], restricted["id"]}
-    assert any("Harina y levadura" in item["snippet"] for item in result["results"])
+    assert any("levadura" in item["snippet"].lower() for item in result["results"])
+    # Etapa 12: resaltado de términos
+    assert any("<mark>" in item["snippet"].lower() for item in result["results"])
 
     # Permiso directo a un usuario externo: solo ve ese documento en el workspace.
     DocumentPermission.objects.create(document_id=visible["id"], user=external, role="viewer")

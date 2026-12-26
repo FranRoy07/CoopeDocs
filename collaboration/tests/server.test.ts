@@ -195,7 +195,7 @@ describe('collaboration server', () => {
       expect(response.status).toBe(200);
       const restoreResult = await response.json();
       expect(restoreResult).toEqual(
-        expect.objectContaining({ ok: 'true', newEpoch: '2', revision: '9' }),
+        expect.objectContaining({ ok: true, newEpoch: 2, revision: 9 }),
       );
       await expect.poll(() => statelessMessages.length).toBeGreaterThanOrEqual(2);
       await expect.poll(() => clientClosed).toBe(true);

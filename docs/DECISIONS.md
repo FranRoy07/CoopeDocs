@@ -2,8 +2,8 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha | 2026-12-24 |
-| Estado | Registro documental. Etapas 0–7 implementadas localmente; validación externa de Etapa 7 pendiente |
+| Fecha | 2026-12-26 |
+| Estado | Registro documental. Etapas 0–7 implementadas localmente; validaciones dirigidas de Etapa 7 completadas. Matriz amplia, investigación de codificación del correo y despliegue pendientes |
 | Base | ERS v2.1 (23/12/2026) y diseño de [COLLABORATION.md](COLLABORATION.md) |
 | Formato | ADR simple: contexto, decisión, consecuencias/verificación |
 
@@ -201,11 +201,11 @@
 
 ### ADR-110 — Restauración V1: reemplazo, epoch y bloqueo
 
-- **Estado:** Implementada localmente en Etapa 7; validación contra Neon y E2E externo pendiente.
+- **Estado:** Implementada localmente en Etapa 7; migraciones y 83 pruebas backend verificadas en Neon schema-only, E2E UI dirigidos verificados localmente. Integración Hocuspocus/PostgreSQL, clientes offline y concurrencia siguen pendientes.
 - **Contexto:** Un update antiguo de Yjs no revierte el contenido; además puede haber usuarios editando o desconectados con cambios locales.
 - **Decisión:** Django autoriza (Owner), valida el snapshot y llama a C4 con `{ eventId, snapshotId, expectedEpoch, actorUserId }`. Hocuspocus adquiere el lock por documento, pone `readOnly` temporalmente a todas las conexiones, obtiene una conexión directa con `openDirectConnection(documentName, context)`, guarda un snapshot pre-restauración (`reason = pre_restore`), carga el snapshot elegido en un Y.Doc temporal y reemplaza el contenido de los tipos raíz gestionados dentro de una transacción sobre el documento vivo (no aplica el estado viejo encima). Persiste el estado reemplazado, incrementa `content_epoch` comprobando `expectedEpoch`, incrementa `revision` y recalcula la proyección. Difunde `restored { epoch }`, cierra con `ResetConnection` (4205) y responde `{ ok, newEpoch, revision, preRestoreSnapshotId }`. Es idempotente por `eventId`; dos restauraciones simultáneas: la segunda recibe `409` por `expectedEpoch`. Al volver, un cliente con epoch anterior no fusiona: ofrece guardar sus cambios como copia o descartarlos y recargar.
 - **Consecuencias:** La restauración conserva el historial y no resucita contenido quitado por clientes offline. La prueba C4 local cubre reemplazo de Yjs, evento, proyección pre-restauración y cierre de cliente conectado.
-- **Verificación:** Prueba de integración local de C4 añadida; quedan pruebas E2E con API/PostgreSQL reales, cliente offline y contención de dos restauraciones.
+- **Verificación:** Prueba C4 con provider real y flujo UI local de restore/recarga correctos; suite PostgreSQL (83 pruebas) ejecutada en Neon schema-only. Quedan pruebas integradas con Hocuspocus/PostgreSQL, cliente offline y contención de dos restauraciones.
 
 ### ADR-111 — Límites y parámetros iniciales ajustables con mediciones
 
@@ -221,7 +221,7 @@
 - **Contexto:** Que el cursor se mueva no demuestra integridad del contenido; hay que probar concurrencia, persistencia, autorización y offline con aserciones de contenido.
 - **Decisión:** Niveles: **L1** Yjs puro (Vitest, dos o más Y.Doc en proceso, actualizaciones aplicadas directamente) para semántica CRDT; **L2** Hocuspocus real + providers + PostgreSQL de prueba para hooks, auth, readOnly, awareness, persistencia, marcas stateless, revocación y epoch; **L3** API Django/DRF y contrato interno con pytest/pytest-django; **L4** E2E con Playwright, sesiones/contextos separados, IndexedDB y service worker reales; **L5** operación (reinicios ordenado/abrupto, suspensión de Neon, cuotas, latencia de despertar). Los 26 escenarios de la ERS 16.2 se mapean en [COLLABORATION.md](COLLABORATION.md), sección 14, con esperas por evento o temporizadores falsos (no `sleep` largos) y aserciones de contenido/proyección. El detalle y los resultados se mantienen en `docs/TESTING.md` (ya creado en Etapa 1); la suite de colaboración L1–L5 se implementa más adelante.
 - **Consecuencias:** Se necesita PostgreSQL de prueba (rama Neon descartable o contenedor local; hoy no hay Docker ni credenciales en el entorno). Las pruebas de red real son más lentas e inestables; los puntos de fallo se controlan donde sea posible. El alcance es una sola instancia de Hocuspocus.
-- **Verificación:** Hay pruebas parciales de L2/L3, incluida restauración C4 local, y Playwright de etapas anteriores; L1–L5 completos, E2E Etapa 7 y pruebas PostgreSQL reales siguen pendientes. Los resultados actuales están en [TESTING.md](TESTING.md).
+- **Verificación:** Hay pruebas parciales de L2/L3, incluida restauración C4 local, Playwright de etapas anteriores y E2E UI dirigidos de Etapa 7; 83 pruebas backend pasaron en Neon schema-only. L1–L5 completos, matriz ERS §16.2 y seguridad ERS §10.4 siguen pendientes. Los resultados actuales están en [TESTING.md](TESTING.md).
 
 ---
 

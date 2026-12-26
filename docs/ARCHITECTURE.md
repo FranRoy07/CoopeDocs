@@ -2,15 +2,15 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha | 2026-12-24 |
-| Estado | Etapas 0–7 implementadas localmente; validación externa de Etapa 7 y despliegue pendientes |
+| Fecha | 2026-12-26 |
+| Estado | Etapas 0–7 implementadas localmente; Etapa 7 validada con pruebas PostgreSQL en rama schema-only, E2E dirigidos locales y entrega de correo SMTP; matriz amplia y despliegue pendientes |
 | Prompt | 23.1 (análisis), 23.2 (diseño colaborativo) y 23.3 (base de Etapa 0/1) |
 | ERS de referencia | Versión 2.1 (23/12/2026) |
 | Documentos relacionados | [COLLABORATION.md](COLLABORATION.md), [DECISIONS.md](DECISIONS.md), [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md), [CHANGELOG.md](CHANGELOG.md) |
 
 Este documento resume el MVP, la arquitectura propuesta, las tecnologías y versiones a verificar, la estructura de carpetas, los riesgos, el plan de etapas y los puntos pendientes. El diseño detallado de colaboración (conexión, token, autorización, sincronización, persistencia, proyección, revocación, restauración y pruebas concurrentes) está en [COLLABORATION.md](COLLABORATION.md).
 
-> **Nota de estado:** Etapas 0–7 están implementadas localmente; la Etapa 7 cuenta con pruebas backend SQLite y una prueba C4 local. Falta aplicar las migraciones en una rama Neon de pruebas, probar entrega SMTP real y completar E2E con servicios reales. La Etapa 1 se cerró con Neon el 2026-12-24. El avance operativo está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) y [TESTING.md](TESTING.md); no se inicializó Git ni se creó `docker-compose.yml`.
+> **Nota de estado (2026-12-26):** Etapas 0–7 están implementadas localmente. Etapa 7 tiene migraciones y 83 pruebas PostgreSQL verificadas en la rama Neon schema-only `etapa-7-test`, E2E autenticados dirigidos locales y un correo SMTP recibido en el inbox. Algunos tildes del correo aparecieron como `?`; la causa está pendiente de investigar. No se ejecutó la matriz completa de concurrencia/seguridad ni se desplegó. La Etapa 1 se cerró con Neon el 2026-12-24. El avance operativo está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) y [TESTING.md](TESTING.md); no se inicializó Git ni se creó `docker-compose.yml`.
 
 ---
 
@@ -489,7 +489,7 @@ La ERS 19 define diez etapas. El trabajo debe ser incremental, verificable y con
 | **4. Nube, colaboración y offline** [MVP] | Importación de invitado, documentos creados offline, provider, token, autorización de sala, readOnly, persistencia, confirmación de guardado, awareness, reconexión, revocación. | Dos clientes convergen, también tras editar offline; recuperación tras reinicio; intrusos rechazados. | **Implementada:** JWT/C1, persistencia/proyección, awareness y C2/C3; falta E2E autenticado real. |
 | **5. Plantillas** [MVP] | Registro de componentes, colecciones, plantilla Receta, contenido estructurado, proyección, imágenes, galería, filtro, temas y layouts. | Dos personas editan una receta a la vez; cambiar tema no altera datos. | **Implementada:** catálogo, diseño, proyección, campos Yjs y portadas privadas; falta E2E visual. |
 | **6. Cierre del MVP** | E2E, revisión de permisos, despliegue de demo. | Flujo 16.4 aprobado en el entorno desplegado. | **Implementada localmente:** Playwright 2/2, CI y plantillas Render/Cloudflare; falta publicación externa. |
-| **7. Comentarios e historial** [V1] | Invitaciones, comentarios, hilos, snapshots, restauración. | Permisos aplicados; restaurar conserva el historial. | **Implementada localmente; Neon/SMTP/E2E externo pendiente** |
+| **7. Comentarios e historial** [V1] | Invitaciones, comentarios, hilos, snapshots, restauración. | Permisos aplicados; restaurar conserva el historial. | **Implementada y validada localmente; 83 pruebas PostgreSQL en rama schema-only, E2E dirigidos y correo SMTP recibido. Investigación de tildes y matriz amplia pendientes.** |
 | **8. Diseñador y wiki** [V1] | Diseñador visual, plantilla wiki, fichas, relaciones. | Se compone una colección sin código; relaciones sin filtraciones. | Pendiente |
 | **9. Organización** [V1] | Papelera, actividad, búsqueda de contenido, accesibilidad, responsive, modo oscuro. | Estados de carga, error y vacío completos. | Pendiente |
 | **10. Calidad y portfolio** | Pruebas de carga moderadas, backup/restore, dependencias, datos demo, capturas, video, diagramas. | Entorno reproducible; vulnerabilidades documentadas; repositorio listo. | Pendiente |
@@ -538,7 +538,7 @@ Ningún punto pendiente se resolvió por cuenta propia. Los supuestos se usaron 
 2. **Supuestos:** ¿se confirman S-1, S-2, S-3, S-4 y S-6? (S-5 es una nota de trazabilidad). S-3 se necesita antes de la Etapa 2.
 3. **D-7:** permanece pendiente antes de implementar vistas públicas de colecciones; no bloquea las etapas actuales.
 4. **Herramientas opcionales:** ¿se instalarán `psql`/`pg_dump`/`pg_restore` para administración y respaldo? Docker quedó postergado por el usuario.
-5. **Etapa 7:** completar validación PostgreSQL en rama Neon de pruebas y entrega SMTP real cuando estén disponibles las credenciales externas.
+5. **Etapa 7:** validación PostgreSQL en `etapa-7-test`, E2E autenticados dirigidos y entrega SMTP completados. Investigar los tildes que aparecieron como `?`; no reenviar correo sin autorización. La matriz amplia de concurrencia/offline sigue pendiente.
 
 ---
 
@@ -548,6 +548,6 @@ Ningún punto pendiente se resolvió por cuenta propia. Los supuestos se usaron 
 - Las versiones de la base están fijadas, instaladas, con lockfiles y comprobadas con typecheck, lint, pruebas y build; la compatibilidad en ejecución con Neon y con las dependencias planificadas de etapas futuras sigue pendiente.
 - `runserver` exige una base alcanzable por `check_migrations()`; la verificación HTTP local usó un arnés WSGI temporal que no sustituye el arranque real. Hay un servicio PostgreSQL local en 5432 sin SSL y sin credenciales conocidas que no se usó.
 - Los nombres de endpoints internos, claims, campos stateless, tablas, columnas y parámetros de 23.2 son propuestas modificables; no constituyen un contrato aprobado para producción.
-- Invitaciones, comentarios, snapshots y restauración se implementaron localmente en la Etapa 7; su validación en Neon y SMTP real sigue pendiente.
+- Invitaciones, comentarios, snapshots y restauración se implementaron localmente en la Etapa 7; la rama Neon schema-only, E2E dirigidos y recepción SMTP están verificados. Quedan la matriz completa y la investigación de codificación del correo.
 - `docs/TESTING.md` ya existe y registra la base y los resultados locales; la matriz de 26 escenarios concurrentes está diseñada, no ejecutada, en [COLLABORATION.md](COLLABORATION.md), sección 14. Las pruebas obligatorias de seguridad de la ERS §10.4 siguen pendientes.
-- No hay `docker-compose.yml` (Docker postergado), credenciales reales en `.env` ni Git inicializado por decisión del usuario; no hay historial de diffs fuera de estos documentos.
+- No hay `docker-compose.yml` (Docker postergado) ni Git inicializado por decisión del usuario; el `.env` local está ignorado y sus secretos no se documentan.

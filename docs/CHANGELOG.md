@@ -2,7 +2,7 @@
 
 Formato inspirado en *Keep a Changelog*. Este registro solo incluye cambios reales del repositorio. No hay versiones publicadas ni releases. El estado operativo está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
 
-## [Sin publicar] — 2026-12-25 — Etapa 7: comentarios, historial y compartición
+## [Sin publicar] — 2026-12-26 — Cierre local de Etapa 7
 
 Se implementaron localmente las invitaciones de workspace, comentarios e historial con restauración.
 
@@ -13,19 +13,21 @@ Se implementaron localmente las invitaciones de workspace, comentarios e histori
 - Retención D-5: 30 snapshots automáticos (incluye pre-restore) + 10 manuales por documento, sin expiración por edad.
 - Restauración C4 con bloqueo, copia pre-restore coherente con la proyección Yjs actual, reemplazo de raíces soportadas, avance `content_epoch`, evento stateless y cierre de clientes conectados.
 - UI de login/dashboard, administración y aceptación de invitaciones, comentarios e historial; flujo para guardar como copia o descartar una copia local con epoch anterior.
+- Corrección del contrato JSON de restauración en colaboración: `ok` ahora es booleano y epoch/revisión son numéricos, compatibles con Django y el cliente.
 
 ### Verificado localmente
 
 - Backend: 83 pruebas con SQLite descartable; 6 pruebas específicas de Etapa 7.
 - Colaboración: typecheck, lint, build y prueba de restauración C4 con provider WebSocket real.
 - Frontend: typecheck, lint, 4 pruebas y build PWA.
-- Playwright: 2/2 escenarios de regresión anteriores correctos; no son E2E específicos de Etapa 7.
+- Playwright: 2/2 escenarios de regresión anteriores correctos.
+- E2E autenticado local: invitación por correo local sintético aceptada desde la UI; membresía y estado aceptado comprobados. Comentarios/respuestas/resolución, snapshots/comparación/restauración verificados; el contenido restaurado sincronizó en la nube tras resolver el estado local obsoleto.
+- SMTP Brevo: autenticación TLS correcta y correo de prueba recibido en el inbox. Algunos tildes aparecieron como `?`; investigar la codificación. No se enviaron invitaciones de prueba a destinatarios externos ni se reenvió el mensaje.
 - Ruff, formato, Django check y `makemigrations --check --dry-run` correctos.
 
 ### Pendiente
 
-- Aplicar migraciones y probar en rama Neon de pruebas; verificar entrega SMTP real con credenciales de prueba aprobadas.
-- E2E autenticados específicos para invitaciones, comentarios y cambios offline durante restauración.
+- Investigar la codificación de caracteres del correo; faltan escenarios de cambios IndexedDB offline y restauraciones concurrentes.
 - No se desplegó a producción.
 
 ## [Sin publicar] — 2026-12-25 — base de Etapa 6

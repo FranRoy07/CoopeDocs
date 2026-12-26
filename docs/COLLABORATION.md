@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Fecha | 2026-12-24 |
-| Estado | Diseño inicial 23.2; Etapas 4 y 7 ya implementadas localmente. Validación Neon, E2E completa y operación externa pendientes |
+| Estado | Diseño inicial 23.2; Etapas 4 y 7 implementadas localmente. Etapa 7: 83 pruebas backend en Neon schema-only, E2E UI dirigidos y correo SMTP recibido; matriz completa de concurrencia/offline pendiente |
 | Prompt | 23.2 — Arquitectura colaborativa |
 | Referencias ERS | 8.4–8.7, 9, 10, 12, 14, 16.2, 18 |
 | Ámbito | MVP (salvo lo marcado [V1]) |
@@ -16,7 +16,7 @@ En este documento se distingue siempre entre:
 - **[CONTRATO PROPIO]** Diseño de Coope Docs que todavía no existe en código. Deberá implementarse y probarse en las etapas indicadas. Los nombres de endpoints, claims, campos stateless y tablas son propuestas de este diseño.
 - **[A VERIFICAR EN ETAPA x]** Detalle que la documentación oficial no garantiza del todo o que depende de la versión fijada y debe comprobarse con una prueba real antes de darlo por bueno.
 
-El diseño original se escribió antes de implementar las Etapas 4 y 7. Actualmente `collaboration/src/app.ts`, `backend/apps/documents/` y los componentes de `frontend/src/features/collaboration/` contienen JWT/C1–C4, persistencia/proyección, revocación, comentarios y restauración. Las tablas y contratos descritos aquí son referencia arquitectónica: para el comportamiento real prevalece el código y el avance verificado está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) y [TESTING.md](TESTING.md). La validación Etapa 7 contra PostgreSQL/SMTP reales y la matriz completa de concurrencia siguen pendientes.
+El diseño original se escribió antes de implementar las Etapas 4 y 7. Actualmente `collaboration/src/app.ts`, `backend/apps/documents/` y los componentes de `frontend/src/features/collaboration/` contienen JWT/C1–C4, persistencia/proyección, revocación, comentarios y restauración. Las tablas y contratos descritos aquí son referencia arquitectónica: para el comportamiento real prevalece el código y el avance verificado está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) y [TESTING.md](TESTING.md). Las migraciones y 83 pruebas backend pasaron en Neon schema-only; los E2E UI dirigidos pasaron localmente y un correo SMTP llegó al inbox. Quedan la matriz completa de concurrencia/offline, integración Hocuspocus/PostgreSQL y la investigación de tildes que aparecieron como `?`.
 
 ---
 
@@ -674,7 +674,7 @@ La llamada es best-effort con reintentos; si falla, la revalidación periódica 
 
 Aplicar un estado antiguo de Yjs sobre el documento actual **no revierte** nada, porque los cambios posteriores ya están integrados (ERS 14). Restaurar significa reemplazar el contenido del documento vivo por el de la versión elegida.
 
-### 10.1 Flujo [IMPLEMENTADO LOCALMENTE; validación externa pendiente]
+### 10.1 Flujo [IMPLEMENTADO LOCALMENTE; matriz integrada/offline pendiente]
 
 1. Django autoriza (Owner) y valida que la versión exista y pertenezca al documento.
 2. Django llama a C4 (`POST /internal/v1/documents/{id}/restore`) con `{ eventId, snapshotId, expectedEpoch, actorUserId }`.
@@ -1048,7 +1048,7 @@ D-3 quedó confirmada por el usuario el 2026-12-24: Ohio (`us-east-2`), ver ADR-
 
 - Este documento conserva detalles propuestos de 23.2 que pueden diferir de la implementación; consultar los módulos indicados en la sección 0 y [TESTING.md](TESTING.md) para el estado comprobado. No hay mediciones de latencia ni matriz completa de concurrencia ejecutada.
 - Los nombres de endpoints internos, claims, campos stateless, tablas y mensajes son propuestas modificables.
-- Invitaciones, comentarios, snapshots y restauración se implementaron localmente en Etapa 7; falta validación en Neon/SMTP y E2E completos.
+- Invitaciones, comentarios, snapshots y restauración se implementaron localmente en Etapa 7; las pruebas PostgreSQL en rama schema-only, E2E UI dirigidos y entrega SMTP están verificadas. La matriz completa y la integración Hocuspocus/PostgreSQL siguen pendientes. El correo llegó al inbox, pero los tildes aparecieron como `?`; investigar la codificación sin reenviar sin autorización.
 
 ---
 

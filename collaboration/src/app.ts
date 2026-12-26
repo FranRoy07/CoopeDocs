@@ -65,7 +65,7 @@ function logError(context: string, error: unknown): void {
 function writeJson(
   response: ServerResponse,
   statusCode: number,
-  body: Record<string, string>,
+  body: Record<string, unknown>,
 ): void {
   response.writeHead(statusCode, HTTP_HEADERS);
   response.end(JSON.stringify(body));
@@ -660,11 +660,21 @@ export function createCollaborationServer(
                 return;
               }
               if (context.body.alreadyRestored === true) {
+                const newEpoch = context.body.newEpoch;
+                const revision = context.body.revision;
+                const preRestoreSnapshotId = context.body.preRestoreSnapshotId;
+                if (
+                  typeof newEpoch !== 'number' ||
+                  typeof revision !== 'number' ||
+                  typeof preRestoreSnapshotId !== 'string'
+                ) {
+                  throw new Error('Django returned an invalid restore result');
+                }
                 writeJson(response, 200, {
-                  ok: 'true',
-                  newEpoch: String(context.body.newEpoch ?? ''),
-                  revision: String(context.body.revision ?? ''),
-                  preRestoreSnapshotId: String(context.body.preRestoreSnapshotId ?? ''),
+                  ok: true,
+                  newEpoch,
+                  revision,
+                  preRestoreSnapshotId,
                 });
                 return;
               }
@@ -749,9 +759,9 @@ export function createCollaborationServer(
                 connection.close(ResetConnection);
               }
               writeJson(response, 200, {
-                ok: 'true',
-                newEpoch: String(commit.body.newEpoch),
-                revision: String(commit.body.revision),
+                ok: true,
+                newEpoch: commit.body.newEpoch,
+                revision: commit.body.revision,
                 preRestoreSnapshotId: String(commit.body.preRestoreSnapshotId),
               });
             } catch (error) {

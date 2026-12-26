@@ -2,9 +2,9 @@
 
 ## Última actualización
 
-- Fecha: 2026-12-25
+- Fecha: 2026-12-26
 - Etapa actual: Etapa 7 — Comentarios, historial y compartición (implementada localmente)
-- Estado: Etapas 0–7 implementadas localmente; migraciones y suite PostgreSQL de Etapa 7 validadas en una rama schema-only; SMTP y despliegue pendientes
+- Estado: Etapas 0–7 implementadas localmente; migraciones, SMTP y flujos E2E dirigidos de Etapa 7 validados. El correo de prueba llegó al inbox; queda investigar los tildes mostrados como `?`. No desplegado.
 
 ## Resumen ejecutivo
 
@@ -21,9 +21,10 @@ El 2026-12-24 se implementó el núcleo de la Etapa 5: catálogo Documento libre
 El 2026-12-25 se implementó la base de la Etapa 6: Playwright con Chromium, base Django SQLite descartable, pruebas de invitado y dos contextos autenticados, CI GitHub Actions y configuraciones de despliegue para Render/Cloudflare.
 
 - El 2026-12-25 se implementó localmente la Etapa 7: invitaciones por token, comentarios e hilos, snapshots con retención D-5, comparación/restauración, UI de colaboración y manejo de epoch obsoleto.
+- El 2026-12-26 se verificaron localmente los flujos UI autenticados de Etapa 7: invitación aceptada por el destinatario de prueba, comentarios/respuestas/resolución, snapshots/comparación/restauración y sincronización posterior del contenido restaurado. El correo de prueba de Brevo llegó al inbox; algunos tildes aparecieron como `?`, causa aún no determinada.
 - **Etapa 0:** D-3 confirmada (Ohio, `us-east-2`), Node 24 LTS instalado, versiones fijadas e instaladas, estrategia de PostgreSQL definida sobre ramas Neon `dev`/`test`, Docker postergado por decisión del usuario y documentación actualizada.
 - **Funcionalidad acumulada:** cuentas y workspaces, documentos/colecciones, editor local y nube, roles, plantillas, recetas, invitaciones, comentarios e historial.
-- **Verificación local Etapa 7:** backend 83/83 en SQLite e2e; colaboración 4 pruebas, incluida restauración C4 con provider real; frontend 4 pruebas, typecheck/lint/build correctos. Ruff, formato, Django check y estado de migraciones correctos.
+- **Verificación local Etapa 7:** backend 83/83 en SQLite e2e; colaboración 4 pruebas, incluida restauración C4 con provider real; frontend 4 pruebas, typecheck/lint/build correctos. E2E UI autenticado de invitaciones, comentarios e historial/restauración correcto. El correo de prueba SMTP llegó al inbox; queda investigar la sustitución de tildes por `?`. Ruff, formato, Django check y estado de migraciones correctos.
 - **Neon Etapa 7:** migraciones y suite backend (83/83) verificadas en `etapa-7-test`, una rama schema-only sin filas copiadas desde producción. La modalidad schema-only está en Beta.
 - No hay repositorio Git inicializado (decisión del usuario) ni `docker-compose.yml` (Docker fuera del alcance actual). No se modificó la ERS.
 
@@ -40,7 +41,7 @@ Los porcentajes distinguen implementación local de validación con servicios ex
 | 4. Nube, colaboración y offline | Completada (implementación) | 90% | JWT/C1, persistencia/proyección, awareness, revalidación y C2/C3 implementados; falta validación autenticada E2E de dos navegadores en Etapa 6. |
 | 5. Plantillas y contenido estructurado | Completada (implementación) | 90% | Documento libre/Receta, diseño por colección, campos Yjs, proyección, filtros y portadas Neon implementados; falta validación E2E de interfaz. |
 | 6. Cierre del MVP | Completada (implementación) | 90% | Playwright 2/2, CI y despliegue configurado; falta publicar y aprobar demo externa. |
-| 7. Comentarios, historial y compartición | Implementada localmente | 90% | Invitaciones, comentarios, snapshots, comparación/restauración y UI; D-5 aplicada. Migraciones y 83 pruebas PostgreSQL correctas en `etapa-7-test` schema-only; faltan SMTP real y E2E autenticado de la UI. |
+| 7. Comentarios, historial y compartición | Completada localmente | 100% | Invitaciones, comentarios, snapshots, comparación/restauración y UI; D-5 aplicada. Migraciones y 83 pruebas PostgreSQL correctas en `etapa-7-test` schema-only; SMTP llegó al inbox y los E2E autenticados dirigidos pasaron. No desplegado; los tildes del correo se mostraron como `?` y requieren investigación. |
 | 8. Diseñador visual y wiki | Pendiente | 0% | [V1] Diseñador visual, plantilla wiki, fichas y relaciones. |
 | 9. Organización y experiencia | Pendiente | 0% | [V1] Papelera, actividad, búsqueda de contenido, accesibilidad, responsive y modo oscuro. |
 | 10. Calidad, despliegue y portfolio | Pendiente | 0% | Pruebas de carga, backup/restore, dependencias, datos demo, capturas, video y diagramas. |
@@ -53,21 +54,23 @@ Los porcentajes distinguen implementación local de validación con servicios ex
 - **Etapa 7:** invitaciones tokenizadas de un solo uso con expiración, comentarios/hilos con permisos, snapshots automáticos/manuales, comparación, y restauración idempotente con `content_epoch`.
 - **UI Etapa 7:** login, dashboard, respuesta a invitación, herramientas de documento, comentarios/historial y acciones de copia/descartar para estado local obsoleto.
 - **C4 local:** prueba con servidor Hocuspocus y provider WebSocket real; verifica reemplazo del estado Yjs, proyección previa, stateless restore y cierre del cliente conectado.
-- **Validación pendiente:** entrega de correo SMTP real, conflictos offline y E2E autenticado de comentarios/invitaciones/restauración. La suite backend PostgreSQL se ejecutó en una rama schema-only sin datos de producción.
+- **E2E UI Etapa 7 (26/12):** invitación enviada a correo sintético mediante backend de correo local, aceptada desde la UI por su cuenta autenticada y verificada como membresía `commenter`; comentarios, respuesta, resolución, snapshots, comparación y restauración también ejercitados. Tras descartar el estado local de epoch anterior, el documento restaurado volvió a mostrar el contenido esperado y estado “Guardado en la nube”.
+- **Contrato de restauración:** la prueba UI detectó una respuesta incompatible entre colaboración y Django (`ok`/epoch con tipos JSON incorrectos); se corrigió y la restauración pasó, incluida la recarga y sincronización posteriores.
+- **Validación pendiente:** investigar por qué los tildes del correo recibido aparecieron como `?`, además de conflictos offline y restauraciones concurrentes. La suite PostgreSQL se ejecutó en una rama schema-only sin datos de producción.
 
 ## Requisitos completados / parciales / pendientes
 
 | Estado | Requisitos | Evidencia / límite |
 |---|---|---|
 | Implementación disponible | Flujos de cuentas, workspaces, documentos, colaboración, plantillas y Etapa 7 descritos arriba. | No equivale a aceptación formal de cada RF; algunos criterios de despliegue, seguridad, accesibilidad y carga siguen pendientes. |
-| Validación parcial | Seguridad y permisos cuentan con pruebas unitarias y E2E de etapas anteriores; C4 tiene prueba local. | La matriz completa ERS §10.4/§16.2 y E2E de Etapa 7 contra servicios reales no se han ejecutado. |
+| Validación parcial | Seguridad y permisos cuentan con pruebas unitarias y E2E de etapas anteriores; C4 y flujos UI autenticados dirigidos de Etapa 7 se probaron localmente. | La matriz completa ERS §10.4/§16.2 y E2E de Etapa 7 contra servicios Neon reales no se han ejecutado. |
 | Pendiente | Etapas 8–10, pruebas de carga/backup, accesibilidad y despliegue/demo. | Ver plan por etapas y [TESTING.md](TESTING.md). |
 
 ## Archivos y módulos relevantes
 
 | Archivo / carpeta | Estado | Observaciones |
 |---|---|---|
-| `ERS-CoopeDocs.md` | Existente, sin cambios | Especificación v2.1; ignorada por `.gitignore`. |
+| `ERS-CoopeDocs.md` | Existente, sin cambios | Especificación de requisitos v2.1; sus estados de etapa son la planificación base. El estado operativo actualizado está en este documento; ERS está ignorada por `.gitignore`. |
 | `.gitignore` | Actualizado | Conserva `abrir_opencode.bat` y `ERS-CoopeDocs.md`; añade `.env`/`.env.*` (excepto `.env.example`), venv, caches Python, `node_modules`, `dist`, cobertura y logs. |
 | `.env.example` | Creado | Variables ficticias de Etapa 1 y previstas para JWT/C1–C4/S3/correo; sin secretos reales. El `.env` local está ignorado por Git y sus valores no se registran en la documentación. |
 | `README.md` | Actualizado | Requisitos, arranque, flujos disponibles, comandos de pruebas y validaciones externas pendientes. |
@@ -154,6 +157,8 @@ No se ejecutó `git init` ni comandos Git de modificación. La validación Neon 
 | 2026-12-25 | Playwright regresión tras Etapa 7 (`npm run test:e2e`) | 2/2 escenarios previos correctos; aún no cubren los nuevos flujos UI de Etapa 7. |
 | 2026-12-25 | Backend estático y migraciones | Ruff check/formato, Django check y `makemigrations --check --dry-run` correctos. |
 | 2026-12-25 | Backend Etapa 7 en Neon `etapa-7-test` schema-only | Migraciones aplicadas y `migrate --check` sin cambios pendientes; suite PostgreSQL `83/83 passed in 651.26s`. La rama no contiene filas copiadas de producción. |
+| 2026-12-26 | E2E autenticado local de Etapa 7 | Invitación por correo local sintético aceptada desde la UI; membresía y estado `accepted` confirmados. Comentarios, respuesta, resolución, snapshots, comparación y restauración ejercitados; el documento sincronizó el contenido restaurado en la nube. |
+| 2026-12-26 | SMTP Brevo | Autenticación TLS correcta; el correo de prueba llegó al inbox. Algunos tildes se mostraron como `?`; investigar la codificación sin reenviar automáticamente. |
 | — | 26 escenarios concurrentes de ERS §16.2 y pruebas de seguridad §10.4 | No automatizados ni ejecutados; son de Etapas 2–7. |
 
 Resultados y limitaciones detallados: `docs/TESTING.md`.
@@ -162,9 +167,8 @@ Resultados y limitaciones detallados: `docs/TESTING.md`.
 
 - **Etapa 1 cerrada:** Neon accesible, migraciones aplicadas, `runserver` operativo y readiness `200`.
 - **Etapa 7 y PostgreSQL:** migraciones y suite 83/83 verificadas en `etapa-7-test` schema-only. Esta prueba no incluye datos de producción ni sustituye escenarios E2E/autenticados de la UI.
-- **Entrega de invitaciones:** no se probó con un proveedor SMTP real. La entrega real requiere credenciales de prueba aprobadas por el usuario; DEBUG local puede usar consola.
-- **E2E Etapa 7:** faltan pruebas de navegador autenticadas específicas de aceptación de invitaciones, permisos de comentarios y conflictos offline de restauración.
-- **Restore/offline:** la prueba C4 cubre estado restaurado, proyección, eventos stateless y cierre de cliente; faltan cambios IndexedDB offline y dos restauraciones concurrentes.
+- **Correo:** SMTP Brevo autenticó y el correo de prueba llegó al inbox. Algunos caracteres acentuados se mostraron como `?`; la causa no está determinada. No se envió ninguna invitación de prueba a un destinatario externo ni se debe reenviar sin autorización.
+- **E2E/restore:** pasaron los flujos UI autenticados dirigidos de invitación, comentarios y restauración; faltan cambios IndexedDB offline durante restauraciones y dos restauraciones concurrentes.
 - **Seguridad/carga:** la matriz completa ERS §10.4 y los 26 escenarios ERS §16.2 siguen pendientes.
 - **Etapas 8–10:** continúan pendientes; despliegue/demos requieren dominios y credenciales aprobados.
 - **Herramientas:** Docker y herramientas CLI PostgreSQL no están instalados; Docker sigue postergado. La validación Neon usó la CLI; no se modificaron credenciales ni el `.env` local.
@@ -188,6 +192,6 @@ Resultados y limitaciones detallados: `docs/TESTING.md`.
 
 ## Próximo paso recomendado (con criterio de aceptación)
 
-**Siguiente paso recomendado:** configurar SMTP de prueba en el `.env` local y autorizar un destinatario de prueba; luego completar los E2E autenticados específicos de Etapa 7. Las migraciones y la suite PostgreSQL ya pasaron en `etapa-7-test` schema-only. No usar producción para validaciones. El despliegue público permanece bloqueado hasta contar con credenciales y dominios autorizados.
+**Siguiente paso recomendado:** iniciar la Etapa 8 según la ERS y la tabla de etapas de `docs/ARCHITECTURE.md`, sin reconstruir funcionalidades existentes ni abarcar las Etapas 9–10. Antes, conservar como pendiente de Etapa 7 la investigación de codificación del correo y la matriz amplia de concurrencia/seguridad; no reenviar correos ni desplegar sin autorización.
 
-La implementación local y la validación PostgreSQL de Etapa 7 quedan registradas. La prueba de correo real se detiene hasta que el usuario configure SMTP localmente y apruebe el destinatario.
+La implementación local y la validación PostgreSQL, SMTP y E2E dirigido de Etapa 7 quedan registradas. El correo de prueba llegó al inbox, aunque los tildes aparecieron como `?`; no se reenvió ningún correo automáticamente.

@@ -2,7 +2,7 @@
 
 Base técnica de **Coope Docs**, una plataforma web de documentos colaborativos con plantillas por propósito, edición en tiempo real y trabajo sin conexión.
 
-> **Estado actual:** Etapas 0–7 implementadas localmente. Las migraciones y las 83 pruebas PostgreSQL de Etapa 7 pasaron en la rama Neon schema-only `etapa-7-test`; siguen pendientes SMTP real, E2E autenticado específico y despliegue público. El detalle está en [`docs/PROJECT_PROGRESS.md`](docs/PROJECT_PROGRESS.md).
+> **Estado actual:** Etapas 0–7 implementadas localmente. Las migraciones y las 83 pruebas PostgreSQL de Etapa 7 pasaron en la rama Neon schema-only `etapa-7-test`; se verificaron flujos E2E autenticados dirigidos y un correo SMTP de prueba llegó al inbox. Queda investigar por qué los tildes del correo aparecieron como `?`, completar la matriz amplia de pruebas y desplegar. El detalle está en [`docs/PROJECT_PROGRESS.md`](docs/PROJECT_PROGRESS.md).
 
 ## Estructura
 
@@ -130,13 +130,13 @@ Resultados detallados y limitaciones en [`docs/TESTING.md`](docs/TESTING.md).
 ## Validaciones externas realizadas y pendientes
 
 - La prueba Neon de Etapa 7 pasó en la rama schema-only `etapa-7-test`; no se copiaron datos ni se aplicaron cambios en producción. No cubre comportamiento con datos preexistentes.
-- Configurar credenciales SMTP de prueba en el `.env` local y autorizar un destinatario antes de verificar la entrega real de invitaciones.
-- Completar E2E autenticados específicos de aceptación de invitaciones, comentarios y restauración/conflictos offline.
+- La prueba SMTP de Etapa 7 llegó al inbox; algunos caracteres acentuados se mostraron como `?`. La causa de codificación está pendiente de investigar; no reenviar correos sin autorización.
+- Los E2E autenticados dirigidos de invitaciones, comentarios e historial/restauración pasaron localmente; quedan los escenarios amplios de concurrencia, seguridad y cambios offline.
 - Desplegar a Render/Cloudflare solo con credenciales/dominios aprobados por el usuario. No se ha desplegado esta etapa.
 
 ## Documentación
 
-- [`ERS-CoopeDocs.md`](ERS-CoopeDocs.md): especificación de requisitos v2.1 (ignorada por Git).
+- [`ERS-CoopeDocs.md`](ERS-CoopeDocs.md): especificación de requisitos v2.1 (ignorada por Git); es la fuente de requisitos, y el estado actual de las etapas está en `docs/PROJECT_PROGRESS.md`.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): arquitectura, stack, estructura, riesgos y plan.
 - [`docs/COLLABORATION.md`](docs/COLLABORATION.md): diseño completo de colaboración (mayormente Etapa 4).
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): decisiones y ADR (ADR-014: entorno y versiones de Etapa 0/1).

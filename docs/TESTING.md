@@ -4,12 +4,12 @@ Documento operativo de estrategia, comandos y resultados, requerido por la ERS �
 
 ## 1. Estado actual
 
-- **Etapas 0–7 implementadas localmente**; las migraciones y las 83 pruebas backend PostgreSQL de Etapa 7 pasaron en la rama Neon schema-only `etapa-7-test`. SMTP real y E2E autenticado específico siguen pendientes.
+- **Etapas 0–7 implementadas localmente**; las migraciones y las 83 pruebas backend PostgreSQL de Etapa 7 pasaron en la rama Neon schema-only `etapa-7-test`. Pasaron flujos E2E autenticados dirigidos y el correo SMTP de prueba llegó al inbox; algunos tildes aparecieron como `?` y la causa queda pendiente de investigar.
 - La base técnica de backend, colaboración y frontend está implementada y verificada.
 - Neon de desarrollo fue verificado con migraciones, `runserver` y readiness `200`.
 - Neon de pruebas ejecutó la suite completa de Etapa 2: 59 pruebas backend en verde.
 - Etapa 7 aplicó migraciones y ejecutó 83 pruebas PostgreSQL en `etapa-7-test`, una rama schema-only sin filas de producción; esta característica de Neon está en Beta.
-- La colaboración Yjs, la proyección y la revocación ya tienen implementación; faltan escenarios completos de concurrencia, offline y E2E autenticado de Etapa 7.
+- La colaboración Yjs, la proyección y la revocación ya tienen implementación; los flujos UI autenticados dirigidos de Etapa 7 pasaron. Faltan escenarios completos de concurrencia y offline.
 - Permanecen pendientes partes de las pruebas de seguridad de la ERS §10.4 y los 26 escenarios de §16.2.
 
 ## 2. Herramientas y comandos
@@ -103,7 +103,7 @@ El arnés no forma parte de la aplicación ni sustituye la ejecución normal; se
 - `manage.py runserver 127.0.0.1:8000 --noreload` **no llegó a abrir el puerto**: Django ejecuta `check_migrations()` al iniciar y falló con `django.db.utils.OperationalError` al intentar conectarse a `127.0.0.1:5432` (hay un servicio `postgres.exe` local escuchando en 5432 que no ofrece SSL, la URL por defecto exige `sslmode=require` y no hay credenciales de la aplicación).
 - Este es el comportamiento esperado sin Neon. No se parcheó Django para saltarlo; la verificación real de arranque queda pendiente al completar `.env` con Neon.
 
-### 3.3 Verificación de Etapa 7 — 2026-12-25
+### 3.3 Verificación de Etapa 7 — 2026-12-25 y 26
 
 | Módulo | Comando/escenario | Resultado |
 |---|---|---|
@@ -112,13 +112,16 @@ El arnés no forma parte de la aplicación ni sustituye la ejecución normal; se
 | Backend | `pytest tests/test_stage7.py --ds=config.settings_e2e` | 6 pruebas correctas: ciclo de invitación, permisos de comentario, retención/comparación, snapshots automáticos y restore idempotente/proyección pre-restore. |
 | Colaboración | `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` | Typecheck/lint/build correctos; 4 pruebas, incluida ruta C4 con Yjs/provider real, cambio de epoch, notificaciones y cierre del cliente conectado. |
 | Frontend | `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` | Typecheck/lint/build correctos; 4 pruebas. Build PWA generado. |
-| Frontend | `npm run test:e2e` | 2/2 escenarios Playwright anteriores pasan con los cambios de Etapa 7; no cubren aún invitaciones/comentarios/restauración UI. |
+| Frontend | `npm run test:e2e` | 2/2 escenarios Playwright anteriores pasan con los cambios de Etapa 7. |
+| E2E autenticado local | Invitación: backend de correo local, registro de propietario/destinatario sintéticos, aceptación desde la UI | Correcto: invitación marcada `accepted` y membresía con rol `commenter` comprobada. El correo se mantuvo en backend local; no se envió a un destinatario externo. |
+| E2E autenticado local | Comentarios/respuestas/resolución, snapshots/comparación y restore en UI | Correcto: tras resolver el estado local de epoch anterior, se recargó el documento restaurado; contenido esperado visible y estado “Guardado en la nube”. |
+| SMTP | Autenticación Brevo SMTP con TLS y un correo de prueba autorizado | Autenticación correcta; el usuario confirmó que llegó al inbox. Algunos caracteres acentuados aparecieron como `?`; causa pendiente de investigar. No reenviar automáticamente. |
 | Neon | Crear `etapa-7-test` con `neon branches create --schema-only --no-secrets` | Rama schema-only lista; `.env` local intacto y producción sin cambios. La modalidad schema-only está en Beta y no copia filas. |
 | Backend | `manage.py migrate --noinput` con URL directa de `etapa-7-test` | Todas las migraciones aplicadas: accounts, admin, auth, contenttypes, documents, sessions y workspaces. |
 | Backend | `manage.py migrate --check` con URL directa de `etapa-7-test` | Terminó con código 0; no quedaron migraciones pendientes. |
 | Backend | `pytest` con `DATABASE_URL_DIRECT_TEST` apuntando a `etapa-7-test` | 83/83 correctas sobre PostgreSQL (`83 passed in 651.26s`). |
 
-Las pruebas SQLite siguen siendo útiles para la suite local rápida; la validación PostgreSQL de Etapa 7 se ejecutó aparte en una rama schema-only que no copia filas de producción. Esto no valida casos con datos preexistentes ni sustituye los E2E autenticados de la UI. La entrega de correo se verificó solo con mocks/pruebas del backend, no con un proveedor SMTP real. No se hizo despliegue.
+Las pruebas SQLite siguen siendo útiles para la suite local rápida; la validación PostgreSQL de Etapa 7 se ejecutó aparte en una rama schema-only que no copia filas de producción. Esto no valida casos con datos preexistentes ni sustituye la matriz completa de concurrencia/seguridad. Los flujos UI dirigidos de invitación, comentarios e historial/restauración sí se ejercitaron localmente. El correo SMTP de prueba llegó al inbox; el problema observado en los tildes queda abierto. No se hizo despliegue.
 
 ## 4. Cobertura por niveles (ERS §16)
 
@@ -127,7 +130,7 @@ Las pruebas SQLite siguen siendo útiles para la suite local rápida; la validac
 | L1 — Yjs puro | Semántica CRDT, updates duplicados/fuera de orden | Parcial; conversión/reemplazo Yjs cubiertos por prueba C4, matriz completa pendiente |
 | L2 — Hocuspocus real | Auth, readOnly, awareness, persistencia, proyección, revocación, epoch | Parcial; health, sincronización básica y restore C4 local; falta validar Hocuspocus integrado con PostgreSQL y los casos auth/offline/concurrencia |
 | L3 — API y contrato | DRF, permisos, tokens, C1–C4 | Parcial; suites backend y endpoints internos, incluyendo invitaciones/comentarios/snapshots/restore, en SQLite de prueba |
-| L4 — E2E navegador | Playwright, IndexedDB, service worker, dos contextos | Playwright de etapas anteriores 2/2; flujos específicos de Etapa 7 pendientes |
+| L4 — E2E navegador | Playwright, IndexedDB, service worker, dos contextos | Playwright de etapas anteriores 2/2; flujos UI dirigidos de invitación, comentarios e historial/restauración de Etapa 7 verificados localmente. Faltan escenarios offline/concurrentes de la matriz completa. |
 | L5 — Operación | Reinicios ordenado/abrupto, suspensión de Neon, cuotas | No iniciado (Etapas 4, 6 y 10) |
 
 Los 26 escenarios de concurrencia y las pruebas de seguridad están diseñados en [COLLABORATION.md](COLLABORATION.md) §14 y ERS §16.2/§10.4; ninguno está automatizado todavía.
@@ -150,7 +153,7 @@ El rol restringido `coopedocs_collab`, los `GRANT` mínimos y su prueba quedan p
 - Las migraciones y la suite PostgreSQL de Etapa 7 se verificaron en Neon `etapa-7-test`, rama schema-only sin filas copiadas de producción. No se ejecutó sobre producción ni se probaron migraciones con un clon con datos.
 - No hay Docker ni `psql`/`pg_dump`/`pg_restore`; el `postgres.exe` local en 5432 no está configurado para la app (sin SSL y sin credenciales conocidas).
 - La suite de Etapa 7 usa SQLite descartable; las pruebas frontend mockean HTTP; la prueba C4 local usa un mock del contrato Django interno, no Neon.
-- El build y lint de frontend/colaboración validan TypeScript y empaquetado; no sustituyen E2E de los flujos UI de Etapa 7.
-- No se probaron credenciales ni entrega SMTP real. Se requiere un proveedor de prueba autorizado por el usuario para validar esa integración.
+- El build y lint de frontend/colaboración validan TypeScript y empaquetado; los E2E UI dirigidos no sustituyen la matriz completa de concurrencia, seguridad y offline.
+- SMTP Brevo autenticó y el correo de prueba llegó al inbox, pero algunos tildes aparecieron como `?`; falta investigar la codificación. La prueba de invitación E2E usó el backend de correo local, no envió una invitación externa. No reenviar correo sin autorización.
 - No se usan secretos reales en pruebas; los ejemplos de URL en `tests/test_settings.py` son ficticios (`ep-example...`).
 - No se registran resultados sin haber ejecutado el comando correspondiente; cualquier nueva prueba debe añadir fecha, comando y salida real.

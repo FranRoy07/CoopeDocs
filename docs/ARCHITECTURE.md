@@ -3,14 +3,14 @@
 | Campo | Valor |
 |---|---|
 | Fecha | 2026-12-24 |
-| Estado | Etapas 1–6 implementadas en base local; despliegue público pendiente |
+| Estado | Etapas 0–7 implementadas localmente; validación externa de Etapa 7 y despliegue pendientes |
 | Prompt | 23.1 (análisis), 23.2 (diseño colaborativo) y 23.3 (base de Etapa 0/1) |
 | ERS de referencia | Versión 2.1 (23/12/2026) |
 | Documentos relacionados | [COLLABORATION.md](COLLABORATION.md), [DECISIONS.md](DECISIONS.md), [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md), [CHANGELOG.md](CHANGELOG.md) |
 
 Este documento resume el MVP, la arquitectura propuesta, las tecnologías y versiones a verificar, la estructura de carpetas, los riesgos, el plan de etapas y los puntos pendientes. El diseño detallado de colaboración (conexión, token, autorización, sincronización, persistencia, proyección, revocación, restauración y pruebas concurrentes) está en [COLLABORATION.md](COLLABORATION.md).
 
-> **Nota de estado:** la primera versión de este documento (23.1, solo documentación) se actualizó tras el prompt 23.3. Existe la base de código de la Etapa 1 en `frontend/`, `backend/` y `collaboration/`, con versiones instaladas, lint, pruebas y builds correctos. **La Etapa 1 quedó completada el 2026-12-24** tras verificar migraciones, `runserver` y readiness reales en Neon. El avance operativo está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) y [TESTING.md](TESTING.md); no se inicializó Git ni se creó `docker-compose.yml`.
+> **Nota de estado:** Etapas 0–7 están implementadas localmente; la Etapa 7 cuenta con pruebas backend SQLite y una prueba C4 local. Falta aplicar las migraciones en una rama Neon de pruebas, probar entrega SMTP real y completar E2E con servicios reales. La Etapa 1 se cerró con Neon el 2026-12-24. El avance operativo está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) y [TESTING.md](TESTING.md); no se inicializó Git ni se creó `docker-compose.yml`.
 
 ---
 
@@ -489,7 +489,7 @@ La ERS 19 define diez etapas. El trabajo debe ser incremental, verificable y con
 | **4. Nube, colaboración y offline** [MVP] | Importación de invitado, documentos creados offline, provider, token, autorización de sala, readOnly, persistencia, confirmación de guardado, awareness, reconexión, revocación. | Dos clientes convergen, también tras editar offline; recuperación tras reinicio; intrusos rechazados. | **Implementada:** JWT/C1, persistencia/proyección, awareness y C2/C3; falta E2E autenticado real. |
 | **5. Plantillas** [MVP] | Registro de componentes, colecciones, plantilla Receta, contenido estructurado, proyección, imágenes, galería, filtro, temas y layouts. | Dos personas editan una receta a la vez; cambiar tema no altera datos. | **Implementada:** catálogo, diseño, proyección, campos Yjs y portadas privadas; falta E2E visual. |
 | **6. Cierre del MVP** | E2E, revisión de permisos, despliegue de demo. | Flujo 16.4 aprobado en el entorno desplegado. | **Implementada localmente:** Playwright 2/2, CI y plantillas Render/Cloudflare; falta publicación externa. |
-| **7. Comentarios e historial** [V1] | Invitaciones, comentarios, hilos, snapshots, restauración. | Permisos aplicados; restaurar conserva el historial. | Pendiente |
+| **7. Comentarios e historial** [V1] | Invitaciones, comentarios, hilos, snapshots, restauración. | Permisos aplicados; restaurar conserva el historial. | **Implementada localmente; Neon/SMTP/E2E externo pendiente** |
 | **8. Diseñador y wiki** [V1] | Diseñador visual, plantilla wiki, fichas, relaciones. | Se compone una colección sin código; relaciones sin filtraciones. | Pendiente |
 | **9. Organización** [V1] | Papelera, actividad, búsqueda de contenido, accesibilidad, responsive, modo oscuro. | Estados de carga, error y vacío completos. | Pendiente |
 | **10. Calidad y portfolio** | Pruebas de carga moderadas, backup/restore, dependencias, datos demo, capturas, video, diagramas. | Entorno reproducible; vulnerabilidades documentadas; repositorio listo. | Pendiente |
@@ -499,7 +499,7 @@ Dependencias clave entre etapas y decisiones:
 - La Etapa 1 ya resolvió D-3 y quedó cerrada con Neon real: migraciones aplicadas, arranque real y readiness `200`. El siguiente trabajo debe cerrar la Etapa 2.
 - La Etapa 2 debe confirmar S-3 (los permisos directos solo amplían) antes de fijar el rol efectivo.
 - La Etapa 4 implementa el contrato y el diseño de [COLLABORATION.md](COLLABORATION.md); no se debe saltar a plantillas sin colaboración probada (ERS 25).
-- La Etapa 5 depende de D-1, D-2, D-4 y de confirmar S-4 y S-6; la Etapa 7, de D-5.
+- La Etapa 5 depende de D-1, D-2, D-4 y de confirmar S-4 y S-6. La Etapa 7 aplicó D-5: 30 snapshots automáticos + 10 manuales por documento, sin caducidad por edad.
 - No se avanza de etapa sin pedido explícito del usuario (regla de trabajo de esta sesión).
 
 ---
@@ -516,7 +516,7 @@ Ningún punto pendiente se resolvió por cuenta propia. Los supuestos se usaron 
 | D-2 | ¿Los Editores pueden cambiar el diseño de la colección? | Solo Owner en el MVP. | Etapa 5 | **Confirmada (2026-12-24)** |
 | D-3 | ¿Región de Neon y servicios? | La que ofrezca todo lo necesario con menor latencia (Ohio sugerida en 18.4). | Etapa 1 | **Confirmada por el usuario (2026-12-24): Ohio (`us-east-2`); ver ADR-014** |
 | D-4 | ¿Neon Object Storage u otro proveedor S3? | Neon si cubre región y cuota. | Etapa 5 | **Confirmada (2026-12-24)** |
-| D-5 | ¿Cuántos snapshots y por cuánto tiempo? | 30 automáticos por documento, más los manuales con tope. | Etapa 7 | Pendiente |
+| D-5 | ¿Cuántos snapshots y por cuánto tiempo? | 30 automáticos + 10 manuales por documento; sin vencimiento por antigüedad. | Etapa 7 | **Confirmada por el usuario** |
 | D-7 | ¿Las colecciones tendrán vista pública? | No en MVP ni V1. | Antes de V1 | Pendiente |
 
 **Ya decidido:** D-3 (Ohio, `us-east-2`, ADR-014), D-6 (alojamiento en planes gratuitos, ERS 18.4) y D-8 (acceso revocado con cambios pendientes: la copia local queda en solo lectura, sin sincronizar, hasta que la persona la descarte).
@@ -536,9 +536,9 @@ Ningún punto pendiente se resolvió por cuenta propia. Los supuestos se usaron 
 
 1. **Rama de pruebas y rol restringido:** verificar la rama Neon `test` con las pruebas completas y crear `coopedocs_collab` con los permisos mínimos definidos por el esquema de las Etapas 2/4.
 2. **Supuestos:** ¿se confirman S-1, S-2, S-3, S-4 y S-6? (S-5 es una nota de trazabilidad). S-3 se necesita antes de la Etapa 2.
-3. **D-1, D-2, D-4, D-5 y D-7:** no bloquean el cierre de la Etapa 1, pero conviene confirmarlas antes de las Etapas 5 y 7. ¿Se mantienen las recomendaciones de la ERS?
+3. **D-7:** permanece pendiente antes de implementar vistas públicas de colecciones; no bloquea las etapas actuales.
 4. **Herramientas opcionales:** ¿se instalarán `psql`/`pg_dump`/`pg_restore` para administración y respaldo? Docker quedó postergado por el usuario.
-5. **Alcance:** la Etapa 1 quedó cerrada con migraciones, `runserver` y readiness `200`; iniciar el cierre de la Etapa 2 solo tras pedido explícito.
+5. **Etapa 7:** completar validación PostgreSQL en rama Neon de pruebas y entrega SMTP real cuando estén disponibles las credenciales externas.
 
 ---
 
@@ -548,6 +548,6 @@ Ningún punto pendiente se resolvió por cuenta propia. Los supuestos se usaron 
 - Las versiones de la base están fijadas, instaladas, con lockfiles y comprobadas con typecheck, lint, pruebas y build; la compatibilidad en ejecución con Neon y con las dependencias planificadas de etapas futuras sigue pendiente.
 - `runserver` exige una base alcanzable por `check_migrations()`; la verificación HTTP local usó un arnés WSGI temporal que no sustituye el arranque real. Hay un servicio PostgreSQL local en 5432 sin SSL y sin credenciales conocidas que no se usó.
 - Los nombres de endpoints internos, claims, campos stateless, tablas, columnas y parámetros de 23.2 son propuestas modificables; no constituyen un contrato aprobado para producción.
-- La restauración, los snapshots y otros detalles [V1] se completarán en la Etapa 7.
+- Invitaciones, comentarios, snapshots y restauración se implementaron localmente en la Etapa 7; su validación en Neon y SMTP real sigue pendiente.
 - `docs/TESTING.md` ya existe y registra la base y los resultados locales; la matriz de 26 escenarios concurrentes está diseñada, no ejecutada, en [COLLABORATION.md](COLLABORATION.md), sección 14. Las pruebas obligatorias de seguridad de la ERS §10.4 siguen pendientes.
 - No hay `docker-compose.yml` (Docker postergado), credenciales reales en `.env` ni Git inicializado por decisión del usuario; no hay historial de diffs fuera de estos documentos.

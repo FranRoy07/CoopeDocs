@@ -3,9 +3,18 @@ import GuestEditor, {
   GuestWorkspace,
 } from './features/guest/GuestEditor';
 import RegisterImport from './features/auth/RegisterImport';
+import LoginForm from './features/auth/LoginForm';
+import WorkspaceDashboard from './features/workspaces/WorkspaceDashboard';
+import InvitationResponse from './features/workspaces/InvitationResponse';
 import type { GuestDocumentIndex } from './lib/guestDocuments';
 
 type ApiStatus = 'loading' | 'ok' | 'error';
+
+interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+}
 
 const STATUS_VIEW: Record<
   ApiStatus,
@@ -56,6 +65,9 @@ export default function App() {
   const [guestView, setGuestView] = useState(false);
   const [guestDocument, setGuestDocument] = useState<GuestDocumentIndex | null>(null);
   const [registerView, setRegisterView] = useState(false);
+  const [loginView, setLoginView] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authRefresh, setAuthRefresh] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -83,7 +95,44 @@ export default function App() {
     return () => controller.abort();
   }, [refreshKey]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/v1/auth/me/', {
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          setAuthUser(null);
+          return;
+        }
+        const payload: unknown = await response.json();
+        if (
+          typeof payload === 'object' &&
+          payload !== null &&
+          'user' in payload &&
+          typeof payload.user === 'object' &&
+          payload.user !== null &&
+          'id' in payload.user &&
+          'email' in payload.user &&
+          'name' in payload.user
+        ) {
+          setAuthUser(payload.user as AuthUser);
+        } else {
+          setAuthUser(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted && !isAbortError(error)) setAuthUser(null);
+      });
+    return () => controller.abort();
+  }, [authRefresh]);
+
   const view = STATUS_VIEW[status];
+  const invitationToken = window.location.pathname.match(
+    /^\/invitations\/([^/]+)\/?$/,
+  )?.[1];
 
   const retry = () => {
     setStatus('loading');
@@ -100,7 +149,57 @@ export default function App() {
   }
 
   if (registerView) {
-    return <RegisterImport onClose={() => setRegisterView(false)} />;
+    return (
+      <RegisterImport
+        onClose={() => {
+          setRegisterView(false);
+          setAuthRefresh((value) => value + 1);
+        }}
+      />
+    );
+  }
+
+  if (loginView) {
+    return (
+      <main className="mx-auto min-h-screen w-full max-w-3xl px-6 py-10">
+        <button type="button" onClick={() => setLoginView(false)} className="text-sm text-slate-400">
+          Volver
+        </button>
+        <LoginForm
+          onRegister={() => {
+            setLoginView(false);
+            setRegisterView(true);
+          }}
+          onAuthenticated={(user) => {
+            setAuthUser(user);
+            setLoginView(false);
+          }}
+        />
+      </main>
+    );
+  }
+
+  if (authUser) {
+    if (invitationToken) {
+      return (
+        <InvitationResponse
+          token={invitationToken}
+          onDone={() => {
+            window.history.replaceState(null, '', '/');
+            setAuthRefresh((value) => value + 1);
+          }}
+        />
+      );
+    }
+    return (
+      <WorkspaceDashboard
+        user={authUser}
+        onLogout={() => {
+          setAuthUser(null);
+          window.history.replaceState(null, '', '/');
+        }}
+      />
+    );
   }
 
   if (guestView) {
@@ -151,22 +250,29 @@ export default function App() {
             >
               Crear cuenta
             </button>
+            <button
+              type="button"
+              onClick={() => setLoginView(true)}
+              className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs font-medium text-sky-200"
+            >
+              Iniciar sesión
+            </button>
             <span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-xs font-medium text-slate-300">
-              Etapa 3 · Local
+              Etapa 7 · Preview local
             </span>
           </div>
         </header>
 
         <main className="flex flex-1 flex-col justify-center py-16">
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-300">
-            Base operativa
+            Coope Docs para tu equipo
           </p>
           <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-            El punto de partida para documentos colaborativos.
+            Colaborá en documentos, recetas e ideas desde un mismo espacio.
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-            La API, el servidor de colaboración y la interfaz comparten una base técnica
-            preparada para crecer por etapas.
+            Organizá tus workspaces, editá en equipo y conservá comentarios e historial de
+            versiones. También podés seguir trabajando localmente sin conexión.
           </p>
 
           <section
@@ -220,22 +326,22 @@ export default function App() {
             </div>
 
             <aside className="rounded-3xl border border-slate-800 bg-slate-900/40 p-6">
-              <h2 className="text-lg font-semibold">Qué incluye esta base</h2>
+              <h2 className="text-lg font-semibold">Ya disponible en esta versión</h2>
               <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-300">
-                <li>API REST con Django 5.2 LTS y health checks.</li>
-                <li>Servidor colaborativo con Hocuspocus 4 y Yjs.</li>
-                <li>Interfaz React 19 con Vite y Tailwind CSS 4.</li>
+                <li>Workspaces con roles e invitaciones.</li>
+                <li>Documentos, recetas y edición colaborativa.</li>
+                <li>Comentarios, versiones y restauración segura.</li>
               </ul>
               <p className="mt-5 border-t border-slate-800 pt-4 text-sm leading-6 text-slate-400">
-                La autenticación, los documentos y la edición en tiempo real se incorporan en
-                las siguientes etapas.
+                Esta vista usa SQLite local. Neon y el envío SMTP real no forman parte del
+                preview.
               </p>
             </aside>
           </section>
         </main>
 
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-5 text-xs text-slate-500">
-          <span>Coope Docs · Etapa 1</span>
+          <span>Coope Docs · Preview local de Etapa 7</span>
           <span>Django · Hocuspocus · React</span>
         </footer>
       </div>

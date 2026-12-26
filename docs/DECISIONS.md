@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Fecha | 2026-12-24 |
-| Estado | Registro documental. Base de Etapa 1 en código y parcialmente verificada; Neon pendiente |
+| Estado | Registro documental. Etapas 0–7 implementadas localmente; validación externa de Etapa 7 pendiente |
 | Base | ERS v2.1 (23/12/2026) y diseño de [COLLABORATION.md](COLLABORATION.md) |
 | Formato | ADR simple: contexto, decisión, consecuencias/verificación |
 
@@ -106,11 +106,11 @@
 - **Estado:** Aceptada (ERS 8.3, 15, 9.1).
 - **Contexto:** Las funciones de comentarios e historial de Tiptap dependen de su plataforma paga; además, comentar no debería exigir editar el contenido.
 - **Decisión:** Comentarios e historial de versiones se implementan propios. Los comentarios [V1] se guardan en Neon vía API REST, no en el Y.Doc; un mensaje stateless avisa que hay cambios. Por eso Commenter puede comentar con `connection.readOnly = true` sobre el Y.Doc. Los snapshots [V1] se almacenan como estado binario completo con contexto de diseño, autor, motivo y etiqueta. Los anclajes de texto usan posiciones relativas de Yjs (no offsets absolutos) y sobre contenido estructurado usan id de ingrediente, paso o campo; si el ancla desaparece, el hilo queda "sin ancla" y se conserva.
-- **Consecuencias:** La autorización de comentarios es por API y por objeto, no por escritura en la sala. La retención de snapshots queda pendiente (D-5); la restauración sigue ADR-010.
+- **Consecuencias:** La autorización de comentarios es por API y por objeto, no por escritura en la sala. La política de retención D-5 quedó confirmada por el usuario y está implementada.
 
 ### ADR-014 — Entorno local, D-3 y baseline de versiones de Etapa 0/1
 
-- **Estado:** Aceptada (confirmación del usuario, 2026-12-24; versiones instaladas y compiladas en Etapa 1; verificación Neon pendiente).
+- **Estado:** Aceptada (confirmación del usuario, 2026-12-24; versiones instaladas y compiladas; Neon verificado para las etapas anteriores).
 - **Contexto:** La Etapa 0 exige fijar versiones exactas, confirmar D-3 y definir el entorno; el usuario autorizó instalar Node 24 LTS y dependencias con `npm`/`pip`, confirmó Ohio y decidió postergar Docker y credenciales de Neon.
 - **Decisión:**
   - **D-3:** Render y Neon en Ohio (`us-east-2`). Neon Object Storage de Ohio queda disponible para D-4 (a decidir antes de Etapa 5).
@@ -201,11 +201,11 @@
 
 ### ADR-110 — Restauración V1: reemplazo, epoch y bloqueo
 
-- **Estado:** Propuesta (Etapa 7; funcionalidad [V1]).
+- **Estado:** Implementada localmente en Etapa 7; validación contra Neon y E2E externo pendiente.
 - **Contexto:** Un update antiguo de Yjs no revierte el contenido; además puede haber usuarios editando o desconectados con cambios locales.
 - **Decisión:** Django autoriza (Owner), valida el snapshot y llama a C4 con `{ eventId, snapshotId, expectedEpoch, actorUserId }`. Hocuspocus adquiere el lock por documento, pone `readOnly` temporalmente a todas las conexiones, obtiene una conexión directa con `openDirectConnection(documentName, context)`, guarda un snapshot pre-restauración (`reason = pre_restore`), carga el snapshot elegido en un Y.Doc temporal y reemplaza el contenido de los tipos raíz gestionados dentro de una transacción sobre el documento vivo (no aplica el estado viejo encima). Persiste el estado reemplazado, incrementa `content_epoch` comprobando `expectedEpoch`, incrementa `revision` y recalcula la proyección. Difunde `restored { epoch }`, cierra con `ResetConnection` (4205) y responde `{ ok, newEpoch, revision, preRestoreSnapshotId }`. Es idempotente por `eventId`; dos restauraciones simultáneas: la segunda recibe `409` por `expectedEpoch`. Al volver, un cliente con epoch anterior no fusiona: ofrece guardar sus cambios como copia o descartarlos y recargar.
-- **Consecuencias:** La restauración conserva el historial y no resucita contenido quitado por clientes offline. El detalle de copia por tipo Yjs (mapas y fragmentos) y el lock se implementan y prueban en Etapa 7.
-- **Verificación:** Escenarios 25 y pruebas de restauración con usuarios editando, con cliente offline, doble restauración y reintento con el mismo `eventId`.
+- **Consecuencias:** La restauración conserva el historial y no resucita contenido quitado por clientes offline. La prueba C4 local cubre reemplazo de Yjs, evento, proyección pre-restauración y cierre de cliente conectado.
+- **Verificación:** Prueba de integración local de C4 añadida; quedan pruebas E2E con API/PostgreSQL reales, cliente offline y contención de dos restauraciones.
 
 ### ADR-111 — Límites y parámetros iniciales ajustables con mediciones
 
@@ -221,7 +221,7 @@
 - **Contexto:** Que el cursor se mueva no demuestra integridad del contenido; hay que probar concurrencia, persistencia, autorización y offline con aserciones de contenido.
 - **Decisión:** Niveles: **L1** Yjs puro (Vitest, dos o más Y.Doc en proceso, actualizaciones aplicadas directamente) para semántica CRDT; **L2** Hocuspocus real + providers + PostgreSQL de prueba para hooks, auth, readOnly, awareness, persistencia, marcas stateless, revocación y epoch; **L3** API Django/DRF y contrato interno con pytest/pytest-django; **L4** E2E con Playwright, sesiones/contextos separados, IndexedDB y service worker reales; **L5** operación (reinicios ordenado/abrupto, suspensión de Neon, cuotas, latencia de despertar). Los 26 escenarios de la ERS 16.2 se mapean en [COLLABORATION.md](COLLABORATION.md), sección 14, con esperas por evento o temporizadores falsos (no `sleep` largos) y aserciones de contenido/proyección. El detalle y los resultados se mantienen en `docs/TESTING.md` (ya creado en Etapa 1); la suite de colaboración L1–L5 se implementa más adelante.
 - **Consecuencias:** Se necesita PostgreSQL de prueba (rama Neon descartable o contenedor local; hoy no hay Docker ni credenciales en el entorno). Las pruebas de red real son más lentas e inestables; los puntos de fallo se controlan donde sea posible. El alcance es una sola instancia de Hocuspocus.
-- **Verificación:** Las pruebas de niveles L1–L5 descritas aquí aún no se ejecutan; la base de Etapa 1 solo tiene pruebas de salud y una sincronización Yjs mínima sin auth ni persistencia. La primera suite de colaboración se implementa en Etapa 4 (y L3 en Etapa 2); resultados actuales en [TESTING.md](TESTING.md).
+- **Verificación:** Hay pruebas parciales de L2/L3, incluida restauración C4 local, y Playwright de etapas anteriores; L1–L5 completos, E2E Etapa 7 y pruebas PostgreSQL reales siguen pendientes. Los resultados actuales están en [TESTING.md](TESTING.md).
 
 ---
 
@@ -233,10 +233,10 @@
 | D-2 | ¿Los Editores pueden cambiar el diseño? | Solo Owner en MVP. | Etapa 5 | Confirmada |
 | D-3 | ¿Región de Neon y servicios? | La que ofrezca todo lo necesario con menor latencia (Ohio sugerida en 18.4). | Etapa 1 | Confirmada por el usuario (2026-12-24): Ohio (`us-east-2`); ver ADR-014 |
 | D-4 | ¿Neon Object Storage u otro proveedor? | Neon si cubre región y cuota. | Etapa 5 | Confirmada |
-| D-5 | ¿Cuántos snapshots y por cuánto tiempo? | 30 automáticos por documento, más manuales con tope. | Etapa 7 | Pendiente |
+| D-5 | ¿Cuántos snapshots y por cuánto tiempo? | 30 automáticos + 10 manuales por documento, sin vencimiento por antigüedad. | Etapa 7 | **Confirmada por el usuario** |
 | D-7 | ¿Las colecciones tendrán vista pública? | No en MVP ni V1. | Antes de V1 | Pendiente |
 
-**Decisiones ya tomadas por el usuario/ERS:** D-6 (alojamiento en planes gratuitos, ADR-011), D-8 (acceso revocado con cambios offline: copia local en solo lectura sin sincronizar hasta descartar, ADR-012) y D-3 (región Ohio, ADR-014). El diseño 23.2 no resolvió D-1, D-2, D-4, D-5 ni D-7.
+**Decisiones ya tomadas por el usuario/ERS:** D-1–D-6 salvo D-7, D-8 y D-5 (política de retención confirmada: 30 automáticos + 10 manuales por documento, sin vencimiento por edad).
 
 ---
 

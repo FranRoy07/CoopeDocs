@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import {
   createServer,
   type IncomingMessage,
@@ -5,6 +6,7 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { ResetConnection } from '@hocuspocus/common';
 import { Hocuspocus, type WebSocketLike } from '@hocuspocus/server';
 import crossws, { type NodeAdapter } from 'crossws/adapters/node';
 import { jwtVerify, importSPKI } from 'jose';
@@ -77,6 +79,179 @@ async function readRequestBody(request: IncomingMessage): Promise<string> {
   return body;
 }
 
+function hasValidInternalSecret(request: IncomingMessage, secret: string): boolean {
+  const authorization = request.headers.authorization ?? '';
+  const expected = Buffer.from(`Bearer ${secret}`);
+  const received = Buffer.from(authorization);
+  return expected.length === received.length && timingSafeEqual(expected, received);
+}
+
+async function postInternalJson(
+  baseUrl: string,
+  secret: string,
+  path: string,
+  payload: Record<string, unknown>,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${secret}`,
+      'X-Request-Id': crypto.randomUUID(),
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) return { status: response.status, body: {} };
+  const body: unknown = await response.json();
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw new Error('Django internal endpoint returned an invalid response');
+  }
+  return { status: response.status, body: body as Record<string, unknown> };
+}
+
+function cloneXmlNode(
+  destination: Y.XmlFragment | Y.XmlElement,
+  source: Y.XmlElement | Y.XmlText,
+): void {
+  if (source instanceof Y.XmlElement) {
+    const element = new Y.XmlElement<Record<string, string>>(source.nodeName);
+    destination.insert(destination.length, [element]);
+    for (const [key, value] of Object.entries(source.getAttributes())) {
+      if (typeof value === 'string') element.setAttribute(key, value);
+    }
+    for (const child of source.toArray()) {
+      if (child instanceof Y.XmlHook) {
+        throw new Error('Cannot restore a document containing unsupported XML hooks');
+      }
+      cloneXmlNode(element, child);
+    }
+    return;
+  }
+
+  const text = new Y.XmlText();
+  destination.insert(destination.length, [text]);
+  let offset = 0;
+  const delta = source.toDelta() as Array<{
+    insert: unknown;
+    attributes?: Record<string, unknown>;
+  }>;
+  for (const operation of delta) {
+    if (typeof operation.insert !== 'string') continue;
+    text.insert(offset, operation.insert, operation.attributes);
+    offset += operation.insert.length;
+  }
+}
+
+function assertRestorableBody(document: Y.Doc): void {
+  const visit = (node: Y.XmlElement | Y.XmlText | Y.XmlHook): void => {
+    if (node instanceof Y.XmlHook) {
+      throw new Error('Cannot restore a document containing unsupported XML hooks');
+    }
+    if (node instanceof Y.XmlElement) {
+      node.toArray().forEach(visit);
+    }
+  };
+  document.getXmlFragment('body').toArray().forEach(visit);
+}
+
+function replaceMap(source: Y.Map<unknown>, destination: Y.Map<unknown>): void {
+  for (const key of Array.from(destination.keys())) destination.delete(key);
+  for (const [key, value] of source.entries()) {
+    if (value instanceof Y.Map) {
+      const nested = new Y.Map<unknown>();
+      destination.set(key, nested);
+      replaceMap(value, nested);
+    } else {
+      destination.set(key, value);
+    }
+  }
+}
+
+function replaceDocumentContent(destination: Y.Doc, source: Y.Doc): void {
+  assertRestorableBody(destination);
+  assertRestorableBody(source);
+  destination.transact(() => {
+    const destinationTitle = destination.getText('title');
+    const sourceTitle = source.getText('title').toString();
+    destinationTitle.delete(0, destinationTitle.length);
+    if (sourceTitle) destinationTitle.insert(0, sourceTitle);
+
+    const destinationBody = destination.getXmlFragment('body');
+    destinationBody.delete(0, destinationBody.length);
+    for (const node of source.getXmlFragment('body').toArray()) {
+      if (node instanceof Y.XmlHook) {
+        throw new Error('Cannot restore a document containing unsupported XML hooks');
+      }
+      cloneXmlNode(destinationBody, node);
+    }
+
+    for (const name of ['fields', 'categories', 'ingredients', 'steps']) {
+      replaceMap(source.getMap(name), destination.getMap(name));
+    }
+  });
+}
+
+function documentProjection(document: Y.Doc): {
+  title: string;
+  plainText: string;
+  data: Record<string, unknown>;
+} {
+  const title = document.getText('title').toString().slice(0, 240);
+  const bodyNodes = document.getXmlFragment('body').toArray();
+  const bodyText = bodyNodes
+    .map((node) => (node instanceof Y.XmlText ? node.toString() : node.toString().replace(/<[^>]+>/g, ' ')))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 50000);
+  const categories = Array.from(document.getMap<boolean>('categories').entries())
+    .filter(([, enabled]) => enabled === true)
+    .map(([category]) => category);
+  const ingredients: Array<Record<string, unknown>> = Array.from(
+    document.getMap<Y.Map<unknown>>('ingredients').entries(),
+  ).map(
+    ([id, item]) => {
+      const value = item.toJSON() as Record<string, unknown>;
+      return { id, ...value };
+    },
+  );
+  const steps = Array.from(document.getMap<Y.Map<unknown>>('steps').entries()).map(
+    ([id, item]) => {
+      const value = item.toJSON() as Record<string, unknown>;
+      return {
+        id,
+        order: value.order,
+        duration: value.duration,
+        bodyText: value.body,
+      };
+    },
+  );
+  const fields = document.getMap('fields').toJSON() as Record<string, unknown>;
+  const plainText = [
+    bodyText,
+    ...ingredients.map((item) => String(item.name ?? '')),
+    ...steps.map((item) => String(item.bodyText ?? '')),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .slice(0, 50000);
+  return {
+    title,
+    plainText,
+    data: {
+      schemaVersion: 1,
+      title,
+      descriptionText: '',
+      fields,
+      categories,
+      ingredients,
+      steps,
+      bodyText,
+    },
+  };
+}
+
 export function createCollaborationServer(
   options: CollaborationServerOptions = {},
 ): CollaborationServer {
@@ -104,6 +279,29 @@ export function createCollaborationServer(
     process.env.DJANGO_INTERNAL_API_URL ?? 'http://127.0.0.1:8000'
   ).replace(/\/$/, '');
   const internalSecret = process.env.INTERNAL_SERVICE_SECRET?.trim() ?? '';
+  const restoringDocuments = new Set<string>();
+  const documentLocks = new Map<string, Promise<void>>();
+
+  const withDocumentLock = async <T>(
+    documentId: string,
+    action: () => Promise<T>,
+  ): Promise<T> => {
+    const previous = documentLocks.get(documentId) ?? Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    documentLocks.set(documentId, current);
+    await previous;
+    try {
+      return await action();
+    } finally {
+      release();
+      if (documentLocks.get(documentId) === current) {
+        documentLocks.delete(documentId);
+      }
+    }
+  };
 
   const resolveAccess = async (
     documentId: string,
@@ -156,6 +354,13 @@ export function createCollaborationServer(
 
         const access = await resolveAccess(documentName, payload.sub);
         if (!access?.documentActive) throw new Error('4403 Forbidden');
+        if (
+          typeof access.contentEpoch === 'number' &&
+          typeof payload.epoch === 'number' &&
+          payload.epoch !== access.contentEpoch
+        ) {
+          throw new Error('4409 Content epoch changed');
+        }
         const users = Array.isArray(access.users) ? access.users : [];
         const user = users.find(
           (candidate) =>
@@ -189,7 +394,10 @@ export function createCollaborationServer(
             ? access.schemaVersion
             : payload.schemaVersion;
       } catch (error) {
-        if (error instanceof Error && error.message.startsWith('4403')) {
+        if (
+          error instanceof Error &&
+          (error.message.startsWith('4403') || error.message.startsWith('4409'))
+        ) {
           throw error;
         }
         throw new Error('4401 Unauthorized', { cause: error });
@@ -210,9 +418,9 @@ export function createCollaborationServer(
     },
     onStoreDocument: async ({ document, documentName, lastContext }) => {
       if (!persistenceEnabled) return;
+      if (restoringDocuments.has(documentName)) return;
       if (!internalSecret) throw new Error('COLLAB persistence secret is not configured');
-      const title = document.getText('title').toString();
-      const body = document.getXmlFragment('body').toString();
+      const projection = documentProjection(document);
       const yjsState = Buffer.from(Y.encodeStateAsUpdate(document)).toString('base64');
       const epoch =
         typeof lastContext.contentEpoch === 'number'
@@ -230,12 +438,9 @@ export function createCollaborationServer(
           body: JSON.stringify({
             yjsState,
             contentEpoch: epoch,
-            title,
-            plainText: body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
-            data: {
-              title,
-              body,
-            },
+            title: projection.title,
+            plainText: projection.plainText,
+            data: projection.data,
           }),
           signal: AbortSignal.timeout(5000),
         },
@@ -365,6 +570,246 @@ export function createCollaborationServer(
 
     if (request.method === 'GET' && pathname === '/health/') {
       writeJson(response, 200, { status: 'ok', service: 'collaboration' });
+      return;
+    }
+
+    const restoreMatch = pathname.match(
+      /^\/internal\/v1\/documents\/([0-9a-f-]+)\/restore$/,
+    );
+    if (request.method === 'POST' && restoreMatch) {
+      const documentId = restoreMatch[1];
+      if (!documentId) {
+        writeJson(response, 400, { error: 'bad_request' });
+        return;
+      }
+      void readRequestBody(request)
+        .then(async (body) => {
+          let payload: unknown;
+          try {
+            payload = JSON.parse(body);
+          } catch {
+            writeJson(response, 400, { error: 'bad_request' });
+            return;
+          }
+          if (
+            typeof payload !== 'object' ||
+            payload === null ||
+            !('eventId' in payload) ||
+            !('snapshotId' in payload) ||
+            !('expectedEpoch' in payload) ||
+            !('actorUserId' in payload)
+          ) {
+            writeJson(response, 400, { error: 'bad_request' });
+            return;
+          }
+          const data = payload as {
+            eventId: unknown;
+            snapshotId: unknown;
+            expectedEpoch: unknown;
+            actorUserId: unknown;
+          };
+          if (
+            !internalSecret ||
+            !hasValidInternalSecret(request, internalSecret)
+          ) {
+            writeJson(response, 401, { error: 'unauthorized' });
+            return;
+          }
+          if (
+            typeof data.eventId !== 'string' ||
+            typeof data.snapshotId !== 'string' ||
+            typeof data.actorUserId !== 'string' ||
+            typeof data.expectedEpoch !== 'number' ||
+            !Number.isInteger(data.expectedEpoch)
+          ) {
+            writeJson(response, 400, { error: 'bad_request' });
+            return;
+          }
+
+          await withDocumentLock(documentId, async () => {
+            const liveDocument = hocuspocus.documents.get(documentId);
+            const connections = liveDocument?.getConnections() ?? [];
+            const priorReadOnly = connections.map((connection) => connection.readOnly);
+            let direct:
+              | Awaited<ReturnType<Hocuspocus['openDirectConnection']>>
+              | undefined;
+            let snapshotDocument: Y.Doc | undefined;
+            let beforeDocument: Y.Doc | undefined;
+            let liveYDoc: Y.Doc | null = null;
+            let committed = false;
+            try {
+              for (const connection of connections) connection.readOnly = true;
+              restoringDocuments.add(documentId);
+              const context = await postInternalJson(
+                djangoInternalUrl,
+                internalSecret,
+                `/internal/v1/documents/${documentId}/restore-context`,
+                {
+                  eventId: data.eventId,
+                  snapshotId: data.snapshotId,
+                  expectedEpoch: data.expectedEpoch,
+                  actorUserId: data.actorUserId,
+                },
+              );
+              if (context.status !== 200) {
+                writeJson(
+                  response,
+                  context.status === 409 ? 409 : context.status === 404 ? 404 : 503,
+                  { error: context.status === 409 ? 'epoch_conflict' : 'restore_unavailable' },
+                );
+                return;
+              }
+              if (context.body.alreadyRestored === true) {
+                writeJson(response, 200, {
+                  ok: 'true',
+                  newEpoch: String(context.body.newEpoch ?? ''),
+                  revision: String(context.body.revision ?? ''),
+                  preRestoreSnapshotId: String(context.body.preRestoreSnapshotId ?? ''),
+                });
+                return;
+              }
+              if (
+                context.body.ok !== true ||
+                typeof context.body.snapshotState !== 'string' ||
+                typeof context.body.currentEpoch !== 'number'
+              ) {
+                throw new Error('Django returned an invalid restore context');
+              }
+
+              direct = await hocuspocus.openDirectConnection(documentId, {
+                userId: data.actorUserId,
+                contentEpoch: context.body.currentEpoch,
+              });
+              liveYDoc = direct.document;
+              if (!liveYDoc) throw new Error('Document direct connection is unavailable');
+              const hocuspocusDocument = hocuspocus.documents.get(documentId);
+              if (!hocuspocusDocument) {
+                throw new Error('Document is not available in Hocuspocus');
+              }
+              beforeDocument = new Y.Doc();
+              Y.applyUpdate(
+                beforeDocument,
+                Uint8Array.from(Buffer.from(Y.encodeStateAsUpdate(liveYDoc))),
+              );
+              const beforeRestore = documentProjection(beforeDocument);
+              const beforeState = Buffer.from(Y.encodeStateAsUpdate(liveYDoc)).toString(
+                'base64',
+              );
+              snapshotDocument = new Y.Doc();
+              Y.applyUpdate(
+                snapshotDocument,
+                Uint8Array.from(Buffer.from(context.body.snapshotState, 'base64')),
+              );
+              hocuspocusDocument.broadcastStateless(
+                JSON.stringify({ v: 1, type: 'restore-started' }),
+              );
+              await direct.transact((document) => {
+                replaceDocumentContent(document, snapshotDocument!);
+              });
+
+              const restored = documentProjection(liveYDoc);
+              const commit = await postInternalJson(
+                djangoInternalUrl,
+                internalSecret,
+                `/internal/v1/documents/${documentId}/restore-commit`,
+                {
+                  eventId: data.eventId,
+                  snapshotId: data.snapshotId,
+                  expectedEpoch: data.expectedEpoch,
+                  preRestoreState: beforeState,
+                  preRestoreProjection: beforeRestore.data,
+                  yjsState: Buffer.from(Y.encodeStateAsUpdate(liveYDoc)).toString('base64'),
+                  ...restored,
+                  data: restored.data,
+                },
+              );
+              if (commit.status !== 200 || commit.body.ok !== true) {
+                if (beforeDocument) {
+                  await direct.transact((document) =>
+                    replaceDocumentContent(document, beforeDocument!),
+                  );
+                }
+                writeJson(
+                  response,
+                  commit.status === 409 ? 409 : commit.status === 404 ? 404 : 503,
+                  { error: commit.status === 409 ? 'epoch_conflict' : 'restore_unavailable' },
+                );
+                return;
+              }
+              committed = true;
+              const newEpoch = Number(commit.body.newEpoch);
+              direct.context.contentEpoch = newEpoch;
+              for (const connection of connections) {
+                connection.context.contentEpoch = newEpoch;
+              }
+              hocuspocusDocument.broadcastStateless(
+                JSON.stringify({ v: 1, type: 'restored', epoch: newEpoch }),
+              );
+              for (const connection of connections) {
+                connection.close(ResetConnection);
+              }
+              writeJson(response, 200, {
+                ok: 'true',
+                newEpoch: String(commit.body.newEpoch),
+                revision: String(commit.body.revision),
+                preRestoreSnapshotId: String(commit.body.preRestoreSnapshotId),
+              });
+            } catch (error) {
+              if (!committed && liveYDoc && beforeDocument && direct) {
+                await direct.transact((document) =>
+                  replaceDocumentContent(document, beforeDocument!),
+                );
+              }
+              logError('document restore failed', error);
+              if (!response.headersSent) {
+                writeJson(response, 503, { error: 'restore_unavailable' });
+              }
+            } finally {
+              snapshotDocument?.destroy();
+              beforeDocument?.destroy();
+              if (direct) await direct.disconnect();
+              restoringDocuments.delete(documentId);
+              if (!committed) {
+                connections.forEach((connection, index) => {
+                  connection.readOnly = priorReadOnly[index] ?? false;
+                });
+              }
+            }
+          });
+        })
+        .catch((error: unknown) => {
+          logError('invalid restore request', error);
+          if (!response.headersSent) writeJson(response, 400, { error: 'bad_request' });
+        });
+      return;
+    }
+
+    const commentsMatch = pathname.match(
+      /^\/internal\/v1\/documents\/([0-9a-f-]+)\/comments-changed$/,
+    );
+    if (request.method === 'POST' && commentsMatch) {
+      const documentId = commentsMatch[1];
+      if (!documentId) {
+        writeJson(response, 400, { error: 'bad_request' });
+        return;
+      }
+      void readRequestBody(request)
+        .then((body) => {
+          if (!internalSecret || !hasValidInternalSecret(request, internalSecret)) {
+            writeJson(response, 401, { error: 'unauthorized' });
+            return;
+          }
+          const document = hocuspocus.documents.get(documentId);
+          document?.broadcastStateless(
+            JSON.stringify({ v: 1, type: 'comments-changed' }),
+          );
+          void body;
+          writeJson(response, 200, { ok: 'true' });
+        })
+        .catch((error: unknown) => {
+          logError('comment notification failed', error);
+          if (!response.headersSent) writeJson(response, 400, { error: 'bad_request' });
+        });
       return;
     }
 

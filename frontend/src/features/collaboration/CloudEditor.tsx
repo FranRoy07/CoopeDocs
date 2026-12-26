@@ -3,9 +3,10 @@ import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
+import DocumentTools from './DocumentTools';
 import RecipeFields from '../templates/RecipeFields';
 
 interface CloudToken {
@@ -23,24 +24,57 @@ export default function CloudEditor({
   documentId,
   title,
   templateKey = 'free',
+  workspaceId,
+  collectionId,
+  currentUserId,
+  initialState,
+  onOpenCopy,
+  onClose,
 }: {
   documentId: string;
   title: string;
   templateKey?: string;
+  workspaceId: string;
+  collectionId: string;
+  currentUserId: string;
+  initialState?: Uint8Array;
+  onOpenCopy: (document: {
+    id: string;
+    title: string;
+    templateKey: string;
+    workspaceId: string;
+    collectionId: string;
+    initialState: Uint8Array;
+  }) => void;
+  onClose: () => void;
 }) {
   const [ydoc] = useState(() => new Y.Doc());
-  const [status, setStatus] = useState<'loading' | 'local' | 'cloud' | 'error'>('loading');
+  const [status, setStatus] = useState<
+    'loading' | 'local' | 'cloud' | 'error' | 'conflict'
+  >('loading');
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   const [readOnly, setReadOnly] = useState(false);
   const [coverStatus, setCoverStatus] = useState('');
+  const [role, setRole] = useState('viewer');
+  const [contentEpoch, setContentEpoch] = useState(1);
+  const [staleEpoch, setStaleEpoch] = useState<number | null>(null);
+  const [commentsRevision, setCommentsRevision] = useState(0);
+  const [copyStatus, setCopyStatus] = useState('');
+  const persistenceRef = useRef<IndexeddbPersistence | null>(null);
+  const restoreCopyState = useRef<Uint8Array | null>(null);
 
   useEffect(() => {
     const persistence = new IndexeddbPersistence(`coopedocs.cloud.${documentId}`, ydoc);
+    persistenceRef.current = persistence;
     let active = true;
     let hocuspocus: HocuspocusProvider | null = null;
 
     const connect = async () => {
       try {
+        if (!persistence.synced) {
+          await new Promise<void>((resolve) => persistence.once('synced', () => resolve()));
+        }
+        if (initialState) Y.applyUpdate(ydoc, initialState);
         const csrf = await fetch('/api/v1/auth/csrf/', {
           credentials: 'include',
           headers: { Accept: 'application/json' },
@@ -63,6 +97,16 @@ export default function CloudEditor({
         if (!response.ok) throw new Error('Collaboration access denied');
         const tokenBody = (await response.json()) as CloudToken;
         if (!active) return;
+        setRole(tokenBody.role);
+        setContentEpoch(tokenBody.contentEpoch);
+        const storedEpoch = Number(
+          window.localStorage.getItem(`coopedocs.contentEpoch.${documentId}`),
+        );
+        if (Number.isInteger(storedEpoch) && storedEpoch > 0 && storedEpoch < tokenBody.contentEpoch) {
+          setStaleEpoch(tokenBody.contentEpoch);
+          setStatus('conflict');
+          return;
+        }
         setReadOnly(tokenBody.readOnly);
         ydoc.getText('title').insert(0, ydoc.getText('title').length === 0 ? title : '');
 
@@ -71,23 +115,53 @@ export default function CloudEditor({
           name: documentId,
           document: ydoc,
           token: tokenBody.token,
-          onSynced: () => setStatus('cloud'),
-          onStatus: ({ status: providerStatus }) => {
-            if (providerStatus === 'connected') setStatus((current) => current === 'cloud' ? current : 'local');
+          onSynced: () => {
+            window.localStorage.setItem(
+              `coopedocs.contentEpoch.${documentId}`,
+              String(tokenBody.contentEpoch),
+            );
+            setStatus('cloud');
           },
-          onAuthenticationFailed: () => setStatus('error'),
+          onStatus: ({ status: providerStatus }) => {
+            if (providerStatus === 'connected') {
+              setStatus((current) =>
+                current === 'cloud' || current === 'conflict' ? current : 'local',
+              );
+            }
+          },
+          onAuthenticationFailed: () =>
+            setStatus((current) => (current === 'conflict' ? current : 'error')),
           onStateless: ({ payload }) => {
             try {
               const message = JSON.parse(payload) as {
                 type?: string;
                 readOnly?: boolean;
                 revision?: number;
+                epoch?: number;
               };
               if (message.type === 'role-changed') {
                 setReadOnly(Boolean(message.readOnly));
               }
               if (message.type === 'persisted') {
+                if (typeof message.epoch === 'number') {
+                  setContentEpoch(message.epoch);
+                  window.localStorage.setItem(
+                    `coopedocs.contentEpoch.${documentId}`,
+                    String(message.epoch),
+                  );
+                }
                 setStatus('cloud');
+              }
+              if (message.type === 'comments-changed') {
+                setCommentsRevision((current) => current + 1);
+              }
+              if (message.type === 'restore-started') {
+                restoreCopyState.current = Y.encodeStateAsUpdate(ydoc);
+              }
+              if (message.type === 'restored' && typeof message.epoch === 'number') {
+                setStaleEpoch(message.epoch);
+                setStatus('conflict');
+                hocuspocus?.destroy();
               }
             } catch {
               // Ignore unrecognized stateless messages.
@@ -110,9 +184,10 @@ export default function CloudEditor({
       active = false;
       hocuspocus?.destroy();
       persistence.destroy();
+      if (persistenceRef.current === persistence) persistenceRef.current = null;
       ydoc.destroy();
     };
-  }, [documentId, title, ydoc]);
+  }, [documentId, title, ydoc, initialState]);
 
   const editor = useEditor({
     extensions: [
@@ -207,12 +282,69 @@ export default function CloudEditor({
     }
   };
 
+  const saveLocalCopy = async () => {
+    if (role !== 'owner' && role !== 'editor') return;
+    setCopyStatus('Creando una copia…');
+    try {
+      const csrf = await fetch('/api/v1/auth/csrf/', {
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+      });
+      if (!csrf.ok) throw new Error('No se pudo validar la solicitud.');
+      const csrfBody = (await csrf.json()) as { csrf_token: string };
+      const response = await fetch('/api/v1/documents/', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfBody.csrf_token,
+        },
+        body: JSON.stringify({
+          workspace: workspaceId,
+          collection: collectionId,
+          title: `${title} (copia)`,
+          item_type: templateKey,
+        }),
+      });
+      if (!response.ok) throw new Error('No se pudo crear el documento de copia.');
+      const copy = (await response.json()) as { id: string; title: string };
+      onOpenCopy({
+        id: copy.id,
+        title: copy.title,
+        templateKey,
+        workspaceId,
+        collectionId,
+        initialState:
+          restoreCopyState.current ?? Y.encodeStateAsUpdate(ydoc),
+      });
+    } catch (error) {
+      setCopyStatus(
+        error instanceof Error ? error.message : 'No se pudo guardar la copia local.',
+      );
+    }
+  };
+
+  const discardLocalChanges = async () => {
+    const persistence = persistenceRef.current;
+    if (persistence) await persistence.clearData();
+    window.localStorage.removeItem(`coopedocs.contentEpoch.${documentId}`);
+    window.location.reload();
+  };
+
   return (
     <main className="mx-auto min-h-screen w-full max-w-5xl px-6 py-8">
       <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-3xl font-semibold">{title}</h1>
-        <span className="text-xs text-slate-400">
-          {status === 'cloud'
+        <div className="flex items-center gap-4">
+          <button type="button" onClick={onClose} className="text-sm text-slate-400">
+            Volver
+          </button>
+          <h1 className="text-3xl font-semibold">{title}</h1>
+        </div>
+        <span className="text-xs text-slate-400" role="status">
+          {status === 'conflict'
+            ? 'Restauración pendiente'
+            : status === 'cloud'
             ? 'Guardado en la nube'
             : status === 'local'
               ? 'Guardado en este dispositivo'
@@ -221,6 +353,34 @@ export default function CloudEditor({
                 : 'Conectando…'}
         </span>
       </header>
+      {status === 'conflict' ? (
+        <section className="mb-5 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4">
+          <h2 className="font-semibold text-amber-100">El documento fue restaurado</h2>
+          <p className="mt-2 text-sm text-amber-100/80">
+            Esta copia local pertenece a una versión anterior y no se sincronizará para
+            evitar recuperar contenido eliminado. Epoch actual: {staleEpoch ?? contentEpoch}.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            {(role === 'owner' || role === 'editor') ? (
+              <button
+                type="button"
+                onClick={() => void saveLocalCopy()}
+                className="rounded-lg bg-amber-300 px-3 py-2 text-sm font-semibold text-slate-950"
+              >
+                Guardar mis cambios como copia
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void discardLocalChanges()}
+              className="rounded-lg border border-amber-300/40 px-3 py-2 text-sm text-amber-100"
+            >
+              Descartar cambios locales y recargar
+            </button>
+          </div>
+          {copyStatus ? <p role="status" className="mt-2 text-sm">{copyStatus}</p> : null}
+        </section>
+      ) : null}
       {readOnly ? (
         <p className="mb-4 rounded-xl border border-amber-400/30 p-3 text-sm text-amber-200">
           Este documento está en solo lectura para tu rol o versión de esquema.
@@ -245,6 +405,14 @@ export default function CloudEditor({
           <RecipeFields ydoc={ydoc} readOnly={readOnly} />
         </div>
       ) : null}
+      <DocumentTools
+        documentId={documentId}
+        currentUserId={currentUserId}
+        role={role}
+        contentEpoch={contentEpoch}
+        commentsRevision={commentsRevision}
+        onRestore={setContentEpoch}
+      />
     </main>
   );
 }

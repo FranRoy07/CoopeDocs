@@ -27,7 +27,9 @@ from apps.documents.models import (
     Document,
     DocumentPermission,
     DocumentProjection,
+    DocumentSnapshot,
     DocumentState,
+    SnapshotReason,
 )
 from apps.documents.projection import sanitize_projection
 from apps.documents.serializers import (
@@ -40,6 +42,10 @@ from apps.documents.serializers import (
     DocumentSerializer,
     DocumentUpdateSerializer,
     PaginatedDocumentSerializer,
+)
+from apps.documents.snapshots import (
+    AUTOMATIC_SNAPSHOT_INTERVAL,
+    create_snapshot,
 )
 from apps.documents.templates import TEMPLATES, get_template, validate_collection_design
 from apps.workspaces.models import WorkspaceMembership, WorkspaceRole
@@ -696,6 +702,21 @@ class CollabPersistView(APIView):
                     "source_revision": revision,
                 },
             )
+            if (
+                revision % AUTOMATIC_SNAPSHOT_INTERVAL == 0
+                and not DocumentSnapshot.objects.filter(
+                    document=document,
+                    reason=SnapshotReason.AUTOMATIC,
+                    revision=revision,
+                ).exists()
+            ):
+                create_snapshot(
+                    document=document,
+                    state_bytes=yjs_state,
+                    revision=revision,
+                    content_epoch=document.content_epoch,
+                    reason=SnapshotReason.AUTOMATIC,
+                )
         return Response(
             {
                 "revision": revision,

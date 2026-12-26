@@ -20,7 +20,7 @@ describe('App', () => {
     expect(screen.getByText('Coope Docs')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', {
-        name: 'El punto de partida para documentos colaborativos.',
+        name: 'Colaborá en documentos, recetas e ideas desde un mismo espacio.',
       }),
     ).toBeInTheDocument();
     expect(screen.getByText('Comprobando el estado de la API…')).toBeInTheDocument();
@@ -42,6 +42,11 @@ describe('App', () => {
       .fn()
       .mockRejectedValueOnce(new Error('Network error'))
       .mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        json: async () => ({}),
+      })
+      .mockResolvedValueOnce({
         ok: true,
         status: 200,
         json: async () => ({ status: 'ok', service: 'api' }),
@@ -55,7 +60,7 @@ describe('App', () => {
 
     expect(screen.getByText('Comprobando el estado de la API…')).toBeInTheDocument();
     expect(await screen.findByText('API operativa')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('treats an unexpected health payload as an error', async () => {

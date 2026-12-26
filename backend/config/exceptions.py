@@ -10,6 +10,12 @@ class Conflict(exceptions.APIException):
     default_code = "conflict"
 
 
+class ServiceUnavailable(exceptions.APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = "El servicio requerido no está disponible."
+    default_code = "service_unavailable"
+
+
 def _normalize_fields(detail):
     if isinstance(detail, dict):
         return {str(key): _normalize_fields(value) for key, value in detail.items()}

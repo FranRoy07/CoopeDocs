@@ -1,5 +1,14 @@
 from django.urls import path
 
+from apps.documents.v1 import (
+    CommentDetailView,
+    CommentReplyView,
+    CommentThreadResolveView,
+    DocumentCommentsView,
+    DocumentSnapshotsView,
+    SnapshotCompareView,
+    SnapshotRestoreView,
+)
 from apps.documents.views import (
     AssetConfirmView,
     CollabTokenView,
@@ -55,5 +64,40 @@ urlpatterns = [
         "assets/<uuid:asset_id>/confirm/",
         AssetConfirmView.as_view(),
         name="asset-confirm",
+    ),
+    path(
+        "documents/<uuid:document_id>/comments/",
+        DocumentCommentsView.as_view(),
+        name="document-comments",
+    ),
+    path(
+        "documents/<uuid:document_id>/comments/threads/<int:thread_id>/replies/",
+        CommentReplyView.as_view(),
+        name="comment-reply",
+    ),
+    path(
+        "documents/<uuid:document_id>/comments/threads/<int:thread_id>/resolve/",
+        CommentThreadResolveView.as_view(),
+        name="comment-thread-resolve",
+    ),
+    path(
+        "documents/<uuid:document_id>/comments/<int:comment_id>/",
+        CommentDetailView.as_view(),
+        name="comment-detail",
+    ),
+    path(
+        "documents/<uuid:document_id>/snapshots/",
+        DocumentSnapshotsView.as_view(),
+        name="document-snapshots",
+    ),
+    path(
+        "documents/<uuid:document_id>/snapshots/<uuid:snapshot_id>/compare/",
+        SnapshotCompareView.as_view(),
+        name="snapshot-compare",
+    ),
+    path(
+        "documents/<uuid:document_id>/snapshots/<uuid:snapshot_id>/restore/",
+        SnapshotRestoreView.as_view(),
+        name="snapshot-restore",
     ),
 ]

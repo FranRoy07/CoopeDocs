@@ -2,6 +2,32 @@
 
 Formato inspirado en *Keep a Changelog*. Este registro solo incluye cambios reales del repositorio. No hay versiones publicadas ni releases. El estado operativo está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
 
+## [Sin publicar] — 2026-12-25 — Etapa 7: comentarios, historial y compartición
+
+Se implementaron localmente las invitaciones de workspace, comentarios e historial con restauración.
+
+### Añadido
+
+- Modelos y migraciones para invitaciones, comentarios/hilos, snapshots y operaciones idempotentes de restauración.
+- API de invitación por token de un solo uso con expiración, comentarios/respuestas/resolución, snapshots manuales/automáticos, comparación y restauración Owner.
+- Retención D-5: 30 snapshots automáticos (incluye pre-restore) + 10 manuales por documento, sin expiración por edad.
+- Restauración C4 con bloqueo, copia pre-restore coherente con la proyección Yjs actual, reemplazo de raíces soportadas, avance `content_epoch`, evento stateless y cierre de clientes conectados.
+- UI de login/dashboard, administración y aceptación de invitaciones, comentarios e historial; flujo para guardar como copia o descartar una copia local con epoch anterior.
+
+### Verificado localmente
+
+- Backend: 83 pruebas con SQLite descartable; 6 pruebas específicas de Etapa 7.
+- Colaboración: typecheck, lint, build y prueba de restauración C4 con provider WebSocket real.
+- Frontend: typecheck, lint, 4 pruebas y build PWA.
+- Playwright: 2/2 escenarios de regresión anteriores correctos; no son E2E específicos de Etapa 7.
+- Ruff, formato, Django check y `makemigrations --check --dry-run` correctos.
+
+### Pendiente
+
+- Aplicar migraciones y probar en rama Neon de pruebas; verificar entrega SMTP real con credenciales de prueba aprobadas.
+- E2E autenticados específicos para invitaciones, comentarios y cambios offline durante restauración.
+- No se desplegó a producción.
+
 ## [Sin publicar] — 2026-12-25 — base de Etapa 6
 
 Se añadió la verificación E2E y la infraestructura mínima de cierre del MVP.
@@ -184,7 +210,7 @@ Implementación de la base de la Etapa 1 y cierre de la preparación (Etapa 0). 
 - Colaboración: `npm run typecheck`, `npm run lint`, `npm test` → **3 passed**, `npm run build` correctos (tras añadir la carga de `.env` en `server.ts`).
 - Frontend: `npm run typecheck`, `npm run lint`, `npm test` → **3 passed**, `npm run build` correctos.
 - Integración HTTP local (arnés temporal con Django WSGI real + colaboración compilada + Vite + proxy): liveness API `200`, readiness sin Neon `503`, collab health `200`, collab 404 JSON, frontend `200` HTML, proxy `/api` `200`. Ver `docs/TESTING.md` §3.2. Reejecutada en la verificación final con los mismos 6 resultados.
-- Verificación documental final: enlaces relativos y anclas, bloques de código, 12 encabezados de ERS §0.2 y caracteres corruptos sin errores; `.env` local idéntico a `.env.example` (solo placeholders, sin secretos).
+- Verificación documental final: enlaces relativos y anclas, bloques de código, 12 encabezados de ERS §0.2 y caracteres corruptos sin errores; `.env` local ignorado por Git y sus valores excluidos de la documentación.
 - `manage.py runserver` sin Neon falló antes de abrir el puerto por `check_migrations()` contra `127.0.0.1:5432` sin SSL; no se parcheó el comportamiento.
 
 ### No realizado / bloqueado

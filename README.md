@@ -2,15 +2,15 @@
 
 Base técnica de **Coope Docs**, una plataforma web de documentos colaborativos con plantillas por propósito, edición en tiempo real y trabajo sin conexión.
 
-> **Estado actual (2026-12-25):** Etapas 0–6 implementadas en su base MVP. Hay Playwright con base SQLite descartable, dos contextos de navegador, CI y plantillas de despliegue; el despliegue público real continúa pendiente de credenciales. El detalle operativo está en [`docs/PROJECT_PROGRESS.md`](docs/PROJECT_PROGRESS.md).
+> **Estado actual:** Etapas 0–7 implementadas localmente. Las migraciones y las 83 pruebas PostgreSQL de Etapa 7 pasaron en la rama Neon schema-only `etapa-7-test`; siguen pendientes SMTP real, E2E autenticado específico y despliegue público. El detalle está en [`docs/PROJECT_PROGRESS.md`](docs/PROJECT_PROGRESS.md).
 
 ## Estructura
 
 ```text
 CoopeDocs/
-├── backend/         Django 5.2 LTS + DRF; health checks y configuración Neon
-├── collaboration/   Hocuspocus 4 + crossws sobre node:http; base sin auth/persistencia
-├── frontend/        React 19 + TypeScript + Vite + Tailwind CSS 4; panel de estado base
+├── backend/         Django 5.2 LTS + DRF; cuentas, workspaces, documentos y API
+├── collaboration/   Hocuspocus 4 + crossws; JWT, persistencia Yjs, notificaciones y restore
+├── frontend/        React 19 + TypeScript + Vite + Tailwind CSS 4; dashboard y editor
 ├── docs/            ARCHITECTURE, COLLABORATION, DECISIONS, PROJECT_PROGRESS, TESTING, CHANGELOG
 ├── .env.example     Variables documentadas (sin secretos reales)
 ├── .gitignore
@@ -19,11 +19,19 @@ CoopeDocs/
 
 No existen todavía `shared/`, `infra/`, `scripts/` ni `docker-compose.yml`; Docker está postergado por decisión del usuario.
 
+## Funcionalidades implementadas localmente
+
+- Cuentas, workspaces, membresías, roles, colecciones y documentos.
+- Editor local/offline y colaboración en nube con persistencia Yjs.
+- Invitaciones de workspace, comentarios e hilos, historial de snapshots, comparación y restauración con `content_epoch`.
+- Interfaz de login, dashboard, respuesta a invitaciones, herramientas de documento y resolución de conflictos offline.
+- La entrega real de invitaciones requiere configurar un proveedor SMTP; en desarrollo Django puede usar la consola.
+
 ## Requisitos
 
 - **Node.js 24 LTS** y npm (`v24.22.3` / npm `11.19.1` verificados con `OpenJS.NodeJS.24`; no usar el paquete genérico `OpenJS.NodeJS.LTS`, que instaló Node 26).
 - **Python 3.12** (`3.12.3` verificado).
-- Un proyecto **Neon PostgreSQL** en Ohio (`us-east-2`, decisión D-3) con ramas `dev` y `test` (pendiente de credenciales).
+- Un proyecto **Neon PostgreSQL** en Ohio (`us-east-2`, decisión D-3). Etapa 7 se validó en `etapa-7-test`, rama schema-only que no copia filas de producción (función Beta).
 - No se requiere Docker para la Etapa 1.
 
 ## Configuración del entorno local
@@ -79,7 +87,7 @@ npm run dev
 - HTTP health: `GET http://127.0.0.1:1234/health/` → `200 {"status":"ok","service":"collaboration"}`.
 - WebSocket: `ws://127.0.0.1:1234`.
 - Compilado de producción: `npm run build` y luego `npm start`.
-- En esta etapa no hay autenticación, persistencia ni proyección; son Etapas 2/4.
+- Requiere configurar las variables JWT y el secreto interno descritos en `.env.example`; el servicio valida tokens, persiste Yjs y coordina restauraciones con Django.
 
 ### Frontend (React + Vite)
 
@@ -89,7 +97,7 @@ npm install
 npm run dev
 ```
 
-- Abrir `http://127.0.0.1:5173`. La página base consulta `GET /api/v1/health/` a través del proxy `/api` de Vite y muestra “API operativa” o “API no disponible” con botón “Reintentar”.
+- Abrir `http://127.0.0.1:5173`. La aplicación ofrece el modo invitado y, con backend configurado, login, workspaces, invitaciones, documentos colaborativos y sus comentarios/historial.
 
 ### Verificación rápida con `curl.exe`
 
@@ -106,29 +114,25 @@ curl.exe -s -i http://127.0.0.1:5173/api/v1/health/
 |---|---|---|
 | Backend | `.\.venv\Scripts\ruff.exe check .` | Lint Python |
 | Backend | `.\.venv\Scripts\ruff.exe format --check .` | Formato Python |
-| Backend | `.\.venv\Scripts\python.exe -m pytest` | Health API y selección pooler/directa (11 pruebas) |
-| Backend | `.\.venv\Scripts\python.exe manage.py check` | Chequeo del proyecto Django (no requiere base) |
+| Backend | `.\.venv\Scripts\python.exe -m pytest --ds=config.settings_e2e` | Suite backend con SQLite descartable (83 pruebas en la verificación local) |
+| Backend | `.\.venv\Scripts\python.exe manage.py check --settings=config.settings_e2e` | Chequeo Django con configuración local de pruebas |
 | Colaboración | `npm run typecheck` | TypeScript estricto |
 | Colaboración | `npm run lint` | ESLint |
-| Colaboración | `npm test` | Health, 404 JSON y sincronización Yjs con providers reales (3 pruebas) |
+| Colaboración | `npm test` | Health, 404, sincronización Yjs y restauración C4 (4 pruebas) |
 | Colaboración | `npm run build` | Compilación a `dist/` |
 | Frontend | `npm run typecheck` | TypeScript estricto |
 | Frontend | `npm run lint` | ESLint |
-| Frontend | `npm test` | Panel de estado: éxito, reintento y payload inesperado (3 pruebas) |
+| Frontend | `npm test` | Pruebas RTL/Vitest del punto de entrada (4 pruebas) |
 | Frontend | `npm run build` | TypeScript + build de producción Vite |
 
 Resultados detallados y limitaciones en [`docs/TESTING.md`](docs/TESTING.md).
 
-## Cierre pendiente de la Etapa 1 (Neon)
+## Validaciones externas realizadas y pendientes
 
-Para cerrar la Etapa 1 y desbloquear la Etapa 2:
-
-1. Crear/disponer de un proyecto Neon en Ohio (`us-east-2`) con ramas `dev` y `test`.
-2. Copiar al `.env` local las URLs pooler y directa de `dev` (y las de `test` cuando se usen pruebas).
-3. Ejecutar `manage.py migrate` y verificar que la conexión directa funciona.
-4. Crear el rol restringido `coopedocs_collab` sin permisos amplios; sus `GRANT` mínimos se definirán y probarán en las Etapas 2/4 junto con el esquema.
-5. Arrancar el backend con `runserver`, comprobar `GET /api/v1/health/ready/` → `200` y registrar la evidencia en `docs/TESTING.md` y `docs/PROJECT_PROGRESS.md`.
-6. Con estos criterios ya completados, la Etapa 1 quedó marcada como completada. No continuar con la Etapa 2 sin pedido explícito.
+- La prueba Neon de Etapa 7 pasó en la rama schema-only `etapa-7-test`; no se copiaron datos ni se aplicaron cambios en producción. No cubre comportamiento con datos preexistentes.
+- Configurar credenciales SMTP de prueba en el `.env` local y autorizar un destinatario antes de verificar la entrega real de invitaciones.
+- Completar E2E autenticados específicos de aceptación de invitaciones, comentarios y restauración/conflictos offline.
+- Desplegar a Render/Cloudflare solo con credenciales/dominios aprobados por el usuario. No se ha desplegado esta etapa.
 
 ## Documentación
 

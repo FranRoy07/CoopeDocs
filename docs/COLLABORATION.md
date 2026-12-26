@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Fecha | 2026-12-24 |
-| Estado | Diseño documentado. Solo esqueleto base de Etapa 1 implementado (health y sincronización Yjs; sin auth ni persistencia) |
+| Estado | Diseño inicial 23.2; Etapas 4 y 7 ya implementadas localmente. Validación Neon, E2E completa y operación externa pendientes |
 | Prompt | 23.2 — Arquitectura colaborativa |
 | Referencias ERS | 8.4–8.7, 9, 10, 12, 14, 16.2, 18 |
 | Ámbito | MVP (salvo lo marcado [V1]) |
@@ -16,7 +16,7 @@ En este documento se distingue siempre entre:
 - **[CONTRATO PROPIO]** Diseño de Coope Docs que todavía no existe en código. Deberá implementarse y probarse en las etapas indicadas. Los nombres de endpoints, claims, campos stateless y tablas son propuestas de este diseño.
 - **[A VERIFICAR EN ETAPA x]** Detalle que la documentación oficial no garantiza del todo o que depende de la versión fijada y debe comprobarse con una prueba real antes de darlo por bueno.
 
-En la Etapa 1 (23.3) solo se implementó el esqueleto base del servidor en `collaboration/`: health HTTP, WebSocket Hocuspocus y sincronización Yjs entre dos providers, sin autenticación, autorización, persistencia, proyección ni contrato C1–C4. El resto de este documento sigue siendo diseño no implementado. Las propuestas están en `docs/DECISIONS.md`; el avance real, en `docs/PROJECT_PROGRESS.md`.
+El diseño original se escribió antes de implementar las Etapas 4 y 7. Actualmente `collaboration/src/app.ts`, `backend/apps/documents/` y los componentes de `frontend/src/features/collaboration/` contienen JWT/C1–C4, persistencia/proyección, revocación, comentarios y restauración. Las tablas y contratos descritos aquí son referencia arquitectónica: para el comportamiento real prevalece el código y el avance verificado está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) y [TESTING.md](TESTING.md). La validación Etapa 7 contra PostgreSQL/SMTP reales y la matriz completa de concurrencia siguen pendientes.
 
 ---
 
@@ -485,7 +485,7 @@ La proyección es de un solo sentido: Y.Doc → proyección. Nunca se escribe de
 
 **`Document.title`, `Document.updated_at`**: se actualizan en la misma transacción de guardado a partir de la proyección; `Document.title` no se edita por REST (ERS 9.3).
 
-**`DocumentSnapshot` [V1]**: `id`, `document_id`, `state` BYTEA, `config_context` JSONB, `author_id`, `reason`, `label`, `content_schema_version`, `content_epoch`, `created_at`. Retención: D-5 pendiente.
+**`DocumentSnapshot` [V1]**: `id`, `document_id`, `state` BYTEA, `projection` JSONB, `config_context` JSONB, `revision`, `content_epoch`, `reason`, `label`, `author_id`, `created_at`. Retención D-5 confirmada: 30 automáticos (incluye pre-restore) + 10 manuales por documento, sin vencimiento por antigüedad.
 
 **Roles de base de datos** (ERS 8.5):
 
@@ -607,7 +607,7 @@ Envío con `connection.sendStateless(...)` o `document.broadcastStateless(...)` 
 ### 8.8 Snapshots [V1]
 
 - Se almacenan como estado binario completo en `DocumentSnapshot`, junto con `content_schema_version`, `content_epoch`, `config_context` (para poder mostrar la versión con su contexto de diseño), autor, motivo y etiqueta.
-- Cuándo y cuántos: D-5 pendiente (recomendación ERS: 30 automáticos por documento más manuales con tope). Nunca por pulsación.
+- Cuándo y cuántos: automático cada 50 revisiones persistidas; máximo 30 automáticos/pre-restore y 10 manuales por documento. D-5 no aplica vencimiento por antigüedad. Nunca por pulsación.
 - La restauración se describe en la sección 10.
 
 ### 8.9 Limitaciones y reglas de Neon aplicadas [VERIFICADO]
@@ -674,7 +674,7 @@ La llamada es best-effort con reintentos; si falla, la revalidación periódica 
 
 Aplicar un estado antiguo de Yjs sobre el documento actual **no revierte** nada, porque los cambios posteriores ya están integrados (ERS 14). Restaurar significa reemplazar el contenido del documento vivo por el de la versión elegida.
 
-### 10.1 Flujo [CONTRATO PROPIO, a detallar en Etapa 7]
+### 10.1 Flujo [IMPLEMENTADO LOCALMENTE; validación externa pendiente]
 
 1. Django autoriza (Owner) y valida que la versión exista y pertenezca al documento.
 2. Django llama a C4 (`POST /internal/v1/documents/{id}/restore`) con `{ eventId, snapshotId, expectedEpoch, actorUserId }`.
@@ -947,7 +947,7 @@ sequenceDiagram
 
 ## 14. Pruebas concurrentes (diseño)
 
-Las pruebas de colaboración descritas en esta sección todavía no se ejecutan. En la Etapa 1 solo hay 3 pruebas base del esqueleto (health, 404 JSON y sincronización de texto Yjs entre dos providers reales, sin auth ni persistencia). Esta sección define **qué**, **con qué nivel** y **qué se asserta**, para los 26 escenarios de la ERS 16.2. Las pruebas se automatizarán en la Etapa 4 (colaboración) y la Etapa 5 (plantillas), y se completarán en la Etapa 7 [V1]. Verificar la integridad del contenido, no solo que el cursor se mueva.
+La matriz de 26 escenarios de esta sección define **qué**, **con qué nivel** y **qué se asserta**. Existe cobertura automatizada parcial: sincronización real entre providers, pruebas de backend por API y una prueba C4 local que verifica reemplazo Yjs, proyección previa, notificaciones y cierre del cliente conectado. La ejecución integral con PostgreSQL, autenticación real, offline y concurrencia queda pendiente; los resultados están en [TESTING.md](TESTING.md).
 
 ### 14.1 Niveles
 
@@ -1028,14 +1028,14 @@ Se cubrirán en L2/L3 (y se auditarán en 23.4): A no abre un documento privado 
 |---|---|---|---|
 | D-3 | Región de Neon y servicios | Latencia de C1/persistencia y despertar; Object Storage disponible en Ohio si se elige esa región | Etapa 1 |
 | D-4 | Neon Object Storage u otro S3 | No afecta la sincronización; sí las URL prefirmadas de portadas | Etapa 5 |
-| D-5 | Retención de snapshots | Tamaño de `document_snapshot`, coste en Neon, restauración | Etapa 7 |
+| D-5 | Retención de snapshots | Tamaño de `document_snapshot`, coste en Neon, restauración | **Confirmada: 30 automáticos + 10 manuales, sin caducidad por edad** |
 | D-1, D-2 | Cambio de plantilla; quién cambia el diseño | Solo afectan a la colección, no al protocolo colaborativo | Etapa 5 |
 | S-3 | Los permisos directos solo amplían | Define el rol efectivo en C1 | Etapa 2 |
 | S-4, S-6 | Límites de portada; alcance del invitado | Indirecto | Etapas 3/5 |
 
-D-3 quedó confirmada por el usuario el 2026-12-24: Ohio (`us-east-2`), ver ADR-014. El resto de decisiones y supuestos de esta tabla sigue pendiente.
+D-3 quedó confirmada por el usuario el 2026-12-24: Ohio (`us-east-2`), ver ADR-014. D-5 también está confirmada y aplicada. S-3 se confirmó antes de la Etapa 2; D-7 permanece pendiente.
 
-### 15.3 Puntos a validar con pruebas en la Etapa 4
+### 15.3 Puntos de validación pendientes
 
 - Que la función `token` del provider se invoca de nuevo en cada intento de reconexión y qué evento recibe la aplicación si falla.
 - Comportamiento exacto del provider tras un cierre 4403/4401 (si reconecta solo y cómo evitar el bucle).
@@ -1046,9 +1046,9 @@ D-3 quedó confirmada por el usuario el 2026-12-24: Ohio (`us-east-2`), ver ADR-
 
 ### 15.4 Límites de este documento
 
-- El diseño de colaboración de este documento no está implementado; solo existe el esqueleto base de Etapa 1 (health, 404 y sincronización Yjs mínima). No hay mediciones de latencia ni pruebas de concurrencia ejecutadas.
+- Este documento conserva detalles propuestos de 23.2 que pueden diferir de la implementación; consultar los módulos indicados en la sección 0 y [TESTING.md](TESTING.md) para el estado comprobado. No hay mediciones de latencia ni matriz completa de concurrencia ejecutada.
 - Los nombres de endpoints internos, claims, campos stateless, tablas y mensajes son propuestas modificables.
-- Algunos detalles de la restauración y de los snapshots [V1] se completarán en la Etapa 7.
+- Invitaciones, comentarios, snapshots y restauración se implementaron localmente en Etapa 7; falta validación en Neon/SMTP y E2E completos.
 
 ---
 

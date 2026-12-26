@@ -1,8 +1,10 @@
+import hashlib
 import uuid
 
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 
 class WorkspaceRole(models.TextChoices):
@@ -95,3 +97,64 @@ class WorkspaceMembership(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user_id} @ {self.workspace_id} ({self.role})"
+
+
+class InvitationStatus(models.TextChoices):
+    PENDING = "pending", "Pendiente"
+    ACCEPTED = "accepted", "Aceptada"
+    REJECTED = "rejected", "Rechazada"
+    REVOKED = "revoked", "Revocada"
+    EXPIRED = "expired", "Vencida"
+
+
+class WorkspaceInvitation(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(
+        Workspace,
+        on_delete=models.CASCADE,
+        related_name="invitations",
+    )
+    email = models.EmailField(max_length=254)
+    role = models.CharField(max_length=16, choices=ASSIGNABLE_ROLE_CHOICES)
+    token_hash = models.CharField(max_length=64, unique=True)
+    status = models.CharField(
+        max_length=16,
+        choices=InvitationStatus.choices,
+        default=InvitationStatus.PENDING,
+    )
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="sent_workspace_invitations",
+    )
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="accepted_workspace_invitations",
+    )
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace", "email"],
+                condition=Q(status=InvitationStatus.PENDING),
+                name="unique_pending_invitation_per_workspace_email",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["workspace", "status"], name="inv_workspace_status_idx"),
+            models.Index(fields=["email", "status"], name="inv_email_status_idx"),
+        ]
+
+    @staticmethod
+    def hash_token(token: str) -> str:
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    def is_expired(self) -> bool:
+        return self.expires_at <= timezone.now()

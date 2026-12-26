@@ -100,4 +100,130 @@ describe('collaboration server', () => {
       secondDocument.destroy();
     }
   });
+
+  it('restores a snapshot, advances the epoch, and closes connected clients', async () => {
+    await collaboration.close();
+    const originalFetch = globalThis.fetch;
+    const originalSecret = process.env.INTERNAL_SERVICE_SECRET;
+    const originalDjangoUrl = process.env.DJANGO_INTERNAL_API_URL;
+    const snapshotDocument = new Y.Doc();
+    snapshotDocument.getText('title').insert(0, 'Versión anterior');
+    const snapshotState = Buffer.from(Y.encodeStateAsUpdate(snapshotDocument)).toString(
+      'base64',
+    );
+    const documentId = '00000000-0000-4000-8000-000000000001';
+    const internalRequests: Array<{ path: string; body: Record<string, unknown> }> = [];
+    process.env.INTERNAL_SERVICE_SECRET = 'restore-test-secret';
+    process.env.DJANGO_INTERNAL_API_URL = 'http://django.test';
+    globalThis.fetch = async (input, init) => {
+      const path = new URL(String(input)).pathname;
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      internalRequests.push({ path, body });
+      if (path.endsWith('/restore-context')) {
+        return new Response(
+          JSON.stringify({ ok: true, snapshotState, currentEpoch: 1 }),
+          { status: 200 },
+        );
+      }
+      if (path.endsWith('/restore-commit')) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            newEpoch: 2,
+            revision: 9,
+            preRestoreSnapshotId: '00000000-0000-4000-8000-000000000002',
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ revision: 9, contentEpoch: 2 }), {
+        status: 200,
+      });
+    };
+    collaboration = createCollaborationServer({
+      host: '127.0.0.1',
+      port: 0,
+      quiet: true,
+      authenticationEnabled: false,
+      persistenceEnabled: true,
+    });
+    address = await collaboration.listen();
+
+    const liveDocument = new Y.Doc();
+    let provider: HocuspocusProvider | undefined;
+    let clientClosed = false;
+    const statelessMessages: string[] = [];
+    try {
+      provider = new HocuspocusProvider({
+        url: wsUrl(),
+        name: documentId,
+        document: liveDocument,
+        WebSocketPolyfill: WebSocket,
+        onClose: () => {
+          clientClosed = true;
+        },
+        onStateless: ({ payload }) => statelessMessages.push(payload),
+      });
+      await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Provider did not sync')), 5000);
+        const synchronized = () => {
+          clearTimeout(timeout);
+          resolve();
+        };
+        if (provider?.isSynced) synchronized();
+        else provider?.on('synced', synchronized);
+      });
+      liveDocument.getText('title').insert(0, 'Versión actual');
+
+      const response = await originalFetch(
+        baseUrl(`/internal/v1/documents/${documentId}/restore`),
+        {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer restore-test-secret',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            eventId: '00000000-0000-4000-8000-000000000003',
+            snapshotId: '00000000-0000-4000-8000-000000000004',
+            expectedEpoch: 1,
+            actorUserId: '00000000-0000-4000-8000-000000000005',
+          }),
+        },
+      );
+
+      expect(response.status).toBe(200);
+      const restoreResult = await response.json();
+      expect(restoreResult).toEqual(
+        expect.objectContaining({ ok: 'true', newEpoch: '2', revision: '9' }),
+      );
+      await expect.poll(() => statelessMessages.length).toBeGreaterThanOrEqual(2);
+      await expect.poll(() => clientClosed).toBe(true);
+      const commit = internalRequests.find(({ path }) => path.endsWith('/restore-commit'));
+      expect(commit?.body.preRestoreProjection).toEqual(
+        expect.objectContaining({ title: 'Versión actual' }),
+      );
+      const restoredState = new Y.Doc();
+      Y.applyUpdate(
+        restoredState,
+        Uint8Array.from(Buffer.from(String(commit?.body.yjsState), 'base64')),
+      );
+      expect(restoredState.getText('title').toString()).toBe('Versión anterior');
+      restoredState.destroy();
+      expect(JSON.parse(statelessMessages[0] ?? '{}').type).toBe('restore-started');
+      expect(statelessMessages.map((message) => JSON.parse(message).type)).toContain(
+        'restored',
+      );
+    } finally {
+      provider?.destroy();
+      liveDocument.destroy();
+      snapshotDocument.destroy();
+      await collaboration.close();
+      globalThis.fetch = originalFetch;
+      if (originalSecret === undefined) delete process.env.INTERNAL_SERVICE_SECRET;
+      else process.env.INTERNAL_SERVICE_SECRET = originalSecret;
+      if (originalDjangoUrl === undefined) delete process.env.DJANGO_INTERNAL_API_URL;
+      else process.env.DJANGO_INTERNAL_API_URL = originalDjangoUrl;
+    }
+  });
 });

@@ -135,6 +135,57 @@ class DocumentState(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class SnapshotReason(models.TextChoices):
+    AUTOMATIC = "automatic", "Automático"
+    MANUAL = "manual", "Manual"
+    PRE_RESTORE = "pre_restore", "Antes de restaurar"
+
+
+class DocumentSnapshot(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    document = models.ForeignKey(
+        Document,
+        on_delete=models.CASCADE,
+        related_name="snapshots",
+    )
+    state = models.BinaryField()
+    projection = models.JSONField(default=dict)
+    config_context = models.JSONField(default=dict)
+    revision = models.PositiveBigIntegerField()
+    content_epoch = models.PositiveIntegerField()
+    reason = models.CharField(max_length=16, choices=SnapshotReason.choices)
+    label = models.CharField(max_length=120, blank=True, default="")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="document_snapshots",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["document", "-created_at"], name="snapshot_document_created_idx"),
+            models.Index(
+                fields=["document", "reason", "-created_at"],
+                name="snapshot_retention_idx",
+            ),
+        ]
+
+
+class DocumentRestoreOperation(models.Model):
+    event_id = models.UUIDField(primary_key=True)
+    document = models.ForeignKey(
+        Document,
+        on_delete=models.CASCADE,
+        related_name="restore_operations",
+    )
+    result = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class DocumentProjection(models.Model):
     document = models.OneToOneField(
         Document,
@@ -147,6 +198,64 @@ class DocumentProjection(models.Model):
     categories = models.JSONField(default=list)
     source_revision = models.PositiveBigIntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class CommentThread(models.Model):
+    document = models.ForeignKey(
+        Document,
+        on_delete=models.CASCADE,
+        related_name="comment_threads",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_comment_threads",
+    )
+    anchor = models.JSONField(default=dict, blank=True)
+    is_resolved = models.BooleanField(default=False)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resolved_comment_threads",
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at", "-id"]
+        indexes = [
+            models.Index(
+                fields=["document", "is_resolved", "-updated_at"],
+                name="thread_document_status_idx",
+            ),
+        ]
+
+
+class Comment(models.Model):
+    thread = models.ForeignKey(
+        CommentThread,
+        on_delete=models.CASCADE,
+        related_name="comments",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="document_comments",
+    )
+    body = models.TextField(max_length=10000)
+    edited_at = models.DateTimeField(null=True, blank=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [
+            models.Index(fields=["thread", "created_at"], name="comment_thread_created_idx"),
+        ]
 
 
 class AssetStatus(models.TextChoices):

@@ -4,12 +4,13 @@ Documento operativo de estrategia, comandos y resultados, requerido por la ERS �
 
 ## 1. Estado actual
 
-- **Etapas 1–6 implementadas en base local**; backend aislado pasó, Playwright pasó y el frontend PWA compiló.
+- **Etapas 0–7 implementadas localmente**; las migraciones y las 83 pruebas backend PostgreSQL de Etapa 7 pasaron en la rama Neon schema-only `etapa-7-test`. SMTP real y E2E autenticado específico siguen pendientes.
 - La base técnica de backend, colaboración y frontend está implementada y verificada.
 - Neon de desarrollo fue verificado con migraciones, `runserver` y readiness `200`.
 - Neon de pruebas ejecutó la suite completa de Etapa 2: 59 pruebas backend en verde.
-- Permanecen pendientes persistencia Yjs, proyección, revocación colaborativa, concurrencia y E2E de navegador.
-- Permanecen pendientes las pruebas obligatorias de seguridad de la ERS §10.4; se cubrirán en Etapas 4 y 7 y en la auditoría 23.4.
+- Etapa 7 aplicó migraciones y ejecutó 83 pruebas PostgreSQL en `etapa-7-test`, una rama schema-only sin filas de producción; esta característica de Neon está en Beta.
+- La colaboración Yjs, la proyección y la revocación ya tienen implementación; faltan escenarios completos de concurrencia, offline y E2E autenticado de Etapa 7.
+- Permanecen pendientes partes de las pruebas de seguridad de la ERS §10.4 y los 26 escenarios de §16.2.
 
 ## 2. Herramientas y comandos
 
@@ -102,14 +103,31 @@ El arnés no forma parte de la aplicación ni sustituye la ejecución normal; se
 - `manage.py runserver 127.0.0.1:8000 --noreload` **no llegó a abrir el puerto**: Django ejecuta `check_migrations()` al iniciar y falló con `django.db.utils.OperationalError` al intentar conectarse a `127.0.0.1:5432` (hay un servicio `postgres.exe` local escuchando en 5432 que no ofrece SSL, la URL por defecto exige `sslmode=require` y no hay credenciales de la aplicación).
 - Este es el comportamiento esperado sin Neon. No se parcheó Django para saltarlo; la verificación real de arranque queda pendiente al completar `.env` con Neon.
 
+### 3.3 Verificación de Etapa 7 — 2026-12-25
+
+| Módulo | Comando/escenario | Resultado |
+|---|---|---|
+| Backend | `ruff check .`, `ruff format --check .`, `manage.py check --settings=config.settings_e2e`, `makemigrations --check --dry-run --settings=config.settings_e2e` | Sin errores; sin cambios de modelo pendientes de migración. |
+| Backend | `pytest --ds=config.settings_e2e` | 83 pruebas correctas en SQLite descartable. |
+| Backend | `pytest tests/test_stage7.py --ds=config.settings_e2e` | 6 pruebas correctas: ciclo de invitación, permisos de comentario, retención/comparación, snapshots automáticos y restore idempotente/proyección pre-restore. |
+| Colaboración | `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` | Typecheck/lint/build correctos; 4 pruebas, incluida ruta C4 con Yjs/provider real, cambio de epoch, notificaciones y cierre del cliente conectado. |
+| Frontend | `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` | Typecheck/lint/build correctos; 4 pruebas. Build PWA generado. |
+| Frontend | `npm run test:e2e` | 2/2 escenarios Playwright anteriores pasan con los cambios de Etapa 7; no cubren aún invitaciones/comentarios/restauración UI. |
+| Neon | Crear `etapa-7-test` con `neon branches create --schema-only --no-secrets` | Rama schema-only lista; `.env` local intacto y producción sin cambios. La modalidad schema-only está en Beta y no copia filas. |
+| Backend | `manage.py migrate --noinput` con URL directa de `etapa-7-test` | Todas las migraciones aplicadas: accounts, admin, auth, contenttypes, documents, sessions y workspaces. |
+| Backend | `manage.py migrate --check` con URL directa de `etapa-7-test` | Terminó con código 0; no quedaron migraciones pendientes. |
+| Backend | `pytest` con `DATABASE_URL_DIRECT_TEST` apuntando a `etapa-7-test` | 83/83 correctas sobre PostgreSQL (`83 passed in 651.26s`). |
+
+Las pruebas SQLite siguen siendo útiles para la suite local rápida; la validación PostgreSQL de Etapa 7 se ejecutó aparte en una rama schema-only que no copia filas de producción. Esto no valida casos con datos preexistentes ni sustituye los E2E autenticados de la UI. La entrega de correo se verificó solo con mocks/pruebas del backend, no con un proveedor SMTP real. No se hizo despliegue.
+
 ## 4. Cobertura por niveles (ERS §16)
 
 | Nivel | Alcance | Estado |
 |---|---|---|
-| L1 — Yjs puro | Semántica CRDT, updates duplicados/fuera de orden | No iniciado (Etapas 3–4); la prueba base de sincronización no es L1 |
-| L2 — Hocuspocus real | Auth, readOnly, awareness, persistencia, proyección, revocación, epoch | No iniciado (Etapa 4); solo existe la sincronización básica sin auth/persistencia |
-| L3 — API y contrato | DRF, permisos, tokens, C1–C4 | No iniciado (Etapas 2 y 4); la base solo prueba health |
-| L4 — E2E navegador | Playwright, IndexedDB, service worker, dos contextos | No iniciado (Etapas 3–6) |
+| L1 — Yjs puro | Semántica CRDT, updates duplicados/fuera de orden | Parcial; conversión/reemplazo Yjs cubiertos por prueba C4, matriz completa pendiente |
+| L2 — Hocuspocus real | Auth, readOnly, awareness, persistencia, proyección, revocación, epoch | Parcial; health, sincronización básica y restore C4 local; falta validar Hocuspocus integrado con PostgreSQL y los casos auth/offline/concurrencia |
+| L3 — API y contrato | DRF, permisos, tokens, C1–C4 | Parcial; suites backend y endpoints internos, incluyendo invitaciones/comentarios/snapshots/restore, en SQLite de prueba |
+| L4 — E2E navegador | Playwright, IndexedDB, service worker, dos contextos | Playwright de etapas anteriores 2/2; flujos específicos de Etapa 7 pendientes |
 | L5 — Operación | Reinicios ordenado/abrupto, suspensión de Neon, cuotas | No iniciado (Etapas 4, 6 y 10) |
 
 Los 26 escenarios de concurrencia y las pruebas de seguridad están diseñados en [COLLABORATION.md](COLLABORATION.md) §14 y ERS §16.2/§10.4; ninguno está automatizado todavía.
@@ -129,9 +147,10 @@ El rol restringido `coopedocs_collab`, los `GRANT` mínimos y su prueba quedan p
 
 ## 6. Limitaciones y criterios
 
-- La conexión real a Neon, las migraciones y el readiness ya se verificaron; quedan pendientes la rama `test`, el rol restringido y las pruebas reales de Etapa 2/4.
+- Las migraciones y la suite PostgreSQL de Etapa 7 se verificaron en Neon `etapa-7-test`, rama schema-only sin filas copiadas de producción. No se ejecutó sobre producción ni se probaron migraciones con un clon con datos.
 - No hay Docker ni `psql`/`pg_dump`/`pg_restore`; el `postgres.exe` local en 5432 no está configurado para la app (sin SSL y sin credenciales conocidas).
-- Las pruebas del backend mockean la base; las del frontend mockean `fetch`; la prueba de colaboración no cubre autenticación ni persistencia.
-- El build y lint de frontend/colaboración validan TypeScript y empaquetado, no comportamiento en navegador real.
+- La suite de Etapa 7 usa SQLite descartable; las pruebas frontend mockean HTTP; la prueba C4 local usa un mock del contrato Django interno, no Neon.
+- El build y lint de frontend/colaboración validan TypeScript y empaquetado; no sustituyen E2E de los flujos UI de Etapa 7.
+- No se probaron credenciales ni entrega SMTP real. Se requiere un proveedor de prueba autorizado por el usuario para validar esa integración.
 - No se usan secretos reales en pruebas; los ejemplos de URL en `tests/test_settings.py` son ficticios (`ep-example...`).
 - No se registran resultados sin haber ejecutado el comando correspondiente; cualquier nueva prueba debe añadir fecha, comando y salida real.

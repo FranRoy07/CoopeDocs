@@ -1,3 +1,4 @@
+from apps.documents.v1 import SnapshotRestoreCommitView, SnapshotRestoreContextView
 from apps.documents.views import CollabAccessResolveView, CollabPersistView
 from django.contrib import admin
 from django.urls import include, path
@@ -22,6 +23,16 @@ urlpatterns = [
         "internal/v1/documents/<uuid:document_id>/state",
         CollabPersistView.as_view(),
         name="internal-collab-persist-state",
+    ),
+    path(
+        "internal/v1/documents/<uuid:document_id>/restore-context",
+        SnapshotRestoreContextView.as_view(),
+        name="internal-snapshot-restore-context",
+    ),
+    path(
+        "internal/v1/documents/<uuid:document_id>/restore-commit",
+        SnapshotRestoreCommitView.as_view(),
+        name="internal-snapshot-restore-commit",
     ),
     path(
         "api/v1/schema/",

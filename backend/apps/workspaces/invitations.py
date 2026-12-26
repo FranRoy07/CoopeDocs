@@ -5,7 +5,6 @@ from datetime import timedelta
 from config.exceptions import Conflict, ServiceUnavailable
 from config.throttling import AuthRateThrottle
 from django.conf import settings
-from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -15,15 +14,15 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.activity.services import record_activity
 from apps.accounts.models import User
+from apps.activity.services import record_activity
+from apps.workspaces.email import QuotedPrintableEmailMessage
 from apps.workspaces.models import (
     ASSIGNABLE_ROLE_VALUES,
     InvitationStatus,
     WorkspaceInvitation,
     WorkspaceMembership,
 )
-from apps.workspaces.email import QuotedPrintableEmailMessage
 from apps.workspaces.views import (
     _notify_workspace_access_changed,
     _require_owner,

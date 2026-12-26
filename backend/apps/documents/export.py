@@ -1,4 +1,4 @@
-﻿import json
+import json
 
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -46,9 +46,9 @@ def _as_html(title: str, plain_text: str) -> str:
             .replace("'", "&#39;")
         )
 
-    paragraphs = "".join(
-        f"<p>{esc(line)}</p>" for line in body.splitlines() if line.strip()
-    ) or "<p></p>"
+    paragraphs = (
+        "".join(f"<p>{esc(line)}</p>" for line in body.splitlines() if line.strip()) or "<p></p>"
+    )
     return f"""<!doctype html>
 <html lang="es">
 <head>
@@ -56,7 +56,14 @@ def _as_html(title: str, plain_text: str) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{esc(heading)}</title>
   <style>
-    body {{ font-family: Georgia, 'Times New Roman', serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; color: #111; }}
+    body {{
+      font-family: Georgia, 'Times New Roman', serif;
+      max-width: 800px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      line-height: 1.6;
+      color: #111;
+    }}
     h1 {{ font-size: 2rem; margin-bottom: 1rem; }}
     p {{ margin: 0 0 0.9rem; white-space: pre-wrap; }}
   </style>
@@ -80,14 +87,14 @@ class DocumentExportView(APIView):
         )
         if not _can_read_document(request.user, document):
             from rest_framework.exceptions import PermissionDenied
+
             raise PermissionDenied("No tienes acceso a este documento.")
 
         fmt = (
-            fmt
-            or request.query_params.get("format")
-            or request.query_params.get("fmt")
-            or "md"
-        ).lower().strip()
+            (fmt or request.query_params.get("format") or request.query_params.get("fmt") or "md")
+            .lower()
+            .strip()
+        )
         projection = getattr(document, "projection", None)
         plain_text = getattr(projection, "plain_text", "") or ""
         data = getattr(projection, "data", {}) or {}
@@ -114,16 +121,22 @@ class DocumentExportView(APIView):
             return response
 
         if fmt == "html":
-            response = HttpResponse(_as_html(title, plain_text), content_type="text/html; charset=utf-8")
+            response = HttpResponse(
+                _as_html(title, plain_text), content_type="text/html; charset=utf-8"
+            )
             response["Content-Disposition"] = f'attachment; filename="{_filename(title, "html")}"'
             return response
 
         if fmt in {"txt", "text"}:
-            response = HttpResponse(_as_text(title, plain_text), content_type="text/plain; charset=utf-8")
+            response = HttpResponse(
+                _as_text(title, plain_text), content_type="text/plain; charset=utf-8"
+            )
             response["Content-Disposition"] = f'attachment; filename="{_filename(title, "txt")}"'
             return response
 
         # default: markdown
-        response = HttpResponse(_as_markdown(title, plain_text), content_type="text/markdown; charset=utf-8")
+        response = HttpResponse(
+            _as_markdown(title, plain_text), content_type="text/markdown; charset=utf-8"
+        )
         response["Content-Disposition"] = f'attachment; filename="{_filename(title, "md")}"'
         return response

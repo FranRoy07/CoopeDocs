@@ -1,4 +1,4 @@
-﻿import re
+import re
 import uuid
 from datetime import timedelta
 
@@ -65,7 +65,9 @@ def purge_expired_trash(workspace_id=None, actor=None) -> int:
 
 def purge_document(document: Document, actor) -> None:
     if document.deleted_at is None:
-        raise Conflict("El documento debe estar en la papelera antes de eliminarlo definitivamente.")
+        raise Conflict(
+            "El documento debe estar en la papelera antes de eliminarlo definitivamente."
+        )
     _purge_documents([document], actor=actor)
 
 
@@ -78,14 +80,18 @@ def _excerpt(text: str, query: str) -> str:
         return normalized[:MAX_SNIPPET_LENGTH]
     start = max(0, position - 40)
     end = min(len(normalized), start + MAX_SNIPPET_LENGTH)
-    return ("…" if start > 0 else "") + normalized[start:end] + ("…" if end < len(normalized) else "")
+    return (
+        ("…" if start > 0 else "") + normalized[start:end] + ("…" if end < len(normalized) else "")
+    )
 
 
 def _highlight_text(text: str, query: str) -> str:
     """Resalta términos de búsqueda en el texto usando <mark> de forma segura."""
     if not text or not query:
         return text or ""
-    terms = sorted({term for term in query.lower().split() if len(term) >= 2}, key=len, reverse=True)
+    terms = sorted(
+        {term for term in query.lower().split() if len(term) >= 2}, key=len, reverse=True
+    )
     if not terms:
         return text
 
@@ -97,7 +103,10 @@ def _highlight_text(text: str, query: str) -> str:
         .replace('"', "&quot;")
         .replace("'", "&#39;")
     )
-    pattern = "|".join(re.escape(term.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")) for term in terms)
+    "|".join(
+        re.escape(term.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+        for term in terms
+    )
     # Los términos vienen del query del usuario (texto plano); buscamos sobre el texto escapado.
     # Construimos patrón sobre términos escapados para coincidencia simple.
     term_patterns = []
@@ -127,7 +136,14 @@ def postgres_search_queryset(queryset, query: str):
     )
 
 
-def _apply_common_filters(queryset, *, category: str = "", collection_id: str | None = None, author: str | None = None, date_from: str | None = None):
+def _apply_common_filters(
+    queryset,
+    *,
+    category: str = "",
+    collection_id: str | None = None,
+    author: str | None = None,
+    date_from: str | None = None,
+):
     if category:
         queryset = queryset.filter(collection__name__icontains=category)
     if collection_id:
@@ -135,9 +151,13 @@ def _apply_common_filters(queryset, *, category: str = "", collection_id: str | 
     if author:
         from apps.accounts.models import User
 
-        user_qs = User.objects.filter(email__icontains=author) | User.objects.filter(name__icontains=author)
+        user_qs = User.objects.filter(email__icontains=author) | User.objects.filter(
+            name__icontains=author
+        )
         user_ids = list(user_qs.values_list("id", flat=True))
-        queryset = queryset.filter(Q(created_by_id__in=user_ids) | Q(direct_permissions__user_id__in=user_ids))
+        queryset = queryset.filter(
+            Q(created_by_id__in=user_ids) | Q(direct_permissions__user_id__in=user_ids)
+        )
     if date_from:
         try:
             # Acepta ISO datetime o fecha YYYY-MM-DD
@@ -233,7 +253,9 @@ def search_workspace_documents(user, workspace_id: str, params: dict) -> dict:
                 "itemType": document.item_type,
                 "snippet": snippet,
                 "updatedAt": document.updated_at.isoformat(),
-                "createdAt": document.created_at.isoformat() if getattr(document, "created_at", None) else None,
+                "createdAt": document.created_at.isoformat()
+                if getattr(document, "created_at", None)
+                else None,
             }
         )
     return {
@@ -254,12 +276,20 @@ def validate_search_params(request) -> dict:
         )
 
     category = request.query_params.get("category", "").strip()
-    collection_id = request.query_params.get("collection_id", "").strip() or request.query_params.get("collection", "").strip()
-    date_from = request.query_params.get("date_from", "").strip() or request.query_params.get("date", "").strip()
+    collection_id = (
+        request.query_params.get("collection_id", "").strip()
+        or request.query_params.get("collection", "").strip()
+    )
+    date_from = (
+        request.query_params.get("date_from", "").strip()
+        or request.query_params.get("date", "").strip()
+    )
     author = request.query_params.get("author", "").strip()
 
     raw_limit = request.query_params.get("limit")
-    raw_per_page = request.query_params.get("per_page") or request.query_params.get("perPage") or raw_limit
+    raw_per_page = (
+        request.query_params.get("per_page") or request.query_params.get("perPage") or raw_limit
+    )
     raw_page = request.query_params.get("page", "1")
     try:
         limit = int(raw_limit) if raw_limit is not None else DEFAULT_PAGE_SIZE
@@ -268,13 +298,17 @@ def validate_search_params(request) -> dict:
     try:
         per_page = int(raw_per_page) if raw_per_page is not None else limit
     except ValueError as exc:
-        raise ValidationError({"per_page": ["El tamaño de página debe ser un número entero."]}) from exc
+        raise ValidationError(
+            {"per_page": ["El tamaño de página debe ser un número entero."]}
+        ) from exc
     try:
         page = int(raw_page)
     except ValueError as exc:
         raise ValidationError({"page": ["La página debe ser un número entero."]}) from exc
 
-    order_by = request.query_params.get("order", request.query_params.get("order_by", "relevance")).strip()
+    order_by = request.query_params.get(
+        "order", request.query_params.get("order_by", "relevance")
+    ).strip()
 
     return {
         "query": query,
@@ -285,5 +319,7 @@ def validate_search_params(request) -> dict:
         "limit": max(1, min(limit, MAX_SEARCH_RESULTS)),
         "per_page": max(1, min(per_page, MAX_SEARCH_RESULTS)),
         "page": max(1, page),
-        "order_by": order_by if order_by in {"relevance", "date", "name", "visits"} else "relevance",
+        "order_by": order_by
+        if order_by in {"relevance", "date", "name", "visits"}
+        else "relevance",
     }

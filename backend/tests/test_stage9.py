@@ -1,4 +1,3 @@
-import re
 from datetime import timedelta
 
 import pytest
@@ -145,25 +144,23 @@ def test_activity_records_events_and_redacts_inaccessible_documents(
     assert renamed["actor"]["id"] == str(editor.id)
     # El target muestra "No disponible" por redacción RF-027.
     assert renamed["target"]["title"] == "No disponible"
-    assert all("Ingredientes" not in str(item) and "Comentario de prueba" not in str(item)
-               for item in owner_events)
+    assert all(
+        "Ingredientes" not in str(item) and "Comentario de prueba" not in str(item)
+        for item in owner_events
+    )
     assert all("metadata" not in item or "body" not in item["metadata"] for item in owner_events)
 
-    editor_events = editor_client.get(
-        f"/api/v1/workspaces/{workspace['id']}/activity/"
-    ).json()["results"]
+    editor_events = editor_client.get(f"/api/v1/workspaces/{workspace['id']}/activity/").json()[
+        "results"
+    ]
     # Los eventos de invitación (con correos) solo son visibles para el Owner.
     assert all(item["targetType"] != "invitation" for item in editor_events)
 
     # Quien no pertenece al workspace no puede consultar su actividad.
-    assert (
-        outsider_client.get(f"/api/v1/workspaces/{workspace['id']}/activity/").status_code == 403
-    )
+    assert outsider_client.get(f"/api/v1/workspaces/{workspace['id']}/activity/").status_code == 403
 
     # El evento de renombrado no guarda el título en la base de actividad.
-    renamed_event = ActivityEvent.objects.get(
-        workspace_id=workspace["id"], verb="document.renamed"
-    )
+    renamed_event = ActivityEvent.objects.get(workspace_id=workspace["id"], verb="document.renamed")
     assert "Receta renombrada" not in str(renamed_event.metadata)
     assert "Invitación enviada" not in {item["label"] for item in editor_events}
 
@@ -248,9 +245,7 @@ def test_content_search_respects_permissions_and_workspace(monkeypatch, make_use
         {"email": editor.email, "role": "editor"},
         format="json",
     )
-    result = editor_client.get(
-        f"/api/v1/workspaces/{workspace['id']}/search/?q=levadura"
-    ).json()
+    result = editor_client.get(f"/api/v1/workspaces/{workspace['id']}/search/?q=levadura").json()
     assert set(item["id"] for item in result["results"]) == {visible["id"], restricted["id"]}
     assert any("levadura" in item["snippet"].lower() for item in result["results"])
     # Etapa 12: resaltado de términos
@@ -265,17 +260,17 @@ def test_content_search_respects_permissions_and_workspace(monkeypatch, make_use
 
     # Los documentos en papelera no aparecen en la búsqueda.
     owner_client.delete(f"/api/v1/documents/{visible['id']}/")
-    result = owner_client.get(
-        f"/api/v1/workspaces/{workspace['id']}/search/?q=levadura"
-    ).json()
+    result = owner_client.get(f"/api/v1/workspaces/{workspace['id']}/search/?q=levadura").json()
     assert [item["id"] for item in result["results"]] == [restricted["id"]]
 
-    assert owner_client.get(
-        f"/api/v1/workspaces/{workspace['id']}/search/?q="
-    ).json() == {"query": "", "results": []}
-    assert owner_client.get(
-        f"/api/v1/workspaces/{workspace['id']}/search/?q=" + "a" * 201
-    ).status_code == 400
+    assert owner_client.get(f"/api/v1/workspaces/{workspace['id']}/search/?q=").json() == {
+        "query": "",
+        "results": [],
+    }
+    assert (
+        owner_client.get(f"/api/v1/workspaces/{workspace['id']}/search/?q=" + "a" * 201).status_code
+        == 400
+    )
 
 
 def test_postgres_fts_query_builds_spanish_vector(make_user, login_client):
@@ -309,21 +304,23 @@ def test_direct_permissions_activity_and_revocation(monkeypatch, make_user, logi
     )
     assert response.status_code == 201, response.content
     assert guest_client.get(f"/api/v1/documents/{doc['id']}/").status_code == 200
-    assert guest_client.patch(
-        f"/api/v1/documents/{doc['id']}/", {"title": "Cambio"}, format="json"
-    ).status_code == 403
+    assert (
+        guest_client.patch(
+            f"/api/v1/documents/{doc['id']}/", {"title": "Cambio"}, format="json"
+        ).status_code
+        == 403
+    )
 
-    activity = owner_client.get(f"/api/v1/workspaces/{workspace['id']}/activity/").json()[
-        "results"
-    ]
+    activity = owner_client.get(f"/api/v1/workspaces/{workspace['id']}/activity/").json()["results"]
     assert any(item["verb"] == "permission.created" for item in activity)
     assert guest_client.get(f"/api/v1/workspaces/{workspace['id']}/activity/").status_code == 200
-    guest_activity = guest_client.get(
-        f"/api/v1/workspaces/{workspace['id']}/activity/"
-    ).json()["results"]
+    guest_activity = guest_client.get(f"/api/v1/workspaces/{workspace['id']}/activity/").json()[
+        "results"
+    ]
     assert all(item["verb"] != "permission.created" for item in guest_activity)
 
-    assert owner_client.delete(
-        f"/api/v1/documents/{doc['id']}/permissions/{guest.id}/"
-    ).status_code == 204
+    assert (
+        owner_client.delete(f"/api/v1/documents/{doc['id']}/permissions/{guest.id}/").status_code
+        == 204
+    )
     assert guest_client.get(f"/api/v1/documents/{doc['id']}/").status_code == 404

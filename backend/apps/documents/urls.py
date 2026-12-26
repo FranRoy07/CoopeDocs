@@ -1,5 +1,15 @@
 from django.urls import path
 
+from apps.documents.document_import import DocumentImportView
+from apps.documents.export import DocumentExportView
+from apps.documents.organization_views import (
+    DocumentPermissionDeleteView,
+    DocumentPermissionsView,
+    DocumentPurgeView,
+    DocumentTrashRestoreView,
+    WorkspaceSearchView,
+    WorkspaceTrashView,
+)
 from apps.documents.v1 import (
     CommentDetailView,
     CommentReplyView,
@@ -10,16 +20,6 @@ from apps.documents.v1 import (
     SnapshotCompareView,
     SnapshotRestoreView,
 )
-from apps.documents.organization_views import (
-    DocumentPermissionDeleteView,
-    DocumentPermissionsView,
-    DocumentPurgeView,
-    DocumentTrashRestoreView,
-    WorkspaceSearchView,
-    WorkspaceTrashView,
-)
-from apps.documents.document_import import DocumentImportView
-from apps.documents.export import DocumentExportView
 from apps.documents.views import (
     AssetConfirmView,
     CollabTokenView,

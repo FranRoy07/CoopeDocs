@@ -13,8 +13,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.activity.services import record_activity
 from apps.accounts.models import User
+from apps.activity.services import record_activity
 from apps.documents.models import Document
 from apps.workspaces.models import Workspace, WorkspaceMembership, WorkspaceRole
 from apps.workspaces.serializers import (

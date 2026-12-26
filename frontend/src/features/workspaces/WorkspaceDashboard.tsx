@@ -322,13 +322,11 @@ export default function WorkspaceDashboard({
   };
 
   useEffect(() => {
-    if (!workspaceId) {
-      setTrashItems([]);
-      setActivityItems([]);
-      return;
-    }
-    void loadTrash(workspaceId);
-    void loadActivity(workspaceId);
+    const wsId = workspaceId;
+    if (!wsId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial al cambiar workspace
+    void loadTrash(wsId);
+    void loadActivity(wsId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId]);
 
@@ -803,7 +801,7 @@ export default function WorkspaceDashboard({
                   {item.target?.title ? <span className="text-slate-400"> Â· {item.target.title}</span> : null}
                   {item.target?.name ? <span className="text-slate-400"> Â· {item.target.name}</span> : null}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-400">
                   {item.actor?.name ?? 'Sistema'} Â· {new Date(item.createdAt).toLocaleString()}
                 </p>
               </li>

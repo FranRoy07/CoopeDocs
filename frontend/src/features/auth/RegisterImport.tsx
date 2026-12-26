@@ -212,7 +212,7 @@ export default function RegisterImport({
           <fieldset>
             <legend className="mb-3 text-sm text-slate-400">Documentos locales para importar</legend>
             {guestDocuments.length === 0 ? (
-              <p className="text-sm text-slate-500">No hay documentos locales.</p>
+              <p className="text-sm text-slate-400">No hay documentos locales.</p>
             ) : null}
             {guestDocuments.map((document) => (
               <label key={document.id} className="flex items-center gap-3 py-2">

@@ -71,11 +71,21 @@ export default function App() {
   const [authRefresh, setAuthRefresh] = useState(0);
   const [importForUser, setImportForUser] = useState<AuthUser | null>(null);
   const [highContrast, setHighContrast] = useState(() => localStorage.getItem('coopedocs.contrast') === 'high');
+  const [installPrompt, setInstallPrompt] = useState<{ prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.contrast = highContrast ? 'high' : 'normal';
     localStorage.setItem('coopedocs.contrast', highContrast ? 'high' : 'normal');
   }, [highContrast]);
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as unknown as { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> });
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -261,6 +271,15 @@ export default function App() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {installPrompt ? (
+              <button
+                type="button"
+                onClick={() => { void installPrompt.prompt(); void installPrompt.userChoice.finally(() => setInstallPrompt(null)); }}
+                className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-200"
+              >
+                Instalar app
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setHighContrast((v) => !v)}
@@ -373,7 +392,7 @@ export default function App() {
           </section>
         </main>
 
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-5 text-xs text-slate-500">
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-5 text-xs text-slate-400">
           <span>Coope Docs · Preview local de Etapa 8</span>
           <span>Django · Hocuspocus · React</span>
         </footer>

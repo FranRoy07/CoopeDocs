@@ -1,5 +1,4 @@
-﻿import base64
-import binascii
+import base64
 
 from config.exceptions import Conflict
 from django.db import IntegrityError
@@ -8,13 +7,15 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.activity.services import record_activity
 from apps.accounts.models import User
+from apps.activity.services import record_activity
 from apps.documents.models import Document, DocumentProjection, DocumentState
 from apps.workspaces.models import WorkspaceMembership
 
 
-def _import_document_yjs(yjs_state: str, title: str, workspace_id: str, collection_id: str, actor: User) -> Document:
+def _import_document_yjs(
+    yjs_state: str, title: str, workspace_id: str, collection_id: str, actor: User
+) -> Document:
     """Importa un documento Yjs desde el modo invitado a la base de datos."""
     workspace_membership = (
         WorkspaceMembership.objects.select_related("workspace")

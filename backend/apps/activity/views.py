@@ -1,10 +1,10 @@
-﻿from config.pagination import StandardResultsSetPagination
+from config.pagination import StandardResultsSetPagination
 from django.db.models import Q
 from drf_spectacular.utils import extend_schema
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.exceptions import PermissionDenied
 
 from apps.activity.models import ActivityEvent
 from apps.documents.models import Collection, Document

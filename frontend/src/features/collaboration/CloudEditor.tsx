@@ -336,15 +336,16 @@ export default function CloudEditor({
   };
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-5xl px-6 py-8">
-      <header className="mb-6 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <button type="button" onClick={onClose} className="text-sm text-slate-400">
+    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+      <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
+      <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
+          <button type="button" onClick={onClose} className="shrink-0 text-sm text-slate-400">
             Volver
           </button>
-          <h1 className="text-3xl font-semibold">{title}</h1>
+          <h1 className="break-words text-2xl font-semibold sm:text-3xl">{title}</h1>
         </div>
-        <span className="text-xs text-slate-400" role="status">
+        <span className="text-xs text-slate-400 sm:text-right" role="status" aria-live="polite">
           {status === 'conflict'
             ? 'Restauración pendiente'
             : status === 'cloud'
@@ -390,7 +391,7 @@ export default function CloudEditor({
         </p>
       ) : null}
       <div className="overflow-hidden rounded-2xl border border-slate-800">
-        <EditorContent editor={editor} className="min-h-[420px] px-6 py-5" />
+        <EditorContent editor={editor} className="min-h-[320px] px-4 py-4 sm:min-h-[420px] sm:px-6 sm:py-5" />
       </div>
       {templateKey === 'cooking' || templateKey === 'wiki' ? (
         <div className="mt-6">

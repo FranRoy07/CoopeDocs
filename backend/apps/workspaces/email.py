@@ -1,4 +1,4 @@
-from email.charset import Charset, QP
+from email.charset import QP, Charset
 
 from django.core.mail import EmailMessage
 

@@ -1,8 +1,7 @@
-﻿import pytest
-from django.utils import timezone
 from datetime import timedelta
 
-from apps.documents.models import DocumentPermission
+import pytest
+from django.utils import timezone
 
 pytestmark = pytest.mark.django_db
 
@@ -53,12 +52,14 @@ def persist_projection(client, document_id, title, plain_text):
     assert response.status_code == 200, response.content
 
 
-def test_search_multiple_filters_highlight_order_and_pagination(monkeypatch, make_user, login_client):
+def test_search_multiple_filters_highlight_order_and_pagination(
+    monkeypatch, make_user, login_client
+):
     monkeypatch.setenv("INTERNAL_SERVICE_SECRET", "stage12-secret")
     owner = make_user(email="owner-s12@example.com", name="Owner Search")
     other = make_user(email="other-s12@example.com", name="Other Author")
     owner_client = login_client(owner)
-    other_client = login_client(other)
+    login_client(other)
 
     workspace = create_workspace(owner_client, "Equipo Search")
     col_a = create_collection(owner_client, workspace["id"], name="Recetas", template_key="free")
@@ -66,7 +67,9 @@ def test_search_multiple_filters_highlight_order_and_pagination(monkeypatch, mak
 
     # Docs en colección Recetas
     d1 = create_document(owner_client, workspace["id"], col_a["id"], "Pan de masa madre")
-    persist_projection(owner_client, d1["id"], "Pan de masa madre", "Harina agua sal y levadura natural")
+    persist_projection(
+        owner_client, d1["id"], "Pan de masa madre", "Harina agua sal y levadura natural"
+    )
     d2 = create_document(owner_client, workspace["id"], col_a["id"], "Focaccia")
     persist_projection(owner_client, d2["id"], "Focaccia", "Aceite oliva y levadura")
     # Doc en otra colección (no debe salir al filtrar por col_a)
@@ -158,7 +161,5 @@ def test_search_index_updates_on_document_create(make_user, login_client):
 
     # Crear documento sin persist_projection explícita: la señal debe crear proyección semilla
     d = create_document(owner_client, workspace["id"], col["id"], "Zanahoria glaseada")
-    res = owner_client.get(
-        f"/api/v1/workspaces/{workspace['id']}/search/?q=Zanahoria"
-    ).json()
+    res = owner_client.get(f"/api/v1/workspaces/{workspace['id']}/search/?q=Zanahoria").json()
     assert any(item["id"] == d["id"] for item in res["results"])

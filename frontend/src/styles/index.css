@@ -83,3 +83,6 @@ mark {
 :root[data-contrast="high"] button {
   text-decoration-thickness: 2px;
 }
+
+img, video { max-width: 100%; height: auto; }
+

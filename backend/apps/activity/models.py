@@ -43,7 +43,9 @@ class ActivityEvent(models.Model):
         blank=True,
         related_name="activity_events",
     )
-    verb = models.CharField(max_length=32, choices=[(verb, verb) for verb in sorted(ACTIVITY_VERBS)])
+    verb = models.CharField(
+        max_length=32, choices=[(verb, verb) for verb in sorted(ACTIVITY_VERBS)]
+    )
     target_type = models.CharField(
         max_length=24,
         choices=[(kind, kind) for kind in sorted(ACTIVITY_TARGET_TYPES)],

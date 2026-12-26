@@ -305,7 +305,7 @@ export default function DocumentTools({
       <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
         <h2 className="text-lg font-semibold">Comentarios</h2>
         {canComment ? (
-          <div className="mt-4 flex gap-2">
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <textarea
               aria-label="Nuevo comentario"
               value={newComment}
@@ -389,7 +389,7 @@ export default function DocumentTools({
                 ))}
               </div>
               {!thread.is_resolved && canComment ? (
-                <div className="mt-3 flex gap-2">
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <input
                     aria-label={`Responder hilo ${thread.id}`}
                     value={replyDrafts[thread.id] ?? ''}

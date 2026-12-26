@@ -5,9 +5,7 @@ from django.utils import timezone
 
 from apps.activity.models import ACTIVITY_TARGET_TYPES, ACTIVITY_VERBS, ActivityEvent
 
-METADATA_KEYS = frozenset(
-    {"role", "themeKey", "layoutKey", "documentId", "collectionId", "reason"}
-)
+METADATA_KEYS = frozenset({"role", "themeKey", "layoutKey", "documentId", "collectionId", "reason"})
 
 
 def sanitize_activity_metadata(metadata: dict | None) -> dict:

@@ -22,7 +22,6 @@ from rest_framework.views import APIView
 
 from apps.activity.services import record_activity
 from apps.documents.collaboration import sign_collaboration_token
-from apps.documents.organization import notify_document_access_changed
 from apps.documents.models import (
     Asset,
     AssetStatus,
@@ -34,6 +33,7 @@ from apps.documents.models import (
     DocumentState,
     SnapshotReason,
 )
+from apps.documents.organization import notify_document_access_changed
 from apps.documents.projection import sanitize_projection
 from apps.documents.serializers import (
     CollectionCreateSerializer,

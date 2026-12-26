@@ -1,7 +1,6 @@
-﻿import pytest
-from rest_framework.test import APIClient
-import uuid
 import base64
+
+import pytest
 
 
 @pytest.mark.django_db
@@ -17,9 +16,7 @@ def test_import_document_success(make_user, login_client):
     workspace = response.json()
 
     # Crear colección en el workspace
-    collection = Collection.objects.create(
-        workspace_id=workspace["id"], name="Import Collection"
-    )
+    collection = Collection.objects.create(workspace_id=workspace["id"], name="Import Collection")
 
     # Datos de importación simulados desde modo invitado
     yjs_state = base64.b64encode(b"test-yjs-state-data").decode("ascii")
@@ -50,9 +47,7 @@ def test_import_document_missing_yjs_state(make_user, login_client):
     workspace = response.json()
 
     # Crear colección en el workspace
-    collection = Collection.objects.create(
-        workspace_id=workspace["id"], name="Import Collection 2"
-    )
+    collection = Collection.objects.create(workspace_id=workspace["id"], name="Import Collection 2")
 
     # El usuario dueño ya está autenticado via login_client
     data = {
@@ -80,9 +75,7 @@ def test_import_document_missing_fields(make_user, login_client):
     workspace = response.json()
 
     # Crear colección en el workspace
-    collection = Collection.objects.create(
-        workspace_id=workspace["id"], name="Import Collection 3"
-    )
+    Collection.objects.create(workspace_id=workspace["id"], name="Import Collection 3")
 
     # El usuario dueño ya está autenticado via login_client
     yjs_state = base64.b64encode(b"test-yjs-state-data").decode("ascii")

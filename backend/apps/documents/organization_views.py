@@ -1,9 +1,7 @@
 from config.exceptions import Conflict
 from config.pagination import StandardResultsSetPagination
-from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -11,8 +9,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.activity.services import record_activity
 from apps.accounts.models import User
+from apps.activity.services import record_activity
 from apps.documents.models import Document, DocumentPermission
 from apps.documents.organization import (
     notify_document_access_changed,
@@ -107,6 +105,7 @@ def _user_has_workspace_access(user, workspace_id):
     """Check if user has access via membership OR direct permissions on documents."""
     from apps.documents.models import Document
     from apps.workspaces.models import WorkspaceMembership
+
     has_membership = WorkspaceMembership.objects.filter(
         workspace_id=workspace_id, user=user
     ).exists()
@@ -125,6 +124,7 @@ class WorkspaceSearchView(APIView):
     def get(self, request, workspace_id):
         if not _user_has_workspace_access(request.user, workspace_id):
             from rest_framework.exceptions import PermissionDenied
+
             raise PermissionDenied("No tienes acceso a la búsquedas de este workspace.")
         params = validate_search_params(request)
         return Response(search_workspace_documents(request.user, workspace_id, params))

@@ -6,8 +6,10 @@ import RegisterImport from './features/auth/RegisterImport';
 import LoginForm from './features/auth/LoginForm';
 import WorkspaceDashboard from './features/workspaces/WorkspaceDashboard';
 import InvitationResponse from './features/workspaces/InvitationResponse';
+import ThemePicker from './features/theme/ThemePicker';
 import type { GuestDocumentIndex } from './lib/guestDocuments';
 import { getPendingGuestDocuments } from './lib/importGuestDocuments';
+import { TEMPLATE_CARDS } from './lib/templateCatalog';
 
 type ApiStatus = 'loading' | 'ok' | 'error';
 
@@ -65,19 +67,14 @@ export default function App() {
   const [status, setStatus] = useState<ApiStatus>('loading');
   const [refreshKey, setRefreshKey] = useState(0);
   const [guestView, setGuestView] = useState(false);
+  const [guestTemplate, setGuestTemplate] = useState<string>('free');
   const [guestDocument, setGuestDocument] = useState<GuestDocumentIndex | null>(null);
   const [registerView, setRegisterView] = useState(false);
   const [loginView, setLoginView] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authRefresh, setAuthRefresh] = useState(0);
   const [importForUser, setImportForUser] = useState<AuthUser | null>(null);
-  const [highContrast, setHighContrast] = useState(() => localStorage.getItem('coopedocs.contrast') === 'high');
   const [installPrompt, setInstallPrompt] = useState<{ prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null>(null);
-
-  useEffect(() => {
-    document.documentElement.dataset.contrast = highContrast ? 'high' : 'normal';
-    localStorage.setItem('coopedocs.contrast', highContrast ? 'high' : 'normal');
-  }, [highContrast]);
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -240,8 +237,9 @@ export default function App() {
   if (guestView) {
     return (
       <GuestWorkspace
+        initialTemplate={guestTemplate}
         onOpen={(document) => setGuestDocument(document)}
-        onClose={() => setGuestView(false)}
+        onClose={() => { setGuestView(false); setGuestTemplate('free'); }}
       />
     );
   }
@@ -282,27 +280,13 @@ export default function App() {
                 Instalar app
               </button>
             ) : null}
-            <button
-              type="button"
-              onClick={() => setHighContrast((v) => !v)}
-              aria-pressed={highContrast}
-              className="rounded-full border border-slate-500 bg-slate-900 px-3 py-1 text-xs font-medium text-slate-100"
-            >
-              {highContrast ? 'Contraste normal' : 'Alto contraste'}
-            </button>
+            <ThemePicker />
             <button
               type="button"
               onClick={() => setGuestView(true)}
               className="rounded-full border border-emerald-400/30 bg-[#5f7f67]/12 px-3 py-1 text-xs font-medium text-[#d7e5da]"
             >
-              Abrir modo invitado
-            </button>
-            <button
-              type="button"
-              onClick={() => setRegisterView(true)}
-              className="rounded-full border border-[#6f8f77]/50 bg-[#5f7f67]/10 px-3 py-1 text-xs font-medium text-[#d7e5da]"
-            >
-              Crear cuenta
+              Modo invitado
             </button>
             <button
               type="button"
@@ -311,23 +295,62 @@ export default function App() {
             >
               Iniciar sesión
             </button>
-            <span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-xs font-medium text-slate-300">
-              Etapa 8 · Preview local
-            </span>
+            <button
+              type="button"
+              onClick={() => setRegisterView(true)}
+              className="btn-primary btn-xs"
+            >
+              Crear cuenta
+            </button>
           </div>
         </header>
 
-        <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col justify-center py-16">
+        <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col justify-center py-12">
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#b7cbbd]">
-            Coope Docs para tu equipo
+            ¿Para qué lo vas a usar?
           </p>
           <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-            Colaborá en documentos, recetas e ideas desde un mismo espacio.
+            Elegí una plantilla y Coope Docs te arma el espacio.
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-            Organizá tus workspaces, editá en equipo y conservá comentarios e historial de
-            versiones. También podés seguir trabajando localmente sin conexión.
+            Recetas, guías, apuntes, cartas, proyectos y más. Podés empezar en blanco, trabajar local
+            sin conexión y después crear cuenta para colaborar.
           </p>
+
+          <section aria-labelledby="templates-title" className="mt-10">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="templates-title" className="text-lg font-semibold">Plantillas</h2>
+                <p className="mt-1 text-sm text-slate-400">Elige un punto de partida. Siempre podés empezar en blanco.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setGuestTemplate('free'); setGuestView(true); }}
+                className="btn-secondary btn-sm"
+              >
+                Empezar en blanco
+              </button>
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {TEMPLATE_CARDS.map((card) => (
+                <button
+                  key={card.key}
+                  type="button"
+                  onClick={() => { setGuestTemplate(card.key); setGuestView(true); }}
+                  className="group rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-left transition hover:border-[#6f8f77] hover:bg-slate-900"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="grid size-10 place-items-center rounded-xl bg-slate-800 text-xl" aria-hidden="true">{card.icon}</span>
+                    <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">{card.category}</span>
+                  </div>
+                  <h3 className="mt-3 font-semibold text-slate-100">{card.name}</h3>
+                  <p className="mt-1 text-sm leading-6 text-slate-400">{card.description}</p>
+                  <span className="mt-3 inline-block text-xs text-[#b7cbbd]">Usar plantilla →</span>
+                </button>
+              ))}
+            </div>
+          </section>
 
           <section
             aria-labelledby="system-status-title"
@@ -336,46 +359,25 @@ export default function App() {
             <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-6 shadow-2xl shadow-black/20">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h2 id="system-status-title" className="text-lg font-semibold">
-                    Estado del sistema
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-400">
-                    Comprobación en vivo del servicio de API.
-                  </p>
+                  <h2 id="system-status-title" className="text-lg font-semibold">Estado del sistema</h2>
+                  <p className="mt-1 text-sm text-slate-400">Comprobación en vivo del servicio de API.</p>
                 </div>
-                <span
-                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${view.badgeClass}`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`size-1.5 rounded-full ${view.dotClass}`}
-                  />
+                <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${view.badgeClass}`}>
+                  <span aria-hidden="true" className={`size-1.5 rounded-full ${view.dotClass}`} />
                   {view.label}
                 </span>
               </div>
-
               <div className="mt-6 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-                      API Django
-                    </p>
-                    <code className="mt-1 block text-sm text-slate-200">
-                      /api/v1/health/
-                    </code>
+                    <p className="text-xs font-medium uppercase tracking-wider text-slate-400">API Django</p>
+                    <code className="mt-1 block text-sm text-slate-200">/api/v1/health/</code>
                   </div>
-                  <button
-                    type="button"
-                    onClick={retry}
-                    disabled={status === 'loading'}
-                    className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:border-slate-600 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
+                  <button type="button" onClick={retry} disabled={status === 'loading'} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:border-slate-600 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
                     Reintentar
                   </button>
                 </div>
-                <p role="status" aria-live="polite" className="mt-4 text-sm text-slate-300">
-                  {view.message}
-                </p>
+                <p role="status" aria-live="polite" className="mt-4 text-sm text-slate-300">{view.message}</p>
               </div>
             </div>
 
@@ -385,17 +387,17 @@ export default function App() {
                 <li>Workspaces con roles e invitaciones.</li>
                 <li>Documentos, recetas y edición colaborativa.</li>
                 <li>Comentarios, versiones y restauración segura.</li>
+                <li>Temas visuales personalizables (el diferenciador de Coope Docs).</li>
               </ul>
               <p className="mt-5 border-t border-slate-800 pt-4 text-sm leading-6 text-slate-400">
-                Esta vista usa SQLite local. Neon y el envío SMTP real no forman parte del
-                preview.
+                Podés empezar en modo invitado. Al crear cuenta, tus documentos locales se pueden importar.
               </p>
             </aside>
           </section>
         </main>
 
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-5 text-xs text-slate-400">
-          <span>Coope Docs · Preview local de Etapa 8</span>
+          <span>Coope Docs · Hecho para crear y colaborar</span>
           <span>Django · Hocuspocus · React</span>
         </footer>
       </div>

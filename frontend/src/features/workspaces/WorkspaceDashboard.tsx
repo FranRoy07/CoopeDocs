@@ -1,10 +1,11 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import CloudEditor from '../collaboration/CloudEditor';
 import CollectionDesigner from '../designer/CollectionDesigner';
 import type { CollectionDesign, TemplateSpec } from '../designer/designerModel';
 import { apiRequest } from '../../lib/api';
 import { getPendingGuestDocuments } from '../../lib/importGuestDocuments';
 import AdminPanel from '../admin/AdminPanel';
+import ThemePicker from '../theme/ThemePicker';
 
 interface AuthUser {
   id: string;
@@ -135,6 +136,18 @@ export default function WorkspaceDashboard({
   const [loadingTrash, setLoadingTrash] = useState(false);
   const [loadingActivity, setLoadingActivity] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const refreshWorkspaces = async () => {
     try {
@@ -433,6 +446,8 @@ export default function WorkspaceDashboard({
         templateKey={activeDocument.templateKey}
         workspaceId={activeDocument.workspaceId}
         collectionId={activeDocument.collectionId}
+        workspaceName={workspace?.name}
+        collectionName={collections.find((c) => c.id === activeDocument.collectionId)?.name}
         currentUserId={user.id}
         initialState={activeDocument.initialState}
         onOpenCopy={setActiveDocument}
@@ -454,7 +469,8 @@ export default function WorkspaceDashboard({
           <p className="text-sm text-slate-400">Sesión iniciada</p>
           <h1 className="text-2xl font-semibold">{user.name || user.email}</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ThemePicker compact />
           {user.is_staff ? (
             <button type="button" onClick={() => setShowAdmin(true)} className="rounded-lg border border-[#6f8f77]/60 px-3 py-2 text-sm text-[#d7e5da]">
               Administración
@@ -614,11 +630,12 @@ export default function WorkspaceDashboard({
         </div>
         <div className="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-5">
           <input
+            ref={searchInputRef}
             aria-label="Buscar documentos"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter') void runSearch(1); }}
-            placeholder="Buscar por título o contenido"
+            placeholder="Buscar por título o contenido (Ctrl+K)"
             className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm lg:col-span-2"
           />
           <select

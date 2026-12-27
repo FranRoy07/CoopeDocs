@@ -20,7 +20,7 @@ describe('App', () => {
     expect(screen.getByText('Coope Docs')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', {
-        name: 'Colaborá en documentos, recetas e ideas desde un mismo espacio.',
+        name: 'Elegí una plantilla y Coope Docs te arma el espacio.',
       }),
     ).toBeInTheDocument();
     expect(screen.getByText('Comprobando el estado de la API…')).toBeInTheDocument();
@@ -92,10 +92,10 @@ describe('App', () => {
     render(<App />);
 
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Abrir modo invitado' }),
+      await screen.findByRole('button', { name: 'Modo invitado' }),
     );
 
-    expect(screen.getByRole('heading', { name: 'Mis documentos locales' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '¿Para qué es tu documento?' })).toBeInTheDocument();
     expect(
       screen.getByText(/Estos documentos viven solo en este navegador/),
     ).toBeInTheDocument();

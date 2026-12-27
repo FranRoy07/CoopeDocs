@@ -31,6 +31,9 @@ export interface DesignConfig {
 export interface TemplateSpec {
   key: string;
   name: string;
+  description?: string;
+  icon?: string;
+  category?: string;
   version: number;
   themes: string[];
   layouts: string[];

@@ -27,6 +27,8 @@ export default function CloudEditor({
   templateKey = 'free',
   workspaceId,
   collectionId,
+  workspaceName,
+  collectionName,
   currentUserId,
   initialState,
   onOpenCopy,
@@ -37,6 +39,8 @@ export default function CloudEditor({
   templateKey?: string;
   workspaceId: string;
   collectionId: string;
+  workspaceName?: string;
+  collectionName?: string;
   currentUserId: string;
   initialState?: Uint8Array;
   onOpenCopy: (document: {
@@ -355,11 +359,16 @@ export default function CloudEditor({
     <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
-          <button type="button" onClick={onClose} className="btn-ghost btn-sm shrink-0">
-            ← Volver
-          </button>
-          <h1 className="break-words text-2xl font-semibold sm:text-3xl">{title}</h1>
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
+            <button type="button" onClick={onClose} className="btn-ghost btn-sm shrink-0">
+              ← Volver
+            </button>
+            <h1 className="break-words text-2xl font-semibold sm:text-3xl">{title}</h1>
+          </div>
+          <p className="mt-2 text-xs text-slate-400">
+            {workspaceName || 'Espacio'} <span aria-hidden="true">›</span> {collectionName || 'Colección'} <span aria-hidden="true">›</span> <span className="text-slate-200">{title || 'Sin título'}</span>
+          </p>
         </div>
         <span className="text-xs text-slate-400 sm:text-right" role="status" aria-live="polite">
           {status === 'conflict'
@@ -369,8 +378,8 @@ export default function CloudEditor({
             : status === 'local'
               ? 'Guardado en este dispositivo'
               : status === 'error'
-                ? 'No se pudo sincronizar'
-                : 'Conectando…'}
+                ? 'Error al guardar / conectar'
+                : 'Cargando…'}
         </span>
       </header>
       {status === 'conflict' ? (

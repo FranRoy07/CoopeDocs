@@ -1,5 +1,25 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-03-27 - Fase 3 (navegación, diseño y personalización)
+
+### Añadido / Cambiado
+- **Selector de tema/diseño personalizable (diferenciador):** 12 temas predefinidos (Grafito, Claro, Papel, Océano, Bosque, Atardecer, Lavanda, Alto contraste, Café, Medianoche, Menta, Rosa suave) + ajustes de tamaño de letra, densidad y acento personalizado. Persistencia en localStorage y aplicación temprana (sin flash).
+- **Plantillas ampliadas:** catálogo backend/frontend ampliado a 13 plantillas variadas (en blanco, receta, wiki/ficha, notas de reunión, apuntes de estudio, brief de proyecto, carta/documento, tarjeta de cumpleaños, guía de juego, plan de viaje, diario de lectura, rutina/bienestar, catálogo de productos) con descripción/icono/categoría.
+- **Landing orientado a “¿Para qué es?”:** tarjetas de plantillas con vista previa textual + acción “Empezar en blanco” siempre visible; modo invitado abre con plantilla seleccionada.
+- **Ejemplos precargados al crear cuenta:** se crea espacio inicial con colecciones/documentos de ejemplo (receta y ficha wiki) borrables.
+- **Navegación/UX:** breadcrumb visible en editor (Espacio › Colección › Documento), buscador rápido con Ctrl+K en dashboard, estados vacíos más útiles, pestañas básicas en panel de documento (Comentarios/Historial/Exportar), indicador de estado local/nube/conflicto en editor.
+- **UI/encoding:** correcciones de textos visibles (mojibake) en editor/herramientas.
+
+### Validación
+- Backend: `pytest --ds=config.settings_e2e -q --tb=no` (suite completa en verde) y `ruff check .` OK.
+- Frontend: `npm run typecheck`, `npm run lint`, `npm run test` (2 archivos / 9 tests), `npm run build` OK.
+
+### Pendiente / alcance parcial
+- Modo cocina, imprimir/PDF de receta, mapa de relaciones wiki y recuperar contraseña quedan para la siguiente fase (Fase 4 nueva).
+- QA manual fina móvil/accesibilidad y validación con 2-3 usuarios no realizada en esta pasada.
+- Deploy/demo queda para la fase final (Fase 5 nueva).
+
+
 ## [Sin publicar] - 2026-03-27 - Fase 2 (seguridad y colaboración)
 
 ### Añadido / Cambiado

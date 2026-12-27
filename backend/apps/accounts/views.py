@@ -21,8 +21,52 @@ from apps.accounts.serializers import (
     UserResponseSerializer,
     UserSerializer,
 )
+from apps.documents.models import Collection, Document
+from apps.documents.templates import default_design, get_template
+from apps.workspaces.services import create_workspace_with_owner
 
 GENERIC_LOGIN_ERROR = "Correo o contraseña incorrectos."
+
+
+def _seed_examples_for_user(user):
+    """Crea ejemplos iniciales borrables para que el usuario entienda el producto."""
+    workspace = create_workspace_with_owner(owner=user, name="Mi espacio")
+    recipe_template = get_template("cooking")
+    wiki_template = get_template("wiki")
+    if recipe_template:
+        recipes = Collection.objects.create(
+            workspace=workspace,
+            name="Recetas",
+            template_key="cooking",
+            template_version=recipe_template["version"],
+            theme_key=recipe_template["themes"][0],
+            layout_key=recipe_template["layouts"][0],
+            config=default_design("cooking"),
+        )
+        Document.objects.create(
+            workspace=workspace,
+            collection=recipes,
+            item_type="cooking",
+            title="Receta de ejemplo (puedes borrarla)",
+            created_by=user,
+        )
+    if wiki_template:
+        wiki = Collection.objects.create(
+            workspace=workspace,
+            name="Mi wiki",
+            template_key="wiki",
+            template_version=wiki_template["version"],
+            theme_key=wiki_template["themes"][0],
+            layout_key=wiki_template["layouts"][0],
+            config=default_design("wiki"),
+        )
+        Document.objects.create(
+            workspace=workspace,
+            collection=wiki,
+            item_type="wiki",
+            title="Ficha de ejemplo (puedes borrarla)",
+            created_by=user,
+        )
 
 
 class CsrfTokenView(APIView):
@@ -48,6 +92,7 @@ class RegisterView(APIView):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
+        _seed_examples_for_user(user)
         login(request, user)
         rotate_token(request)
         return Response(

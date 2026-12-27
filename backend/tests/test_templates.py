@@ -20,10 +20,13 @@ def test_template_catalog_exposes_free_and_cooking(make_user, login_client):
 
     assert response.status_code == 200
     templates = {item["key"]: item for item in response.json()}
-    assert set(templates) == {"free", "cooking", "wiki"}
+    assert {"free", "cooking", "wiki"}.issubset(set(templates))
+    assert len(templates) >= 10
     assert "ingredients" in templates["cooking"]["components"]
     assert "character-sheet" in templates["wiki"]["components"]
     assert templates["wiki"]["defaultDesign"]["schemaVersion"] == 1
+    assert templates["cooking"]["description"]
+    assert templates["cooking"]["icon"]
 
 
 def test_cannot_change_template_but_owner_can_change_design(make_user, login_client):

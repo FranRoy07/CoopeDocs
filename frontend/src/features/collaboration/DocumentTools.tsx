@@ -90,6 +90,7 @@ export default function DocumentTools({
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'pdf' | 'docx'>('md');
+  const [tab, setTab] = useState<'comments' | 'history' | 'export'>('comments');
   const canComment = role === 'owner' || role === 'editor' || role === 'commenter';
 
   const exportDocument = () => {
@@ -269,7 +270,26 @@ export default function DocumentTools({
 
   return (
     <div className="mt-8 space-y-6">
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Panel del documento">
+        {([
+          ['comments', 'Comentarios'],
+          ['history', 'Historial'],
+          ['export', 'Exportar'],
+        ] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`rounded-lg border px-3 py-2 text-sm ${tab === id ? 'border-[#6f8f77] bg-[#5f7f67]/15 text-[#d7e5da]' : 'border-slate-700 text-slate-300'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <section className={tab === 'export' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Exportar documento</h2>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <select
@@ -302,8 +322,8 @@ export default function DocumentTools({
         </p>
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-2">
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+      <section className={tab === 'comments' || tab === 'history' ? 'grid gap-6 lg:grid-cols-2' : 'hidden'}>
+      <section className={tab === 'comments' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Comentarios</h2>
         {canComment ? (
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
@@ -419,7 +439,7 @@ export default function DocumentTools({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+      <section className={tab === 'history' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Historial</h2>
           {role === 'owner' || role === 'editor' ? (

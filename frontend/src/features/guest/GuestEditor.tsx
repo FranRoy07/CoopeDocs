@@ -13,6 +13,8 @@ import {
   updateGuestDocument,
   type GuestDocumentIndex,
 } from '../../lib/guestDocuments';
+import { TEMPLATE_CARDS } from '../../lib/templateCatalog';
+import ThemePicker from '../theme/ThemePicker';
 
 interface DocumentEditorProps {
   title: string;
@@ -164,14 +166,18 @@ export default function GuestEditor({
 export function GuestWorkspace({
   onOpen,
   onClose,
+  initialTemplate = 'free',
 }: {
   onOpen: (document: GuestDocumentIndex) => void;
   onClose: () => void;
+  initialTemplate?: string;
 }) {
   const [documents, setDocuments] = useState(() => listGuestDocuments());
+  const [selectedTemplate, setSelectedTemplate] = useState(initialTemplate);
 
-  const createDocument = () => {
-    const document = createGuestDocument();
+  const createDocument = (templateKey = selectedTemplate) => {
+    const card = TEMPLATE_CARDS.find((item) => item.key === templateKey);
+    const document = createGuestDocument(card?.sampleTitle ?? 'Documento sin título');
     setDocuments(listGuestDocuments());
     onOpen(document);
   };
@@ -184,29 +190,43 @@ export function GuestWorkspace({
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-10">
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={onClose} className="btn-ghost btn-sm">← Volver al inicio</button>
+        <ThemePicker compact />
       </div>
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-[#b7cbbd]">Modo invitado</p>
-          <h1 className="mt-2 text-3xl font-semibold">Mis documentos locales</h1>
+          <h1 className="mt-2 text-3xl font-semibold">¿Para qué es tu documento?</h1>
+          <p className="mt-2 text-sm text-slate-400">Elige una plantilla o empieza en blanco. Se guarda solo en este navegador.</p>
         </div>
-        <button
-          type="button"
-          onClick={createDocument}
-          className="btn-primary self-start"
-        >
-          Nuevo documento
-        </button>
       </div>
+
+      <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {TEMPLATE_CARDS.map((card) => (
+          <button
+            key={card.key}
+            type="button"
+            onClick={() => { setSelectedTemplate(card.key); createDocument(card.key); }}
+            className={`rounded-2xl border p-4 text-left transition hover:border-[#6f8f77] ${selectedTemplate === card.key ? 'border-[#6f8f77] bg-slate-900' : 'border-slate-800 bg-slate-900/60'}`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <span className="grid size-10 place-items-center rounded-xl bg-slate-800 text-xl" aria-hidden="true">{card.icon}</span>
+              <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">{card.category}</span>
+            </div>
+            <h3 className="mt-3 font-semibold text-slate-100">{card.name}</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-400">{card.description}</p>
+          </button>
+        ))}
+      </div>
+
       <p className="mb-6 text-sm text-amber-200/90">
-        Estos documentos viven solo en este navegador. Si borras los datos del navegador, se
-        perderán.
+        Estos documentos viven solo en este navegador. Si borras los datos del navegador, se perderán.
       </p>
       {documents.length === 0 ? (
         <div className="rounded-2xl border border-slate-800 p-8 text-slate-400">
-          Todavía no tienes documentos locales.
+          <p className="font-medium text-slate-200">Todavía no tienes documentos locales.</p>
+          <p className="mt-2 text-sm">Elige una plantilla arriba para crear el primero, o usa “En blanco”.</p>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -222,7 +242,7 @@ export function GuestWorkspace({
               >
                 <h2 className="font-semibold">{document.title}</h2>
                 <p className="mt-2 text-xs text-slate-400">
-                  Solo local ? {new Date(document.updatedAt).toLocaleString()}
+                  Solo local · {new Date(document.updatedAt).toLocaleString()}
                 </p>
               </button>
               <button

@@ -2,7 +2,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { registerSW } from 'virtual:pwa-register';
+import { applyThemePrefs, loadThemePrefs } from './lib/themes';
 import './styles/index.css';
+
+applyThemePrefs(loadThemePrefs());
 
 const rootElement = document.getElementById('root');
 

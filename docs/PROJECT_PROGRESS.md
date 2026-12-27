@@ -56,7 +56,7 @@ En Fase 3 se agregó el diferenciador visual/producto: temas personalizables y u
 
 - QA manual fina de móvil (teclado abierto sobre barra de formato) y prueba con 2-3 usuarios no realizadas.
 - El panel de editor tiene pestañas básicas; no es una barra lateral colapsable completa.
-- El “mapa de relaciones”, “modo cocina”, impresión/PDF de receta con vista dedicada y recuperación de contraseña quedan para **Fase 4** (nueva).
+- Mapa de relaciones, modo lectura guiada/paso a paso, recuperación de contraseña y menú funcional se avanzaron en **Fase 4** (base).
 
 ## Estado por áreas (realista)
 
@@ -72,13 +72,33 @@ En Fase 3 se agregó el diferenciador visual/producto: temas personalizables y u
 | Admin / Seguridad Fase 2 | Implementado | CI remoto Fase 2 verde |
 | Deploy/demo | Pendiente | Fase 5 (última) |
 
+## Fase 4 — avance implementado (base)
+
+1. Archivo: exportar/imprimir-PDF/duplicar/propiedades/abrir espacio.
+2. Editar: deshacer/rehacer/seleccionar todo/limpiar formato/buscar.
+3. Ver: tamaño de texto + impresión vista actual.
+4. Insertar: imagen por URL + subida de imagen (requiere storage S3 configurado), separador, listas, cita.
+5. Compartir/Colaborar: enlace, rol, acceso a invitaciones/miembros en espacio.
+6. Mapa de relaciones: endpoint real con permisos + vista gráfica simple + lista accesible.
+7. Ayuda: atajos/guía rápida.
+8. Ajustes: contraste + uso del selector de Tema.
+9. Actividad reciente: dashboard y pestaña en documento.
+10. Recuperar contraseña: solicitud + token + confirmación + UI.
+
+Nombre aplicado: “Modo lectura guiada / paso a paso”.
+
+### Validación Fase 4 (base)
+- Backend: `ruff check .` OK; `pytest --ds=config.settings_e2e -q --tb=no` → **117 passed**.
+- Frontend: `npm run typecheck` OK, `npm run lint` OK, `npm run test` → **2 archivos / 9 tests passed**, `npm run build` OK.
+
 ## Pendientes principales
 
-1. **Definir y ejecutar Fase 4** (funciones diferenciales) según lo que indique el usuario.
+1. **QA/E2E manual de Fase 4** (imagen con storage real, compartir/roles, relaciones con datos reales, recuperar contraseña con email real/dev).
 2. **QA manual** de Fase 3 (móvil, teclado, 2-3 usuarios).
-3. **Commit/push** de Fase 3 cuando se apruebe (sin `.env`, DBs, `test-results`).
+3. **Commit/push** cuando se apruebe (sin `.env`, DBs, `test-results`, `mejoras-coope-docs.md`).
 4. **Fase 5 (última):** deploy/demo + smoke real.
 
 ## Nota
 
-- No se inició la Fase 4 ni la Fase 5. No se realizó deploy.
+- Fase 4 avanzada en base funcional (sin deploy). Fase 5 sigue pendiente (deploy/demo/smoke real).
+- No subir `.env`, DBs, `frontend/test-results`, ni `mejoras-coope-docs.md`.

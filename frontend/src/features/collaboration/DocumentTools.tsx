@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { Editor } from '@tiptap/react';
 
 interface CommentEntry {
   id: string;
@@ -29,6 +30,15 @@ interface SnapshotComparison {
   from: { label: string; projection: Record<string, unknown> };
   to: { label: string; projection: Record<string, unknown> };
 }
+
+type RelationEntry = {
+  id?: string;
+  type?: string;
+  targetId?: string;
+  sourceId?: string;
+  title?: string;
+  available?: boolean;
+};
 
 async function csrfToken(): Promise<string> {
   const response = await fetch('/api/v1/auth/csrf/', {
@@ -65,20 +75,36 @@ async function apiRequest<T>(
   return (await response.json()) as T;
 }
 
+type ActivityItem = { id: string; verb: string; actor?: { email?: string; name?: string } | null; created_at?: string; metadata?: Record<string, unknown> };
+
 export default function DocumentTools({
   documentId,
   currentUserId,
   role,
   contentEpoch,
   commentsRevision,
+  title,
+  workspaceName,
+  collectionName,
+  workspaceId,
+  editor,
   onRestore,
+  onNewDocument,
+  onOpenWorkspace,
 }: {
   documentId: string;
   currentUserId: string;
   role: string;
   contentEpoch: number;
   commentsRevision: number;
+  title?: string;
+  workspaceName?: string;
+  collectionName?: string;
+  workspaceId?: string;
+  editor?: Editor | null;
   onRestore: (epoch: number) => void;
+  onNewDocument?: () => void;
+  onOpenWorkspace?: () => void;
 }) {
   const [threads, setThreads] = useState<CommentThread[]>([]);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
@@ -88,9 +114,11 @@ export default function DocumentTools({
   const [snapshotLabel, setSnapshotLabel] = useState('');
   const [comparison, setComparison] = useState<SnapshotComparison | null>(null);
   const [status, setStatus] = useState('');
+  const [relations, setRelations] = useState<{ outgoing: RelationEntry[]; incoming: RelationEntry[] }>({ outgoing: [], incoming: [] });
+  const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'pdf' | 'docx'>('md');
-  const [tab, setTab] = useState<'comments' | 'history' | 'export'>('comments');
+  const [tab, setTab] = useState<'comments' | 'history' | 'export' | 'edit' | 'view' | 'insert' | 'share' | 'relations' | 'activity' | 'help' | 'settings'>('comments');
   const canComment = role === 'owner' || role === 'editor' || role === 'commenter';
 
   const exportDocument = () => {
@@ -115,6 +143,80 @@ export default function DocumentTools({
       setStatus('Enlace copiado.');
     } catch {
       setStatus('No se pudo copiar el enlace.');
+    }
+  };
+
+  const insertImageFile = async () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/jpeg,image/png,image/webp';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        setStatus('Formato de imagen no admitido. Usa JPG, PNG o WebP.');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) { setStatus('La imagen supera los 5 MB.'); return; }
+      try {
+        setStatus('Subiendo imagen...');
+        const req = await apiRequest<{ assetId: string; uploadUrl: string }>(`/api/v1/documents/${documentId}/images/upload/`, {
+          method: 'POST',
+          body: JSON.stringify({ mime_type: file.type, size: file.size, alt_text: file.name }),
+        });
+        const upload = await fetch(req.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+        if (!upload.ok) throw new Error('No se pudo subir la imagen.');
+        await apiRequest(`/api/v1/assets/${req.assetId}/confirm/`, { method: 'POST', body: '{}' });
+        const read = await apiRequest<{ url: string; altText: string }>(`/api/v1/assets/${req.assetId}/url/`);
+        editor?.chain().focus().setImage({ src: read.url, alt: read.altText || file.name }).run();
+        setStatus('Imagen insertada.');
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : 'No se pudo insertar la imagen.');
+      }
+    };
+    input.click();
+  };
+
+  useEffect(() => {
+    if (tab !== 'relations') return;
+    let active = true;
+    void (async () => {
+      try {
+        const data = await apiRequest<{ outgoing?: RelationEntry[]; incoming?: RelationEntry[]; relations?: RelationEntry[]; backlinks?: RelationEntry[] }>(`/api/v1/documents/${documentId}/relations/`);
+        if (!active) return;
+        const outgoing = (data.outgoing ?? data.relations ?? []) as RelationEntry[];
+        const incoming = (data.incoming ?? data.backlinks ?? []) as RelationEntry[];
+        setRelations({ outgoing, incoming });
+      } catch {
+        if (active) setRelations({ outgoing: [], incoming: [] });
+      }
+    })();
+    return () => { active = false; };
+  }, [tab, documentId]);
+
+  useEffect(() => {
+    if (tab !== 'activity' || !workspaceId) return;
+    let active = true;
+    void (async () => {
+      try {
+        const data = await apiRequest<{ results: ActivityItem[] }>(`/api/v1/workspaces/${workspaceId}/activity/`);
+        if (active) setActivity(data.results ?? []);
+      } catch {
+        if (active) setActivity([]);
+      }
+    })();
+    return () => { active = false; };
+  }, [tab, workspaceId]);
+
+  const duplicateDocument = async () => {
+    try {
+      const result = await apiRequest<{ id: string; title: string }>(
+        `/api/v1/documents/${documentId}/duplicate/`,
+        { method: 'POST', body: '{}' },
+      );
+      setStatus(`Copia creada: ${result.title}. Búscala en tu espacio de trabajo.`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'No se pudo duplicar el documento.');
     }
   };
 
@@ -296,6 +398,14 @@ export default function DocumentTools({
             ['comments', `Comentarios (${threads.length})`],
             ['history', `Historial (${snapshots.length})`],
             ['export', 'Archivo'],
+            ['edit', 'Editar'],
+            ['view', 'Ver'],
+            ['insert', 'Insertar'],
+            ['share', 'Compartir'],
+            ['relations', 'Relaciones'],
+            ['activity', 'Actividad'],
+            ['help', 'Ayuda'],
+            ['settings', 'Ajustes'],
           ] as const).map(([id, label]) => (
             <button
               key={id}
@@ -354,9 +464,172 @@ export default function DocumentTools({
           </div>
         </div>
 
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+            <h3 className="text-sm font-semibold">Acciones del documento</h3>
+            <p className="mt-2 text-sm text-slate-400">Acciones rápidas sobre este documento.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => void duplicateDocument()} className="btn-secondary btn-sm">Duplicar</button>
+              <button type="button" onClick={onNewDocument ?? onOpenWorkspace} className="btn-ghost btn-sm">Nuevo / abrir</button>
+              {onOpenWorkspace ? <button type="button" onClick={onOpenWorkspace} className="btn-ghost btn-sm">Volver al espacio</button> : null}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+            <h3 className="text-sm font-semibold">Propiedades</h3>
+            <dl className="mt-2 space-y-1 text-sm text-slate-400">
+              {title ? <div><dt className="inline text-slate-500">Título: </dt><dd className="inline">{title}</dd></div> : null}
+              {workspaceName ? <div><dt className="inline text-slate-500">Espacio: </dt><dd className="inline">{workspaceName}</dd></div> : null}
+              {collectionName ? <div><dt className="inline text-slate-500">Colección: </dt><dd className="inline">{collectionName}</dd></div> : null}
+              <div><dt className="inline text-slate-500">Tu rol: </dt><dd className="inline">{role}</dd></div>
+              <div><dt className="inline text-slate-500">Versión de contenido: </dt><dd className="inline">{contentEpoch}</dd></div>
+              <div><dt className="inline text-slate-500">ID: </dt><dd className="inline break-all">{documentId}</dd></div>
+            </dl>
+          </div>
+        </div>
+
         <p className="mt-4 text-xs text-amber-200/90">
           Aviso: la exportación usa el contenido/texto disponible. Algunos campos estructurados o formato rico pueden no representarse completamente según el formato.
         </p>
+      </section>
+
+      <section className={tab === 'edit' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+        <h2 className="text-lg font-semibold">Editar</h2>
+        <p className="mt-1 text-sm text-slate-400">Acciones rápidas de edición. También puedes usar atajos de teclado.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().undo().run()} disabled={!editor?.can().undo()}>Deshacer</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().redo().run()} disabled={!editor?.can().redo()}>Rehacer</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().selectAll().run()}>Seleccionar todo</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().unsetAllMarks().clearNodes().run()}>Limpiar formato</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => { const q = window.prompt('Buscar en el documento:'); if (q) (window as unknown as { find?: (s: string) => boolean }).find?.(q); }}>Buscar</button>
+        </div>
+        <p className="mt-3 text-xs text-slate-400">Atajos: Ctrl+Z deshacer, Ctrl+Y rehacer, Ctrl+A seleccionar todo, Ctrl+F buscar en el navegador.</p>
+      </section>
+
+      <section className={tab === 'view' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+        <h2 className="text-lg font-semibold">Ver</h2>
+        <p className="mt-1 text-sm text-slate-400">Ajustes visuales rápidos. El tema completo se cambia desde el botón “Tema”.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '15px'; }}>Texto pequeño</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '16px'; }}>Texto medio</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '18px'; }}>Texto grande</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => window.print()}>Imprimir vista actual</button>
+        </div>
+        <p className="mt-3 text-xs text-slate-400">Para modo enfoque/lectura, usa la vista de impresión o el tema “Papel/Claro”.</p>
+      </section>
+
+      <section className={tab === 'insert' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+        <h2 className="text-lg font-semibold">Insertar</h2>
+        <p className="mt-1 text-sm text-slate-400">Agrega elementos al documento.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary btn-sm" onClick={() => void insertImageFile()}>Subir imagen</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => {
+            const url = window.prompt('URL de la imagen (https://...)');
+            if (url) editor?.chain().focus().setImage({ src: url }).run();
+          }}>Imagen por URL</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().setHorizontalRule().run()}>Separador</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBulletList().run()}>Lista</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleOrderedList().run()}>Lista numerada</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBlockquote().run()}>Cita</button>
+        </div>
+        <p className="mt-3 text-xs text-slate-400">La imagen por URL se inserta en el contenido (requiere una URL accesible). La subida de archivos de imagen al almacenamiento se puede conectar cuando el entorno tenga storage configurado.</p>
+      </section>
+
+      <section className={tab === 'share' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+        <h2 className="text-lg font-semibold">Compartir / Colaborar</h2>
+        <p className="mt-1 text-sm text-slate-400">Comparte el acceso desde el espacio de trabajo. Los permisos se respetan por rol.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+            <h3 className="text-sm font-semibold">Enlace y rol</h3>
+            <p className="mt-2 text-sm text-slate-400">Tu rol actual: <span className="text-slate-200">{role}</span></p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className="btn-secondary btn-sm" onClick={() => void copyDocumentLink()}>Copiar enlace</button>
+              {onOpenWorkspace ? <button type="button" className="btn-ghost btn-sm" onClick={onOpenWorkspace}>Ir al espacio para invitar</button> : null}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+            <h3 className="text-sm font-semibold">Estado de colaboración</h3>
+            <p className="mt-2 text-sm text-slate-400">La edición colaborativa funciona en tiempo real cuando hay conexión. Si pierdes conexión, los cambios quedan en este dispositivo y se sincronizan al volver.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className={tab === 'relations' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+        <h2 className="text-lg font-semibold">Mapa de relaciones</h2>
+        <p className="mt-1 text-sm text-slate-400">Conexiones entre fichas/documentos. Se muestran solo relaciones permitidas.</p>
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+            <h3 className="text-sm font-semibold">Vista gráfica (simple)</h3>
+            <svg viewBox="0 0 320 180" className="mt-3 w-full rounded-lg border border-slate-800 bg-slate-950">
+              <circle cx="160" cy="90" r="26" fill="#5f7f67" />
+              <text x="160" y="94" textAnchor="middle" fontSize="10" fill="#f3f7f4">Este doc</text>
+              {relations.outgoing.slice(0, 5).map((r, i) => {
+                const x = 40 + i * 60;
+                const y = 30;
+                const label = r.available ? (r.title || 'Ficha') : 'Sin acceso';
+                return <g key={`o-${i}`}><line x1="160" y1="64" x2={x} y2={y + 10} stroke="#7f9f87" /><circle cx={x} cy={y} r="14" fill="#334155" /><text x={x} y={y + 3} textAnchor="middle" fontSize="8" fill="#e5e7eb">{String(label).slice(0, 8)}</text></g>;
+              })}
+              {relations.incoming.slice(0, 5).map((r, i) => {
+                const x = 40 + i * 60;
+                const y = 150;
+                const label = r.available ? (r.title || 'Ficha') : 'Sin acceso';
+                return <g key={`i-${i}`}><line x1="160" y1="116" x2={x} y2={y - 10} stroke="#7f9f87" /><circle cx={x} cy={y} r="14" fill="#334155" /><text x={x} y={y + 3} textAnchor="middle" fontSize="8" fill="#e5e7eb">{String(label).slice(0, 8)}</text></g>;
+              })}
+            </svg>
+            <p className="mt-2 text-xs text-slate-400">Vista simplificada. La lista accesible tiene el detalle completo.</p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+            <h3 className="text-sm font-semibold">Lista accesible</h3>
+            <div className="mt-3 space-y-3 text-sm">
+              <div>
+                <p className="font-medium text-slate-200">Salientes</p>
+                <ul className="mt-1 list-disc pl-5 text-slate-400">
+                  {relations.outgoing.length ? relations.outgoing.map((r, i) => <li key={i}>{String(r.type || 'relación')}: {r.available ? String(r.title || 'Ficha') : 'No disponible / sin acceso'}</li>) : <li>No hay relaciones salientes.</li>}
+                </ul>
+              </div>
+              <div>
+                <p className="font-medium text-slate-200">Entrantes</p>
+                <ul className="mt-1 list-disc pl-5 text-slate-400">
+                  {relations.incoming.length ? relations.incoming.map((r, i) => <li key={i}>{String(r.type || 'referencia')}: {r.available ? String(r.title || 'Ficha') : 'No disponible / sin acceso'}</li>) : <li>No hay referencias entrantes.</li>}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className={tab === 'activity' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+        <h2 className="text-lg font-semibold">Actividad reciente</h2>
+        <p className="mt-1 text-sm text-slate-400">Movimientos recientes del espacio (permisos aplicados).</p>
+        <div className="mt-4 space-y-2">
+          {activity.length ? activity.slice(0, 12).map((item) => (
+            <div key={item.id} className="rounded-lg border border-slate-800 px-3 py-2 text-sm">
+              <p className="text-slate-200">{item.verb}</p>
+              <p className="text-xs text-slate-400">{item.actor?.name || item.actor?.email || 'Sistema'}{item.created_at ? ` · ${new Date(item.created_at).toLocaleString()}` : ''}</p>
+            </div>
+          )) : <p className="text-sm text-slate-400">{workspaceId ? 'No hay actividad reciente para mostrar.' : 'Abre el espacio para ver la actividad.'}</p>}
+        </div>
+        {onOpenWorkspace ? <button type="button" className="btn-ghost btn-sm mt-4" onClick={onOpenWorkspace}>Ver en el espacio</button> : null}
+      </section>
+
+      <section className={tab === 'help' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+        <h2 className="text-lg font-semibold">Ayuda</h2>
+        <ul className="mt-3 space-y-2 text-sm text-slate-300">
+          <li><strong>Ctrl+K</strong>: abrir búsqueda rápida (en el espacio).</li>
+          <li><strong>Ctrl+Z / Ctrl+Y</strong>: deshacer / rehacer.</li>
+          <li><strong>Ctrl+A</strong>: seleccionar todo.</li>
+          <li><strong>Ctrl+F</strong>: buscar en la página/documento.</li>
+          <li><strong>Archivo</strong>: exportar, imprimir/guardar PDF, duplicar.</li>
+          <li><strong>Compartir</strong>: invita desde el espacio y copia el enlace.</li>
+        </ul>
+      </section>
+
+      <section className={tab === 'settings' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+        <h2 className="text-lg font-semibold">Ajustes</h2>
+        <p className="mt-1 text-sm text-slate-400">Usa el botón <strong>Tema</strong> (arriba) para cambiar apariencia, tamaño y densidad. Estas preferencias se guardan en este dispositivo.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary btn-sm" onClick={() => { localStorage.setItem('coopedocs.contrast','high'); document.documentElement.dataset.contrast='high'; }}>Alto contraste</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => { localStorage.setItem('coopedocs.contrast','normal'); document.documentElement.dataset.contrast='normal'; }}>Contraste normal</button>
+        </div>
       </section>
 
       <section className={tab === 'comments' || tab === 'history' ? 'grid gap-6 lg:grid-cols-2' : 'hidden'}>

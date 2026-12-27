@@ -149,11 +149,50 @@ export default function App() {
   const invitationToken = window.location.pathname.match(
     /^\/invitations\/([^/]+)\/?$/,
   )?.[1];
+  const resetMatch = window.location.pathname.match(/^\/reset-password\/([^/]+)\/([^/]+)\/?$/);
+  const [newPassword, setNewPassword] = useState('');
+  const [resetMsg, setResetMsg] = useState('');
+
+  const confirmReset = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!resetMatch) return;
+    setResetMsg('Guardando contraseña...');
+    try {
+      const csrfRes = await fetch('/api/v1/auth/csrf/', { credentials: 'include', headers: { Accept: 'application/json' } });
+      const csrf = ((await csrfRes.json()) as { csrf_token: string }).csrf_token;
+      const res = await fetch('/api/v1/auth/password-reset/confirm/', {
+        method: 'POST', credentials: 'include',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify({ uid: resetMatch[1], token: resetMatch[2], password: newPassword }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: { message?: string }; token?: string[]; password?: string[] };
+      if (!res.ok) throw new Error(body.error?.message || body.token?.[0] || body.password?.[0] || 'No se pudo restablecer.');
+      setResetMsg('Contraseña actualizada. Ya puedes iniciar sesión.');
+      window.history.replaceState(null, '', '/');
+      setLoginView(true);
+    } catch (e) { setResetMsg(e instanceof Error ? e.message : 'No se pudo restablecer.'); }
+  };
 
   const retry = () => {
     setStatus('loading');
     setRefreshKey((value) => value + 1);
   };
+
+  if (resetMatch) {
+    return (
+      <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-3xl px-6 py-10">
+        <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
+        <h1 className="text-2xl font-semibold">Restablecer contraseña</h1>
+        <form onSubmit={confirmReset} className="mt-6 max-w-md space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
+          <label className="block text-sm text-slate-300">Nueva contraseña
+            <input aria-label="Nueva contraseña" type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" />
+          </label>
+          <button type="submit" className="btn-primary">Guardar contraseña</button>
+          {resetMsg ? <p role="status" className="text-sm text-slate-300">{resetMsg}</p> : null}
+        </form>
+      </main>
+    );
+  }
 
   if (guestDocument) {
     return (

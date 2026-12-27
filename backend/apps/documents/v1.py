@@ -636,3 +636,62 @@ class SnapshotRestoreCommitView(APIView):
                 result=result,
             )
         return Response({"ok": True, **result})
+
+class DocumentDuplicateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, document_id):
+        document = _member_document(request.user, document_id)
+        role = _effective_role(request.user.id, document)
+        if role not in {WorkspaceRole.OWNER, WorkspaceRole.EDITOR}:
+            raise PermissionDenied("Solo un propietario o editor puede duplicar el documento.")
+        source_state = DocumentState.objects.filter(document=document).first()
+        source_projection = DocumentProjection.objects.filter(document=document).first()
+        base_title = (document.title or "Sin título").strip()
+        title = f"Copia de {base_title}"[:240]
+        with transaction.atomic():
+            copy = Document.objects.create(
+                workspace=document.workspace,
+                collection=document.collection,
+                item_type=document.item_type,
+                title=title,
+                created_by=request.user,
+            )
+            if source_state is not None:
+                DocumentState.objects.create(
+                    document=copy,
+                    yjs_state=bytes(source_state.yjs_state),
+                    revision=source_state.revision,
+                    content_schema_version=source_state.content_schema_version,
+                    content_epoch=1,
+                )
+            if source_projection is not None:
+                DocumentProjection.objects.create(
+                    document=copy,
+                    data=source_projection.data,
+                    text=source_projection.text,
+                    revision=source_projection.revision,
+                    content_epoch=1,
+                )
+            record_activity(
+                workspace_id=document.workspace_id,
+                actor_id=request.user.id,
+                verb="document.duplicated",
+                target_type="document",
+                target_id=copy.id,
+                metadata={
+                    "document_title": copy.title,
+                    "source_document_id": str(document.id),
+                    "source_title": document.title,
+                },
+            )
+        return Response(
+            {
+                "id": str(copy.id),
+                "workspace": str(copy.workspace_id),
+                "collection": str(copy.collection_id),
+                "title": copy.title,
+                "item_type": copy.item_type,
+            },
+            status=status.HTTP_201_CREATED,
+        )

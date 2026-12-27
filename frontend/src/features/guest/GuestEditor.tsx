@@ -2,6 +2,7 @@
 import Placeholder from '@tiptap/extension-placeholder';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import Image from '@tiptap/extension-image';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import { useEffect, useMemo, useState } from 'react';
 import * as Y from 'yjs';
@@ -58,6 +59,7 @@ function DocumentEditor({
       StarterKit.configure({
         undoRedo: false,
       }),
+      Image.configure({ inline: false, allowBase64: false }),
       Placeholder.configure({
         placeholder: 'Escribe aqu?...',
       }),

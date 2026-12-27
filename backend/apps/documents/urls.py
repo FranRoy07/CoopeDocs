@@ -15,6 +15,7 @@ from apps.documents.v1 import (
     CommentReplyView,
     CommentThreadResolveView,
     DocumentCommentsView,
+    DocumentDuplicateView,
     DocumentRelationsView,
     DocumentSnapshotsView,
     SnapshotCompareView,
@@ -22,6 +23,7 @@ from apps.documents.v1 import (
 )
 from apps.documents.views import (
     AssetConfirmView,
+    AssetReadUrlView,
     CollabTokenView,
     CollectionDesignResetView,
     CollectionDesignView,
@@ -30,6 +32,7 @@ from apps.documents.views import (
     CoverReadView,
     CoverUploadView,
     DocumentDetailView,
+    DocumentImageUploadView,
     DocumentListCreateView,
     TemplateCatalogView,
 )
@@ -93,6 +96,16 @@ urlpatterns = [
         name="document-cover-upload",
     ),
     path(
+        "documents/<uuid:document_id>/images/upload/",
+        DocumentImageUploadView.as_view(),
+        name="document-image-upload",
+    ),
+    path(
+        "assets/<uuid:asset_id>/url/",
+        AssetReadUrlView.as_view(),
+        name="asset-read-url",
+    ),
+    path(
         "documents/<uuid:document_id>/cover/",
         CoverReadView.as_view(),
         name="document-cover",
@@ -141,6 +154,11 @@ urlpatterns = [
         "documents/<uuid:document_id>/snapshots/<uuid:snapshot_id>/restore/",
         SnapshotRestoreView.as_view(),
         name="snapshot-restore",
+    ),
+    path(
+        "documents/<uuid:document_id>/duplicate/",
+        DocumentDuplicateView.as_view(),
+        name="document-duplicate",
     ),
     path(
         "documents/<uuid:document_id>/restore/",

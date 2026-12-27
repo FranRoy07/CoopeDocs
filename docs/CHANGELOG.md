@@ -1,5 +1,20 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-03-27 - Fase 4 base (funcionalidades diferenciales)
+
+### Añadido
+- **Archivo:** duplicar documento (`POST /api/v1/documents/{id}/duplicate/`), propiedades visibles, acciones rápidas (nuevo/abrir espacio), exportación/impresión/PDF ya integradas.
+- **Editar/Ver/Insertar:** pestañas en panel del documento (deshacer/rehacer/seleccionar todo/limpiar formato/buscar; tamaño de texto; insertar imagen por URL o subida por asset S3 + separador/listas/cita). Soporte de imagen TipTap en editor cloud e invitado.
+- **Compartir/Colaborar:** copia de enlace, rol visible, acceso a gestión en espacio.
+- **Mapa de relaciones:** vista gráfica simple + lista accesible usando endpoint real con permisos.
+- **Ayuda/Ajustes/Actividad reciente:** pestañas de ayuda/ajustes y actividad reciente en documento; actividad ya visible en espacio.
+- **Recuperar contraseña:** endpoints `POST /api/v1/auth/password-reset/` y `/confirm/` (token seguro, respuesta genérica) + UI en login y ruta `/reset-password/:uid/:token/`.
+- **Modo lectura guiada / paso a paso:** toggle para documentos tipo receta.
+
+### Validación
+- Backend: `ruff check .` OK; `pytest --ds=config.settings_e2e -q --tb=no` → **117 passed**.
+- Frontend: `typecheck` OK, `lint` OK, `test` (2 archivos/9 tests) OK, `build` OK.
+
 ## [Sin publicar] - 2026-03-27 - Fase 3 pulido (panel editor y UX)
 
 ### Añadido / Cambiado

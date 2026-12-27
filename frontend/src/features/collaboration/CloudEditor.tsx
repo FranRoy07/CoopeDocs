@@ -1,5 +1,6 @@
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
+import Image from '@tiptap/extension-image';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -59,6 +60,7 @@ export default function CloudEditor({
   >('loading');
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   const [readOnly, setReadOnly] = useState(false);
+  const [guidedMode, setGuidedMode] = useState(false);
   const [coverStatus, setCoverStatus] = useState('');
   const [role, setRole] = useState('viewer');
   const [contentEpoch, setContentEpoch] = useState(1);
@@ -217,6 +219,7 @@ export default function CloudEditor({
       StarterKit.configure({
         undoRedo: false,
       }),
+      Image.configure({ inline: false, allowBase64: false }),
       Collaboration.configure({
         document: ydoc,
         field: 'body',
@@ -432,7 +435,18 @@ export default function CloudEditor({
             {coverStatus ? <span className="mt-2 block text-xs text-slate-400">{coverStatus}</span> : null}
           </label>
           {templateKey === 'cooking' ? (
-            <RecipeFields ydoc={ydoc} readOnly={readOnly} />
+            <div>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <p className="text-sm text-slate-300">Modo lectura guiada / paso a paso</p>
+                <button type="button" className="btn-secondary btn-sm" onClick={() => setGuidedMode((v) => !v)}>
+                  {guidedMode ? 'Salir de modo guiado' : 'Activar modo guiado'}
+                </button>
+              </div>
+              <div className={guidedMode ? 'guided-reading space-y-4 text-base leading-7' : ''}>
+                <RecipeFields ydoc={ydoc} readOnly={readOnly || guidedMode} />
+              </div>
+              {guidedMode ? <p className="mt-2 text-xs text-slate-400">Modo guiado: lectura enfocada paso a paso. Desactívalo para editar.</p> : null}
+            </div>
           ) : (
             <WikiFields
               ydoc={ydoc}
@@ -451,7 +465,13 @@ export default function CloudEditor({
         role={role}
         contentEpoch={contentEpoch}
         commentsRevision={commentsRevision}
+        title={title}
+        workspaceName={workspaceName}
+        collectionName={collectionName}
+        workspaceId={workspaceId}
+        editor={editor}
         onRestore={setContentEpoch}
+        onOpenWorkspace={onClose}
       />
     </main>
   );

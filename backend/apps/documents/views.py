@@ -562,6 +562,83 @@ class CoverReadView(APIView):
         )
 
 
+class DocumentImageUploadView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["assets"], responses={200: dict})
+    def post(self, request, document_id):
+        document = get_object_or_404(accessible_documents(request.user), id=document_id)
+        require_editor(request.user, document.workspace_id)
+        serializer = CoverUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        bucket = os.getenv("S3_BUCKET", "coopedocs-covers")
+        extension = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[
+            data["mime_type"]
+        ]
+        storage_key = f"documents/{document.id}/images/{uuid.uuid4().hex}.{extension}"
+        if not os.getenv("AWS_ENDPOINT_URL_S3"):
+            raise ValidationError(
+                {"storage": ["Neon Object Storage no está configurado en este entorno."]}
+            )
+        asset = Asset.objects.create(
+            workspace_id=document.workspace_id,
+            document=document,
+            storage_key=storage_key,
+            mime_type=data["mime_type"],
+            size=data["size"],
+            alt_text=data["alt_text"],
+            status=AssetStatus.PENDING,
+        )
+        client = _storage_client()
+        upload_url = client.generate_presigned_url(
+            "put_object",
+            Params={
+                "Bucket": bucket,
+                "Key": storage_key,
+                "ContentType": data["mime_type"],
+                "CacheControl": "public, max-age=31536000, immutable",
+            },
+            ExpiresIn=300,
+        )
+        return Response(
+            {
+                "assetId": str(asset.id),
+                "uploadUrl": upload_url,
+                "storageKey": storage_key,
+                "expiresIn": 300,
+            }
+        )
+
+
+class AssetReadUrlView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["assets"], responses={200: dict})
+    def get(self, request, asset_id):
+        asset = get_object_or_404(
+            Asset.objects.select_related("document"),
+            id=asset_id,
+            status=AssetStatus.READY,
+        )
+        # acceso por documento
+        get_object_or_404(accessible_documents(request.user), id=asset.document_id)
+        if not os.getenv("AWS_ENDPOINT_URL_S3"):
+            raise ValidationError(
+                {"storage": ["Neon Object Storage no está configurado en este entorno."]}
+            )
+        client = _storage_client()
+        url = client.generate_presigned_url(
+            "get_object",
+            Params={
+                "Bucket": os.getenv("S3_BUCKET", "coopedocs-covers"),
+                "Key": asset.storage_key,
+            },
+            ExpiresIn=900,
+        )
+        return Response({"url": url, "altText": asset.alt_text, "expiresIn": 900})
+
+
 class AssetConfirmView(APIView):
     permission_classes = [IsAuthenticated]
 

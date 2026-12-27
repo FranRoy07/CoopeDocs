@@ -162,6 +162,7 @@ class MeView(APIView):
     def get(self, request):
         return Response({"user": UserSerializer(request.user).data})
 
+
 class PasswordResetRequestView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [AuthRateThrottle]
@@ -169,7 +170,7 @@ class PasswordResetRequestView(APIView):
     @extend_schema(tags=["auth"], request=None, responses={200: dict})
     def post(self, request):
         enforce_csrf(request)
-        email = (request.data.get('email') or '').strip().lower()
+        email = (request.data.get("email") or "").strip().lower()
         # Respuesta genérica para no revelar si existe el correo.
         from django.conf import settings
         from django.contrib.auth import get_user_model
@@ -177,6 +178,7 @@ class PasswordResetRequestView(APIView):
         from django.core.mail import send_mail
         from django.utils.encoding import force_bytes
         from django.utils.http import urlsafe_base64_encode
+
         User = get_user_model()
         user = User.objects.filter(email__iexact=email, is_active=True).first()
         if user:
@@ -192,9 +194,7 @@ class PasswordResetRequestView(APIView):
                 [user.email],
                 fail_silently=True,
             )
-        return Response(
-            {"ok": True, "message": "Si el correo existe, recibirás instrucciones."}
-        )
+        return Response({"ok": True, "message": "Si el correo existe, recibirás instrucciones."})
 
 
 class PasswordResetConfirmView(APIView):
@@ -204,8 +204,8 @@ class PasswordResetConfirmView(APIView):
     @extend_schema(tags=["auth"], request=None, responses={200: dict})
     def post(self, request):
         enforce_csrf(request)
-        uid = request.data.get('uid') or ''
-        token = request.data.get('token') or ''
+        uid = request.data.get("uid") or ""
+        token = request.data.get("token") or ""
         password = request.data.get("password") or ""
         from django.contrib.auth import get_user_model
         from django.contrib.auth.tokens import PasswordResetTokenGenerator
@@ -221,10 +221,7 @@ class PasswordResetConfirmView(APIView):
         if not PasswordResetTokenGenerator().check_token(user, token):
             raise ValidationError({"token": ["Enlace inválido o vencido."]})
         if len(password) < 8:
-            raise ValidationError(
-                {"password": ["La contraseña debe tener al menos 8 caracteres."]}
-            )
+            raise ValidationError({"password": ["La contraseña debe tener al menos 8 caracteres."]})
         user.set_password(password)
         user.save(update_fields=["password"])
         return Response({"ok": True})
-

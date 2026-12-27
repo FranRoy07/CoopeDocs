@@ -637,6 +637,7 @@ class SnapshotRestoreCommitView(APIView):
             )
         return Response({"ok": True, **result})
 
+
 class DocumentDuplicateView(APIView):
     permission_classes = [IsAuthenticated]
 

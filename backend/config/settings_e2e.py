@@ -4,7 +4,8 @@ from config.settings import *  # noqa: F403,F405
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "e2e.sqlite3",
+        # DB separada para pruebas E2E/Playwright (no tocar e2e.sqlite3 de dev/demo)
+        "NAME": BASE_DIR / "e2e_test.sqlite3",
     }
 }
 

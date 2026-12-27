@@ -229,12 +229,12 @@
 
 | ID | Pregunta | Recomendación | Resolver antes de | Estado |
 |---|---|---|---|---|
-| D-1 | ¿Se podrá cambiar la plantilla de una colección con contenido? | No; crear otra colección. | Etapa 5 | Confirmada |
+| D-1 | ¿Se podrá cambiar la plantilla de una colección con contenido— | No; crear otra colección. | Etapa 5 | Confirmada |
 | D-2 | ¿Los Editores pueden cambiar el diseño? | Solo Owner en MVP. | Etapa 5 | Confirmada |
-| D-3 | ¿Región de Neon y servicios? | La que ofrezca todo lo necesario con menor latencia (Ohio sugerida en 18.4). | Etapa 1 | Confirmada por el usuario (2026-12-24): Ohio (`us-east-2`); ver ADR-014 |
-| D-4 | ¿Neon Object Storage u otro proveedor? | Neon si cubre región y cuota. | Etapa 5 | Confirmada |
-| D-5 | ¿Cuántos snapshots y por cuánto tiempo? | 30 automáticos + 10 manuales por documento, sin vencimiento por antigüedad. | Etapa 7 | **Confirmada por el usuario** |
-| D-7 | ¿Las colecciones tendrán vista pública? | No en MVP ni V1. | Antes de V1 | Pendiente |
+| D-3 | ¿Región de Neon y servicios— | La que ofrezca todo lo necesario con menor latencia (Ohio sugerida en 18.4). | Etapa 1 | Confirmada por el usuario (2026-12-24): Ohio (`us-east-2`); ver ADR-014 |
+| D-4 | ¿Neon Object Storage u otro proveedor— | Neon si cubre región y cuota. | Etapa 5 | Confirmada |
+| D-5 | ¿Cuántos snapshots y por cuánto tiempo— | 30 automáticos + 10 manuales por documento, sin vencimiento por antigüedad. | Etapa 7 | **Confirmada por el usuario** |
+| D-7 | ¿Las colecciones tendrán vista pública— | No en MVP ni V1. | Antes de V1 | Pendiente |
 
 **Decisiones ya tomadas por el usuario/ERS:** D-1–D-6 salvo D-7, D-8 y D-5 (política de retención confirmada: 30 automáticos + 10 manuales por documento, sin vencimiento por edad).
 
@@ -257,22 +257,22 @@
 
 Toda decisión que cambie tecnologías, arquitectura, modelo de datos o seguridad se registra aquí como ADR nuevo con estado **Propuesta** hasta que el usuario la confirme o la implementación la valide. Las preguntas D-n y los supuestos S-n solo se marcan como resueltos cuando el usuario los confirme; no se resuelven por inferencia (ERS 0.1.13). Ninguna decisión de este registro implica código implementado: el estado real de avance está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
 
-## D. Decisiones de sesi?n 2026-12-26 (Etapas 11?17)
+## D. Decisiones de sesión 2026-12-26 (Etapas 11-17)
 
-### D-2026-12-26-01 ? Exportaci?n PDF/DOCX queda pendiente
-- **Decisi?n:** no implementar PDF/DOCX en esta sesi?n; se entrega exportaci?n MD/HTML/TXT/JSON.
-- **Motivo:** prioridad a cerrar brechas funcionales/UX/CI y evitar a?adir dependencias complejas sin validaci?n.
+### D-2026-12-26-01 — Exportación PDF/DOCX queda pendiente
+- **Decisión:** no implementar PDF/DOCX en esta sesión; se entrega exportación MD/HTML/TXT/JSON.
+- **Motivo:** prioridad a cerrar brechas funcionales/UX/CI y evitar añadir dependencias complejas sin validación.
 - **Estado:** pendiente para Etapa 19.
 
-### D-2026-12-26-02 ? Campo dedicado `ActivityEvent.success`
-- **Decisi?n:** agregar `success` booleano en `ActivityEvent` (default `true`) en vez de inferir por `metadata`.
-- **Motivo:** filtrado/admin m?s claro y estable.
+### D-2026-12-26-02 — Campo dedicado `ActivityEvent.success`
+- **Decisión:** agregar `success` booleano en `ActivityEvent` (default `true`) en vez de inferir por `metadata`.
+- **Motivo:** filtrado/admin más claro y estable.
 
-### D-2026-12-26-03 ? UI en paleta gris + verde apagado
-- **Decisi?n:** abandonar acentos neon y usar paleta gris + verde apagado con estados de bot?n visibles.
+### D-2026-12-26-03 — UI en paleta gris + verde apagado
+- **Decisión:** abandonar acentos neon y usar paleta gris + verde apagado con estados de botón visibles.
 - **Motivo:** preferencia de usuario y mejor legibilidad/consistencia visual.
 
-### D-2026-12-26-04 ? Acceso a activity para usuarios con permiso directo
-- **Decisi?n:** permitir lectura de actividad a usuarios con permiso directo sobre documentos del workspace, pero sin exponer eventos admin sensibles a no owners.
-- **Motivo:** corregir fallo CI y mantener principio de m?nimo privilegio.
+### D-2026-12-26-04 — Acceso a activity para usuarios con permiso directo
+- **Decisión:** permitir lectura de actividad a usuarios con permiso directo sobre documentos del workspace, pero sin exponer eventos admin sensibles a no owners.
+- **Motivo:** corregir fallo CI y mantener principio de mínimo privilegio.
 

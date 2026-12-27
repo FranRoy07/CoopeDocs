@@ -1,57 +1,57 @@
 # Coope Docs
 
-Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en colaboraci?n real, persistencia en base de datos y trabajo offline.
+Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en colaboración real, persistencia en base de datos y trabajo offline.
 
-> **Estado actual (2026-12-26):** implementado localmente hasta **Etapa 17 (pulido UI/mobile)**, incluyendo ajustes de Etapas 11?14 (importaci?n, b?squeda avanzada, exportaci?n parcial, accesibilidad) y Etapa 16 (panel admin).  
-> **Validado localmente en esta sesi?n:** backend `pytest --ds=config.settings_e2e -q` en verde, frontend `lint + test + build` en verde, colaboraci?n `test` en verde, Playwright E2E `2/2` en verde.  
-> **Pendiente:** exportaci?n PDF/DOCX, validaci?n PostgreSQL/Neon real de cambios recientes, ampliar E2E, deploy/demo y commit/push de cambios locales.
+> **Estado actual (2026-12-26):** implementado localmente hasta **Etapa 17 (pulido UI/mobile)**, incluyendo ajustes de Etapas 11-14 (importación, búsqueda avanzada, exportación parcial, accesibilidad) y Etapa 16 (panel admin).  
+> **Validado localmente en esta sesión:** backend `pytest --ds=config.settings_e2e -q` en verde, frontend `lint + test + build` en verde, colaboración `test` en verde, Playwright E2E `2/2` en verde.  
+> **Pendiente:** exportación PDF/DOCX, validación PostgreSQL/Neon real de cambios recientes, ampliar E2E, deploy/demo y commit/push de cambios locales.
 
 ## Fuente de verdad documental
 
 - **Funcionalidades/requisitos completos (spec):** [`ERS-CoopeDocs.md`](ERS-CoopeDocs.md)
 - **Estado real del proyecto:** [`docs/PROJECT_PROGRESS.md`](docs/PROJECT_PROGRESS.md)
-- **Arquitectura t?cnica:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- **Arquitectura técnica:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Pruebas:** [`docs/TESTING.md`](docs/TESTING.md)
 
-## Qu? incluye hoy (implementado)
+## Qué incluye hoy (implementado)
 
-- **Cuentas y acceso:** registro, login, logout, sesi?n, CSRF.
-- **Workspaces y permisos:** workspaces, membres?as, roles, invitaciones y control de acceso.
-- **Documentos y colecciones:** CRUD, colecciones, metadatos, plantillas (incluye recetas/wiki seg?n implementaci?n actual).
+- **Cuentas y acceso:** registro, login, logout, sesión, CSRF.
+- **Workspaces y permisos:** workspaces, membresías, roles, invitaciones y control de acceso.
+- **Documentos y colecciones:** CRUD, colecciones, metadatos, plantillas (incluye recetas/wiki según implementación actual).
 - **Editor local/cloud:** editor TipTap + Yjs, persistencia local (IndexedDB), modo invitado.
-- **Modo invitado + importaci?n:** documentos locales invitado e importaci?n a cuenta (flujo de registro/importaci?n).
-- **Colaboraci?n:** JWT de colaboraci?n, sincronizaci?n realtime (Hocuspocus/Yjs), persistencia y restauraci?n de estado.
-- **Comentarios e historial:** comentarios/hilos y snapshots/restauraci?n (Etapa 7).
-- **B?squeda avanzada:** filtros, resaltado, orden, paginaci?n / cargar m?s.
-- **Papelera y actividad:** borrado l?gico, restauraci?n, purga, registro de actividad.
-- **Exportaci?n (parcial):** Markdown/HTML/TXT/JSON. **PDF/DOCX pendiente**.
-- **Panel de administraci?n (staff):** gesti?n b?sica de usuarios, logs (con export CSV), config y health.
+- **Modo invitado + importación:** documentos locales invitado e importación a cuenta (flujo de registro/importación).
+- **Colaboración:** JWT de colaboración, sincronización realtime (Hocuspocus/Yjs), persistencia y restauración de estado.
+- **Comentarios e historial:** comentarios/hilos y snapshots/restauración (Etapa 7).
+- **Búsqueda avanzada:** filtros, resaltado, orden, paginación / cargar más.
+- **Papelera y actividad:** borrado lógico, restauración, purga, registro de actividad.
+- **Exportación (parcial):** Markdown/HTML/TXT/JSON. **PDF/DOCX pendiente**.
+- **Panel de administración (staff):** gestión básica de usuarios, logs (con export CSV), config y health.
 - **UI/UX:** mejoras de accesibilidad (foco visible, skip links, landmarks/ARIA, alto contraste), responsividad y pulido visual (paleta gris + verde apagado, botones con estados).
 
 ## Estructura del repositorio
 
 ```text
 CoopeDocs/
-??? backend/         # Django + DRF (API, auth, workspaces, documents, activity, adminpanel)
-??? collaboration/   # Hocuspocus/Yjs (colaboraci?n realtime)
-??? frontend/        # React + TypeScript + Vite + Tailwind
-??? docs/            # Arquitectura, progreso, testing, decisiones, changelog
-??? ERS-CoopeDocs.md # Especificaci?n de requisitos (fuente funcional)
-??? README.md
+- `backend/`         # Django + DRF (API, auth, workspaces, documents, activity, adminpanel)
+- `collaboration/`   # Hocuspocus/Yjs (colaboración realtime)
+- `frontend/`        # React + TypeScript + Vite + Tailwind
+- `docs/`            # Arquitectura, progreso, testing, decisiones, changelog
+- `ERS-CoopeDocs.md` # Especificación de requisitos (fuente funcional)
+- `README.md`
 ```
 
 ## Requisitos
 
 - **Node.js 24+** y npm
 - **Python 3.12+**
-- (Opcional para validaci?n real) **Neon PostgreSQL**
+- (Opcional para validación real) **Neon PostgreSQL**
 - Docker no es requerido para el flujo local actual
 
-## Ejecuci?n local (Windows / PowerShell)
+## Ejecución local (Windows / PowerShell)
 
-### Opci?n r?pida (local con SQLite, recomendada para desarrollo)
+### Opción rápida (local con SQLite, recomendada para desarrollo)
 
-> Esta opci?n usa `config.settings_e2e` (SQLite). No borra datos por s? sola.
+> Esta opción usa `config.settings_e2e` (SQLite). No borra datos por s— sola.
 
 #### 1) Backend (terminal 1)
 ```powershell
@@ -69,7 +69,7 @@ npm run dev
 
 Abrir: `http://127.0.0.1:5173/`
 
-#### 3) Colaboraci?n realtime (opcional, terminal 3)
+#### 3) Colaboración realtime (opcional, terminal 3)
 ```powershell
 cd collaboration
 npm install
@@ -77,7 +77,7 @@ $env:COLLAB_PORT="1234"
 npm run dev
 ```
 
-### Opci?n E2E/local limpia (resetea DB SQLite e2e)
+### Opción E2E/local limpia (resetea DB SQLite e2e)
 ```powershell
 cd backend
 .\run_e2e.bat
@@ -88,9 +88,9 @@ cd frontend
 npm run dev
 ```
 
-> ?? `backend\run_e2e.bat` elimina y recrea `backend\e2e.sqlite3`.
+> **Advertencia:** `backend\run_e2e.bat` elimina y recrea `backend\e2e.sqlite3`.
 
-## Comandos de verificaci?n
+## Comandos de verificación
 
 ### Backend
 ```powershell
@@ -110,7 +110,7 @@ npm test
 npm run build
 ```
 
-### Colaboraci?n
+### Colaboración
 ```powershell
 cd collaboration
 npm run lint
@@ -128,15 +128,15 @@ npx playwright test --reporter=list
 
 ## Notas y limitaciones actuales
 
-- **PDF/DOCX**: pendiente (exportaci?n actual: MD/HTML/TXT/JSON).
+- **PDF/DOCX**: pendiente (exportación actual: MD/HTML/TXT/JSON).
 - **Neon/PostgreSQL real**: pendiente validar migraciones/cambios recientes en entorno Neon real.
-- **E2E**: cobertura b?sica (2 tests). Falta ampliar escenarios.
+- **E2E**: cobertura básica (2 tests). Falta ampliar escenarios.
 - **Deploy/demo**: pendiente.
-- **Documentaci?n**: esta etapa actualiza la documentaci?n; seguir revisando coherencia al cerrar pendientes.
+- **Documentación**: esta etapa actualiza la documentación; seguir revisando coherencia al cerrar pendientes.
 
-## Seguridad / operaci?n (resumen)
+## Seguridad / operación (resumen)
 
-- CSRF y sesi?n por cookies en backend.
+- CSRF y sesión por cookies en backend.
 - Permisos por workspace/documento y control de acceso en endpoints.
 - Actividad registra eventos (incluye campo `success`).
 - No subir secretos (`.env` fuera de git).

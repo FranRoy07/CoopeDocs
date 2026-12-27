@@ -1,6 +1,7 @@
 # Archivos locales ignorados por decisión del proyecto
 abrir_opencode.bat
 ERS-CoopeDocs.md
+mejoras-coope-docs.md
 
 # Configuración local y secretos
 .env
@@ -16,6 +17,7 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+backend/e2e_test.sqlite3
 
 # Node / frontend / collaboration
 node_modules/

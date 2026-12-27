@@ -1,32 +1,50 @@
-# Coope Docs ? Registro de cambios
+# Coope Docs — Registro de cambios
 
-## [Sin publicar] ? 2026-12-26 ? Etapas 11?17 + fix CI + documentaci?n
+## [Sin publicar] - 2026-03-27 - Fase 1 (estabilización y seguridad)
 
-### A?adido / Cambiado
-- **Etapa 11 (importaci?n invitado):** importaci?n real de documentos locales a cuenta con estado Yjs (`/api/v1/documents/import/`) y flujo UI de importaci?n.
-- **Etapa 12 (b?squeda avanzada):** filtros combinados, resaltado, orden, paginaci?n/"Cargar m?s".
-- **Etapa 13 (exportaci?n parcial):** exportaci?n `md/html/txt/json` con avisos de limitaciones. **PDF/DOCX pendiente**.
-- **Etapa 14 (accesibilidad):** foco visible, skip links, landmarks/ARIA, `aria-live`, alto contraste, reducci?n de movimiento.
-- **Etapa 15 (responsividad):** ajustes mobile/tablet en vistas principales y CTA de instalaci?n PWA.
-- **Etapa 16 (admin panel):** m?dulo `adminpanel` (usuarios/logs/config/health), rutas `/api/v1/admin/*`, UI de administraci?n para staff.
-- **Etapa 17 (UI polish):** paleta gris + verde apagado (sin neon), sistema de botones con estados, "Volver" consistente, correcci?n de mojibake/ortograf?a en UI.
-- **Actividad:** campo dedicado `ActivityEvent.success` + migraci?n.
+### Añadido / Cambiado
+- **F1-B (protección de datos locales):** E2E usa DB separada `backend/e2e_test.sqlite3` (`config/settings_e2e.py` + `backend/run_e2e.bat`); se dejó de borrar `backend/e2e.sqlite3` en el flujo E2E.
+- **F1-E (encoding):** corrección de mojibake en `README.md` y `docs/*.md` a UTF-8. Revisión de encoding de correos: `QuotedPrintableEmailMessage` (UTF-8/quoted-printable) y subject/body Unicode en invitaciones; sin cambio de código requerido.
+- **F1-D (Neon/rol):** plantilla SQL `docs/sql/coopedocs_collab_role.sql` para rol mínimo de colaboración.
+- **Git hygiene:** `.gitignore` actualizado para ignorar `mejoras-coope-docs.md` y `backend/e2e_test.sqlite3`.
+
+### Validación
+- Backend local: `pytest --ds=config.settings_e2e -q --tb=no` — 104 passed.
+- Neon (conexión real, credenciales en `.env`, sin exponer secretos): migraciones pendientes detectadas y aplicadas con `migrate --noinput`, incluyendo `adminpanel.0001_initial` y `activity.0002_add_success_field`.
+- Rol `coopedocs_collab` en Neon: creado/limitado (NOSUPERUSER/NOCREATEDB/NOCREATEROLE/NOINHERIT). Verificación real como rol: SELECT permitido en tablas de colaboración; **DENIED** en `accounts_user`, `django_session`, `adminpanel_systemconfig`, `workspaces_workspaceinvitation` y DELETE en documentos. Password rotada a valor temporal durante prueba; debe definirse/rotarse por admin en Neon.
+
+### Pendiente
+- Definir/rotar password de `coopedocs_collab` y configurar servicio de colaboración.
+- Verificar CI remoto en verde tras push.
+- Ampliar E2E y validación funcional más amplia contra Neon (estrategia segura).
+
+## [Sin publicar] - 2026-12-26 - Etapas 11-17 + fix CI + documentación
+
+### Añadido / Cambiado
+- **Etapa 11 (importación invitado):** importación real de documentos locales a cuenta con estado Yjs (`/api/v1/documents/import/`) y flujo UI de importación.
+- **Etapa 12 (búsqueda avanzada):** filtros combinados, resaltado, orden, paginación/"Cargar más".
+- **Etapa 13 (exportación parcial):** exportación `md/html/txt/json` con avisos de limitaciones. **PDF/DOCX pendiente**.
+- **Etapa 14 (accesibilidad):** foco visible, skip links, landmarks/ARIA, `aria-live`, alto contraste, reducción de movimiento.
+- **Etapa 15 (responsividad):** ajustes mobile/tablet en vistas principales y CTA de instalación PWA.
+- **Etapa 16 (admin panel):** módulo `adminpanel` (usuarios/logs/config/health), rutas `/api/v1/admin/*`, UI de administración para staff.
+- **Etapa 17 (UI polish):** paleta gris + verde apagado (sin neon), sistema de botones con estados, "Volver" consistente, corrección de mojibake/ortografía en UI.
+- **Actividad:** campo dedicado `ActivityEvent.success` + migración.
 
 ### Corregido
 - **CI/backend:** `WorkspaceActivityView` permite acceso seguro a actividad para usuarios con permiso directo (sin exponer eventos admin sensibles), corrigiendo el fallo persistente de `test_stage9`.
-- **CI workflow:** actualizaci?n de acciones (`checkout/setup-python/setup-node`) para evitar avisos de Node 20 deprecado.
+- **CI workflow:** actualización de acciones (`checkout/setup-python/setup-node`) para evitar avisos de Node 20 deprecado.
 
-### Validaci?n
+### Validación
 - Backend: `pytest --ds=config.settings_e2e -q --tb=no` ?
-- Frontend: `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build` ?
-- Colaboraci?n: `npm test` ?
-- Playwright E2E: `npx playwright test --reporter=list` ? (2/2)
+- Frontend: `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build` OK
+- Colaboración: `npm test` OK
+- Playwright E2E: `npx playwright test --reporter=list` — (2/2)
 
 ### Pendiente
-- Exportaci?n PDF/DOCX
-- Validaci?n Neon/PostgreSQL real de cambios recientes
+- Exportación PDF/DOCX
+- Validación Neon/PostgreSQL real de cambios recientes
 - Ampliar cobertura E2E
-- Deploy/demo y verificaci?n CI remota tras push
+- Deploy/demo y verificación CI remota tras push
 
 Formato inspirado en *Keep a Changelog*. Este registro solo incluye cambios reales del repositorio. No hay versiones publicadas ni releases. El estado operativo está en [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
 

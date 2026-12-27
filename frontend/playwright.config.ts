@@ -27,6 +27,13 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
+      command: 'npx tsx src/server.ts',
+      cwd: '../collaboration',
+      url: 'http://127.0.0.1:1234/health/',
+      timeout: 120_000,
+      reuseExistingServer: false,
+    },
+    {
       command: 'npm run dev',
       cwd: '.',
       url: 'http://127.0.0.1:5173/',

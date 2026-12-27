@@ -110,7 +110,7 @@ export default function GuestEditor({
     ydoc.getText('title').delete(0, ydoc.getText('title').length);
     ydoc.getText('title').insert(0, nextTitle);
     updateGuestDocument(document.id, {
-      title: nextTitle || 'Documento sin t?tulo',
+      title: nextTitle || 'Documento sin título',
       updatedAt: new Date().toISOString(),
     });
   };
@@ -118,7 +118,7 @@ export default function GuestEditor({
   const handleTitleObserved = (nextTitle: string) => {
     setTitle(nextTitle);
     updateGuestDocument(document.id, {
-      title: nextTitle || 'Documento sin t?tulo',
+      title: nextTitle || 'Documento sin título',
       updatedAt: new Date().toISOString(),
     });
   };
@@ -132,14 +132,14 @@ export default function GuestEditor({
           onClick={onClose}
           className="btn-ghost btn-sm"
         >
-          ? Volver
+          ← Volver
         </button>
         <span role="status" aria-live="polite" className="rounded-full border border-slate-700 px-3 py-1 text-xs text-slate-400">
           {synced ? 'Guardado en este dispositivo' : 'Cargando documento local...'}
         </span>
       </header>
       <input
-        aria-label="T?tulo del documento"
+        aria-label="Título del documento"
         value={title}
         onChange={(event) => handleTitleChange(event.target.value)}
         className="mb-4 w-full border-0 bg-transparent text-4xl font-semibold outline-none"
@@ -185,7 +185,7 @@ export function GuestWorkspace({
     <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-10">
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <div className="mb-6">
-        <button type="button" onClick={onClose} className="btn-ghost btn-sm">? Volver al inicio</button>
+        <button type="button" onClick={onClose} className="btn-ghost btn-sm">← Volver al inicio</button>
       </div>
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -206,7 +206,7 @@ export function GuestWorkspace({
       </p>
       {documents.length === 0 ? (
         <div className="rounded-2xl border border-slate-800 p-8 text-slate-400">
-          Todav?a no tienes documentos locales.
+          Todavía no tienes documentos locales.
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">

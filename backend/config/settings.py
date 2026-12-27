@@ -159,6 +159,7 @@ def env_positive_int(name: str, default: int) -> int:
 
 TRASH_RETENTION_DAYS = env_positive_int("TRASH_RETENTION_DAYS", 30)
 ACTIVITY_RETENTION_DAYS = env_positive_int("ACTIVITY_RETENTION_DAYS", 90)
+IMPORT_MAX_YJS_STATE_CHARS = env_positive_int("IMPORT_MAX_YJS_STATE_CHARS", 1_500_000)
 
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
@@ -172,7 +173,7 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "config.exceptions.api_exception_handler",
-    "DEFAULT_THROTTLE_RATES": {"auth": "10/min"},
+    "DEFAULT_THROTTLE_RATES": {"auth": "10/min", "import": "20/min"},
 }
 
 SPECTACULAR_SETTINGS = {

@@ -116,6 +116,7 @@ class WorkspaceInvitationListCreateView(APIView):
 
 class WorkspaceInvitationRevokeView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [AuthRateThrottle]
 
     def delete(self, request, workspace_id, invitation_id):
         workspace = _workspace_or_404(request.user, workspace_id)

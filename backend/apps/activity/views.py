@@ -78,11 +78,12 @@ class WorkspaceActivityView(APIView):
         doc_visibility = Q(metadata__documentId__in=accessible_ids) | Q(
             target_type="document", target_id__in=accessible_ids
         )
-        if role != WorkspaceRole.OWNER:
-            # No exponer eventos administrativos sensibles a no-propietarios.
-            doc_visibility &= ~Q(verb__in=SENSITIVE_VERBS)
-
         visibility |= doc_visibility
+
+        if role != WorkspaceRole.OWNER:
+            # No exponer eventos administrativos sensibles a no-propietarios,
+            # incluidos los de target_type="member" o ligados a documentos.
+            visibility &= ~Q(verb__in=SENSITIVE_VERBS)
 
         queryset = (
             ActivityEvent.objects.filter(workspace_id=workspace_id)
@@ -96,8 +97,13 @@ class WorkspaceActivityView(APIView):
                 "id", "title"
             )
         )
+        visible_collection_ids = {
+            event.target_id for event in page if event.target_type == "collection"
+        }
         collection_names = dict(
-            Collection.objects.filter(workspace_id=workspace_id).values_list("id", "name")
+            Collection.objects.filter(
+                workspace_id=workspace_id, id__in=visible_collection_ids
+            ).values_list("id", "name")
         )
         results = []
         for event in page:

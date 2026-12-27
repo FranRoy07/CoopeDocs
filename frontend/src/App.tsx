@@ -194,7 +194,7 @@ export default function App() {
     return (
       <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-3xl px-6 py-10">
         <button type="button" onClick={() => setLoginView(false)} className="btn-ghost btn-sm mb-4">
-          ? Volver al inicio
+          ← Volver al inicio
         </button>
         <LoginForm
           onRegister={() => {

@@ -229,7 +229,7 @@ export default function CollectionDesigner({
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <button type="button" onClick={onClose} className="btn-ghost btn-sm">
-            ? Volver
+            ← Volver
           </button>
           <div>
             <h1 className="text-2xl font-semibold">Diseñador: {collection.name}</h1>

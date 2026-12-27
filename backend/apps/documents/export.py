@@ -23,19 +23,19 @@ def _filename(title: str, ext: str) -> str:
 
 
 def _as_text(title: str, plain_text: str) -> str:
-    heading = title or "Sin t?tulo"
+    heading = title or "Sin título"
     body = plain_text or ""
     return f"{heading}\n\n{body}".strip() + "\n"
 
 
 def _as_markdown(title: str, plain_text: str) -> str:
-    heading = title or "Sin t?tulo"
+    heading = title or "Sin título"
     body = plain_text or ""
     return f"# {heading}\n\n{body}".strip() + "\n"
 
 
 def _as_html(title: str, plain_text: str) -> str:
-    heading = title or "Sin t?tulo"
+    heading = title or "Sin título"
     body = plain_text or ""
 
     def esc(s: str) -> str:
@@ -102,10 +102,10 @@ def _as_pdf(title: str, plain_text: str) -> bytes:
     body_style = ParagraphStyle(
         "DocBody", parent=styles["Normal"], fontSize=11, leading=14, spaceAfter=8
     )
-    story = [Paragraph(esc(title or "Sin t?tulo"), title_style), Spacer(1, 0.2 * cm)]
+    story = [Paragraph(esc(title or "Sin título"), title_style), Spacer(1, 0.2 * cm)]
     content = (plain_text or "").strip()
     if not content:
-        story.append(Paragraph("(Documento vac?o)", body_style))
+        story.append(Paragraph("(Documento vacío)", body_style))
     else:
         for para in content.split("\n\n"):
             para = para.strip()
@@ -120,7 +120,7 @@ def _as_docx(title: str, plain_text: str) -> bytes:
     from docx import Document as DocxDocument
 
     doc = DocxDocument()
-    doc.add_heading(title or "Sin t?tulo", level=1)
+    doc.add_heading(title or "Sin título", level=1)
     lines = (plain_text or "").splitlines()
     if not any(line.strip() for line in lines):
         doc.add_paragraph("")
@@ -164,7 +164,7 @@ class DocumentExportView(APIView):
         projection = getattr(document, "projection", None)
         plain_text = getattr(projection, "plain_text", "") or ""
         data = getattr(projection, "data", {}) or {}
-        title = document.title or "Sin t?tulo"
+        title = document.title or "Sin título"
 
         if fmt == "json":
             payload = {
@@ -199,7 +199,13 @@ class DocumentExportView(APIView):
             response = HttpResponse(
                 _as_html(title, plain_text), content_type="text/html; charset=utf-8"
             )
+            # Defensa en profundidad: el HTML se descarga como adjunto, sin scripts
+            # y dentro de un sandbox aun si se abre directamente en el navegador.
             response["Content-Disposition"] = f'attachment; filename="{_filename(title, "html")}"'
+            response["Content-Security-Policy"] = (
+                "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+            )
+            response["X-Content-Type-Options"] = "nosniff"
             return response
 
         if fmt in {"txt", "text"}:

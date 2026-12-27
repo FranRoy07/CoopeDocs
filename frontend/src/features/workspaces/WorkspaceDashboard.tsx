@@ -259,9 +259,9 @@ export default function WorkspaceDashboard({
         `/api/v1/workspaces/${workspaceId}/invitations/`,
       );
       setInvitations(updated);
-      setMessage('Invitaci?n enviada por correo.');
+      setMessage('Invitación enviada por correo.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo enviar la invitaci?n.');
+      setMessage(error instanceof Error ? error.message : 'No se pudo enviar la invitación.');
     }
   };
 
@@ -276,9 +276,9 @@ export default function WorkspaceDashboard({
           invitation.id === invitationId ? { ...invitation, status: 'revoked' } : invitation,
         ),
       );
-      setMessage('Invitaci?n revocada.');
+      setMessage('Invitación revocada.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo revocar la invitaci?n.');
+      setMessage(error instanceof Error ? error.message : 'No se pudo revocar la invitación.');
     }
   };
 
@@ -290,7 +290,7 @@ export default function WorkspaceDashboard({
         apiRequest<CollectionDesign>(`/api/v1/collections/${collectionId}/`),
       ]);
       const template = catalog.find((item) => item.key === collection.template_key);
-      if (!template) throw new Error('La plantilla de esta colecci?n no está registrada.');
+      if (!template) throw new Error('La plantilla de esta colección no está registrada.');
       setDesigner({ collection, template });
       setMessage('');
     } catch (error) {
@@ -457,7 +457,7 @@ export default function WorkspaceDashboard({
         <div className="flex flex-wrap gap-2">
           {user.is_staff ? (
             <button type="button" onClick={() => setShowAdmin(true)} className="rounded-lg border border-[#6f8f77]/60 px-3 py-2 text-sm text-[#d7e5da]">
-              Administraci?n
+              Administración
             </button>
           ) : null}
           <button
@@ -465,7 +465,7 @@ export default function WorkspaceDashboard({
             onClick={() => void logout()}
             className="rounded-lg border border-slate-700 px-3 py-2 text-sm"
           >
-            Cerrar sesi?n
+            Cerrar sesión
           </button>
         </div>
       </header>
@@ -534,7 +534,7 @@ export default function WorkspaceDashboard({
               className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
             />
             <select
-              aria-label="Colecci?n"
+              aria-label="Colección"
               value={collectionId}
               onChange={(event) => setCollectionId(event.target.value)}
               className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
@@ -557,7 +557,7 @@ export default function WorkspaceDashboard({
               onClick={() => void openDesigner()}
               className="rounded-lg border border-[#6f8f77]/60 px-3 py-2 text-sm text-[#d7e5da] disabled:opacity-40"
             >
-              Dise?ar colecci?n
+              Diseñar colección
             </button>
           </div>
           <ul className="mt-5 divide-y divide-slate-800">
@@ -592,7 +592,7 @@ export default function WorkspaceDashboard({
                         setMessage(error instanceof Error ? error.message : 'No se pudo eliminar el documento.');
                       }
                     }}
-                    aria-label={`Enviar ${document.title || 'documento sin t?tulo'} a la papelera`}
+                    aria-label={`Enviar ${document.title || 'documento sin título'} a la papelera`}
                     className="text-xs text-rose-300"
                   >
                     Papelera
@@ -622,7 +622,7 @@ export default function WorkspaceDashboard({
             className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm lg:col-span-2"
           />
           <select
-            aria-label="Filtro colecci?n"
+            aria-label="Filtro colección"
             value={searchCollection}
             onChange={(event) => setSearchCollection(event.target.value)}
             className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
@@ -648,7 +648,7 @@ export default function WorkspaceDashboard({
             <option value="relevance">Relevancia</option>
             <option value="date">Fecha</option>
             <option value="name">Nombre</option>
-            <option value="visits">Actualizaci?n</option>
+            <option value="visits">Actualización</option>
           </select>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -697,7 +697,7 @@ export default function WorkspaceDashboard({
                     <div>
                       <p className="font-medium" dangerouslySetInnerHTML={{ __html: result.title }} />
                       <p className="text-xs text-slate-400">
-                        {result.collection || 'Sin colecci?n'} ? {new Date(result.updatedAt).toLocaleString()}
+                        {result.collection || 'Sin colección'} ? {new Date(result.updatedAt).toLocaleString()}
                       </p>
                     </div>
                     <button
@@ -780,12 +780,12 @@ export default function WorkspaceDashboard({
                   </div>
                   <div className="flex gap-2">
                     {item.canRestore ? (
-                      <button type="button" aria-label={`Restaurar ${item.title || 'documento sin t?tulo'}`} onClick={() => void restoreTrashItem(item.id)} className="text-xs text-[#b7cbbd]">
+                      <button type="button" aria-label={`Restaurar ${item.title || 'documento sin título'}`} onClick={() => void restoreTrashItem(item.id)} className="text-xs text-[#b7cbbd]">
                         Restaurar
                       </button>
                     ) : null}
                     {item.canPurge ? (
-                      <button type="button" aria-label={`Eliminar definitivamente ${item.title || 'documento sin t?tulo'}`} onClick={() => { if (window.confirm(`?Eliminar definitivamente "${item.title || 'Sin t?tulo'}"? Esta acci?n no se puede deshacer.`)) void purgeTrashItem(item.id); }} className="text-xs text-rose-300">
+                      <button type="button" aria-label={`Eliminar definitivamente ${item.title || 'documento sin título'}`} onClick={() => { if (window.confirm(`¿Eliminar definitivamente "${item.title || 'Sin título'}"? Esta acción no se puede deshacer.`)) void purgeTrashItem(item.id); }} className="text-xs text-rose-300">
                         Eliminar definitivo
                       </button>
                     ) : null}
@@ -794,7 +794,7 @@ export default function WorkspaceDashboard({
               </li>
             ))}
             {!loadingTrash && trashItems.length === 0 ? (
-              <li className="py-3 text-sm text-slate-400">La papelera está vac?a.</li>
+              <li className="py-3 text-sm text-slate-400">La papelera está vacía.</li>
             ) : null}
           </ul>
         </section>
@@ -832,7 +832,7 @@ export default function WorkspaceDashboard({
           <h2 className="font-semibold">Invitar a un workspace</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             <input
-              aria-label="Correo de invitaci?n"
+              aria-label="Correo de invitación"
               type="email"
               value={inviteEmail}
               onChange={(event) => setInviteEmail(event.target.value)}
@@ -840,7 +840,7 @@ export default function WorkspaceDashboard({
               className="min-w-60 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
             />
             <select
-              aria-label="Rol de invitaci?n"
+              aria-label="Rol de invitación"
               value={inviteRole}
               onChange={(event) => setInviteRole(event.target.value)}
               className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
@@ -855,7 +855,7 @@ export default function WorkspaceDashboard({
               onClick={() => void sendInvitation()}
               className="rounded-lg bg-[#5f7f67] hover:bg-[#6a8b72] px-3 py-2 text-sm font-semibold text-[#f3f7f4] border border-[#6f8f77] transition-colors disabled:opacity-40"
             >
-              Enviar invitaci?n
+              Enviar invitación
             </button>
           </div>
           <ul className="mt-4 space-y-2">

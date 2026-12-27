@@ -66,6 +66,19 @@ export default function CloudEditor({
   const restoreCopyState = useRef<Uint8Array | null>(null);
 
   useEffect(() => {
+    const onOffline = () =>
+      setStatus((current) => (current === 'conflict' ? current : 'local'));
+    const onOnline = () =>
+      setStatus((current) => (current === 'conflict' ? current : 'loading'));
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
+
+  useEffect(() => {
     const persistence = new IndexeddbPersistence(`coopedocs.cloud.${documentId}`, ydoc);
     persistenceRef.current = persistence;
     let active = true;
@@ -129,6 +142,9 @@ export default function CloudEditor({
               setStatus((current) =>
                 current === 'cloud' || current === 'conflict' ? current : 'local',
               );
+            } else if (providerStatus === 'disconnected') {
+              // Sin conexión los cambios siguen guardándose en IndexedDB.
+              setStatus((current) => (current === 'conflict' ? current : 'local'));
             }
           },
           onAuthenticationFailed: () =>
@@ -341,7 +357,7 @@ export default function CloudEditor({
       <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
           <button type="button" onClick={onClose} className="btn-ghost btn-sm shrink-0">
-            ? Volver
+            ← Volver
           </button>
           <h1 className="break-words text-2xl font-semibold sm:text-3xl">{title}</h1>
         </div>

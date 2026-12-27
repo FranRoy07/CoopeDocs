@@ -125,7 +125,7 @@ export default function InvitationResponse({
           </>
         ) : null}
         <button type="button" onClick={onDone} className="mt-5 btn-ghost btn-sm">
-          ? Volver a mis workspaces
+          ← Volver a mis workspaces
         </button>
         {message ? <p role="status" className="mt-4 text-sm text-slate-300">{message}</p> : null}
       </section>

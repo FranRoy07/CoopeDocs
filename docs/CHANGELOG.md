@@ -1,5 +1,38 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-03-27 - Fase 2 (seguridad y colaboración)
+
+### Añadido / Cambiado
+- **Importación endurecida:** `POST /api/v1/documents/import/` exige rol editor, valida UUID/base64/título/tamaño de `yjs_state`, valida match colección-espacio y usa lock + verificación de duplicado activo.
+- **Exportación HTML segura:** respuesta como adjunto con `X-Content-Type-Options: nosniff` y `Content-Security-Policy: sandbox; default-src 'none'; ...` (contenido HTML escapado).
+- **CSV admin anti-inyección de fórmulas:** prefijo `'` para celdas que inician con `=`, `+`, `-`, `@`, tab o CR en export de logs.
+- **Actividad:** filtrado de verbos sensibles para usuarios no owner/admin y catálogo de colecciones limitado al workspace solicitado.
+- **Rate limiting:** throttle `AuthRateThrottle` en registro, login y flujos de invitación (crear/revocar/responder), configurable por settings.
+- **Colaboración (frontend):** manejo explícito de `offline/online/disconnected` para mostrar estado local y reconectar con seguridad.
+- **E2E Fase 2:** Playwright levanta colaboración; nuevos escenarios para importación, búsqueda, exportación, papelera, admin y colaboración real de dos personas.
+
+### Validación
+- Backend local: `pytest --ds=config.settings_e2e -q --tb=short` — **117 passed**.
+- Backend Neon real (rama `etapa-7-test`, `--reuse-db`, sin crear DB): `pytest --ds=config.settings_test --reuse-db -q --tb=short` — **117 passed**.
+- Frontend: `npm run typecheck`, `npm run lint`, `npm run test` (**2 archivos / 9 tests**), `npm run build` OK.
+- Colaboración: `npm run typecheck`, `npm run lint`, `npm test` (**5 passed**), `npm run build` OK.
+- Playwright E2E: `npx playwright test --reporter=list` — **9/9 passed**.
+
+### Escenarios Fase 2 registrados
+- Importación (tamaño/datos inválidos/duplicados): PASS (pytest + E2E).
+- Búsqueda/actividad/papelera sin fuga cross-workspace: PASS (pytest + E2E).
+- Exportación HTML sin scripts ejecutables + headers de endurecimiento: PASS (pytest + E2E).
+- CSV logs sin fórmulas ejecutables: PASS (pytest).
+- Admin inaccesible para usuario común por UI/API: PASS (pytest + E2E).
+- Rate limits en registro/login/invitaciones: PASS (pytest).
+- Colaboración real dos navegadores (edición, offline, reconexión, revocación, restauración): PASS en local (Playwright, 2 contextos, Django+Hocuspocus locales).
+
+### Pendiente
+- Confirmar CI remoto en verde tras push.
+- Probar colaboración real contra demo desplegada/Neon (Fase 3; no hay deploy).
+- Rotar/definir password definitivo de `coopedocs_collab` y conectarlo al servicio de colaboración desplegado.
+- No se inició Fase 3.
+
 ## [Sin publicar] - 2026-03-27 - Fase 1 (estabilización y seguridad)
 
 ### Añadido / Cambiado

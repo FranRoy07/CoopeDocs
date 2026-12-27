@@ -43,5 +43,5 @@ CSRF_COOKIE_SECURE = False
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 REST_FRAMEWORK = {
     **base_settings.REST_FRAMEWORK,
-    "DEFAULT_THROTTLE_RATES": {"auth": "1000/min"},
+    "DEFAULT_THROTTLE_RATES": {"auth": "1000/min", "import": "1000/min"},
 }

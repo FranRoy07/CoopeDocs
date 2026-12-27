@@ -69,7 +69,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <div className="mb-6 flex items-center justify-between gap-4">
         <div>
-          <button type="button" onClick={onClose} className="btn-ghost btn-sm">? Volver al panel</button>
+          <button type="button" onClick={onClose} className="btn-ghost btn-sm">← Volver al panel</button>
           <h1 className="mt-2 text-2xl font-semibold">Panel de administración</h1>
         </div>
       </div>

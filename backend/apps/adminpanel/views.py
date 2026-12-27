@@ -22,6 +22,18 @@ def require_staff(user):
         raise PermissionDenied("Solo un administrador puede acceder a esta sección.")
 
 
+CSV_FORMULA_STARTERS = {"=", "+", "-", "@", "\t", "\r"}
+
+
+def _csv_safe(value) -> str:
+    """Neutraliza fórmulas al abrir el CSV en hojas de cálculo."""
+    text = "" if value is None else str(value)
+    stripped = text.lstrip(" \t\r\n")
+    if text[:1] in CSV_FORMULA_STARTERS or stripped[:1] in {"=", "+", "-", "@"}:
+        return "'" + text
+    return text
+
+
 class AdminUsersView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -163,7 +175,7 @@ class AdminLogsView(APIView):
             )
             writer.writeheader()
             for row in rows:
-                writer.writerow(row)
+                writer.writerow({key: _csv_safe(value) for key, value in row.items()})
             resp = HttpResponse(buf.getvalue(), content_type="text/csv; charset=utf-8")
             resp["Content-Disposition"] = 'attachment; filename="activity-logs.csv"'
             return resp
@@ -230,8 +242,8 @@ class AdminHealthView(APIView):
                 cursor.execute("SELECT 1")
                 cursor.fetchone()
             db_ok = True
-        except Exception as exc:
-            db_error = str(exc)
+        except Exception:
+            db_error = "No se pudo comprobar la base de datos."
 
         storage_configured = bool(
             getattr(settings, "AWS_STORAGE_BUCKET_NAME", None)

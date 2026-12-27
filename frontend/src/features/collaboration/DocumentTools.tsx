@@ -99,6 +99,25 @@ export default function DocumentTools({
     window.open(url, '_blank', 'noopener');
   };
 
+  const printDocument = () => {
+    const url = `/api/v1/documents/${documentId}/export/html/`;
+    const win = window.open(url, '_blank', 'noopener');
+    if (!win) {
+      setStatus('No se pudo abrir la vista de impresión. Revisa el bloqueo de ventanas emergentes.');
+      return;
+    }
+    setStatus('Se abrió la vista imprimible. Usa "Imprimir" o "Guardar como PDF" en tu navegador.');
+  };
+
+  const copyDocumentLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setStatus('Enlace copiado.');
+    } catch {
+      setStatus('No se pudo copiar el enlace.');
+    }
+  };
+
   useEffect(() => {
     let active = true;
     const fetchTools = async () => {
@@ -270,55 +289,73 @@ export default function DocumentTools({
 
   return (
     <div className="mt-8 space-y-6">
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Panel del documento">
-        {([
-          ['comments', 'Comentarios'],
-          ['history', 'Historial'],
-          ['export', 'Exportar'],
-        ] as const).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className={`rounded-lg border px-3 py-2 text-sm ${tab === id ? 'border-[#6f8f77] bg-[#5f7f67]/15 text-[#d7e5da]' : 'border-slate-700 text-slate-300'}`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Panel del documento</p>
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Panel del documento">
+          {([
+            ['comments', `Comentarios (${threads.length})`],
+            ['history', `Historial (${snapshots.length})`],
+            ['export', 'Archivo'],
+          ] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`rounded-lg border px-3 py-2 text-sm transition ${tab === id ? 'border-[#6f8f77] bg-[#5f7f67]/15 text-[#d7e5da]' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <section className={tab === 'export' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
-        <h2 className="text-lg font-semibold">Exportar documento</h2>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Formato de exportación"
-            value={exportFormat}
-            onChange={(event) => setExportFormat(event.target.value as 'md' | 'html' | 'txt' | 'json' | 'pdf' | 'docx')}
-            className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-          >
-            <option value="md">Markdown (.md)</option>
-            <option value="html">HTML (.html)</option>
-            <option value="txt">Texto plano (.txt)</option>
-            <option value="json">JSON (.json)</option>
-          </select>
-          <button
-            type="button"
-            onClick={exportDocument}
-            className="rounded-lg bg-[#5f7f67] hover:bg-[#6a8b72] px-3 py-2 text-sm font-semibold text-[#f3f7f4] border border-[#6f8f77] transition-colors"
-          >
-            Exportar
-          </button>
+        <h2 className="text-lg font-semibold">Archivo</h2>
+        <p className="mt-1 text-sm text-slate-400">Descarga, imprime o comparte el documento.</p>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+            <h3 className="text-sm font-semibold">Descargar / exportar</h3>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Formato de exportación"
+                value={exportFormat}
+                onChange={(event) => setExportFormat(event.target.value as 'md' | 'html' | 'txt' | 'json' | 'pdf' | 'docx')}
+                className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+              >
+                <option value="md">Markdown (.md)</option>
+                <option value="html">HTML (.html)</option>
+                <option value="txt">Texto plano (.txt)</option>
+                <option value="json">JSON (.json)</option>
+                <option value="pdf">PDF (.pdf)</option>
+                <option value="docx">Word (.docx)</option>
+              </select>
+              <button type="button" onClick={exportDocument} className="btn-primary btn-sm">Descargar</button>
+            </div>
+            <p className="mt-3 text-xs text-slate-400">
+              {exportFormat === 'txt' ? 'Texto plano no conserva formato.' : ''}
+              {exportFormat === 'md' ? 'Markdown conserva estructura básica.' : ''}
+              {exportFormat === 'html' ? 'HTML exporta una versión simple del contenido.' : ''}
+              {exportFormat === 'json' ? 'JSON incluye datos/metadatos para uso técnico.' : ''}
+              {exportFormat === 'pdf' ? 'PDF simple (texto/título), útil para leer o imprimir.' : ''}
+              {exportFormat === 'docx' ? 'DOCX editable simple (texto/título).' : ''}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+            <h3 className="text-sm font-semibold">Imprimir / guardar como PDF</h3>
+            <p className="mt-2 text-sm text-slate-400">Abre una vista imprimible. Desde ahí puedes imprimir o guardar como PDF en PC/móvil.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={printDocument} className="btn-secondary btn-sm">Abrir vista de impresión</button>
+              <button type="button" onClick={() => void copyDocumentLink()} className="btn-ghost btn-sm">Copiar enlace</button>
+            </div>
+          </div>
         </div>
-        <p className="mt-3 text-xs text-amber-200/90">
-          Aviso: la exportación usa el contenido/texto disponible. Algunos campos estructurados, formato rico o metadatos pueden no representarse completamente según el formato.
-          {exportFormat === 'txt' ? ' Texto plano no conserva formato.' : ''}
-          {exportFormat === 'md' ? ' Markdown conserva estructura básica.' : ''}
-          {exportFormat === 'html' ? ' HTML exporta una versión simple del contenido.' : ''}
-          {exportFormat === 'json' ? ' JSON incluye datos/metadatos para uso técnico.' : ''}
-          {exportFormat === 'pdf' ? ' PDF se genera como documento simple (texto/título) para lectura/impresión.' : ''}
-          {exportFormat === 'docx' ? ' DOCX se genera como documento editable simple (texto/título).' : ''}
+
+        <p className="mt-4 text-xs text-amber-200/90">
+          Aviso: la exportación usa el contenido/texto disponible. Algunos campos estructurados o formato rico pueden no representarse completamente según el formato.
         </p>
       </section>
 

@@ -33,6 +33,13 @@ En Fase 3 se agregó el diferenciador visual/producto: temas personalizables y u
 - **Navegación/UX:** breadcrumb en editor (`Espacio › Colección › Documento`), buscador rápido Ctrl+K en dashboard, estados vacíos más claros, panel de documento con pestañas básicas Comentarios/Historial/Exportar (`CloudEditor.tsx`, `WorkspaceDashboard.tsx`, `DocumentTools.tsx`).
 - **Indicador de estado:** editor mantiene indicador único visible (Guardado en la nube / Guardado en este dispositivo / Restauración pendiente / Error al guardar-conectar / Cargando).
 
+### Pulido adicional (misma Fase 3)
+
+- Panel de documento más completo: pestañas **Comentarios / Historial / Archivo** con contadores.
+- **Archivo**: descarga por formato (MD/HTML/TXT/JSON/PDF/DOCX), vista imprimible/Guardar como PDF, copiar enlace.
+- Botón “Empezar en blanco” en modo invitado; correcciones de mojibake visibles en editor/dashboard.
+- Estilos base de impresión.
+
 ### Validación Fase 3
 
 | Verificación | Resultado |
@@ -43,6 +50,7 @@ En Fase 3 se agregó el diferenciador visual/producto: temas personalizables y u
 | Frontend lint | `npm run lint` → OK |
 | Frontend tests (Vitest) | `npm run test` → **2 archivos / 9 tests passed** |
 | Frontend build | `npm run build` → OK (warning de chunk grande preexistente) |
+| Playwright E2E | **8/9 passed**. Falla: `fase2.spec.ts` colaboración real (sync inicial no llegó al 2º editor en esta corrida; pendiente de investigación, sin cambios en lógica Yjs/servidor de colaboración) |
 
 ### Alcance parcial / pendiente (Fase 3)
 

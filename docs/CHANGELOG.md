@@ -1,5 +1,17 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-03-27 - Fase 3 pulido (panel editor y UX)
+
+### Añadido / Cambiado
+- **Panel del editor más completo:** pestañas/secciones claras (Comentarios/Historial/Archivo), contadores, bloque Archivo con descarga por formato, vista imprimible/Guardar como PDF e “Copiar enlace”.
+- **Pulido UX:** breadcrumb en editor, estados/acciones más claros, correcciones de mojibake visibles en editor/dashboard/herramientas, botón “Empezar en blanco” en modo invitado.
+- **Impresión:** estilos base de impresión en frontend.
+
+### Validación
+- Backend: `pytest --ds=config.settings_e2e -q --tb=no` (**117 passed**), `ruff check .` OK.
+- Frontend: `npm run typecheck`, `npm run lint`, `npm run test` (**2 archivos / 9 tests**), `npm run build` OK.
+- Playwright E2E: **8/9 passed**. Falla pendiente de investigación: `fase2.spec.ts` “colaboración real entre dos personas...” (sync inicial no llegó al segundo editor en esta corrida; no se tocó lógica de sync/Yjs del servidor).
+
 ## [Sin publicar] - 2026-03-27 - Fase 3 (navegación, diseño y personalización)
 
 ### Añadido / Cambiado

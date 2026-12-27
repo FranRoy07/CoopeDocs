@@ -99,8 +99,8 @@ function makeYjsState(text: string): string {
 test('importación: modo invitado a cuenta y rechazo de payloads inválidos', async ({ page }) => {
   const suffix = Date.now();
   await page.goto('/');
-  await page.getByRole('button', { name: 'Abrir modo invitado' }).click();
-  await page.getByRole('button', { name: 'Nuevo documento' }).click();
+  await page.getByRole('button', { name: 'Modo invitado' }).click();
+  await page.getByRole('button', { name: 'Empezar en blanco' }).first().click();
   await page.getByLabel(/t.tulo del documento/i).fill('Receta local Fase 2');
   await expect(page.getByLabel(/t.tulo del documento/i)).toHaveValue('Receta local Fase 2');
 

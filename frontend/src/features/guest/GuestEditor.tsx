@@ -200,6 +200,7 @@ export function GuestWorkspace({
           <h1 className="mt-2 text-3xl font-semibold">¿Para qué es tu documento?</h1>
           <p className="mt-2 text-sm text-slate-400">Elige una plantilla o empieza en blanco. Se guarda solo en este navegador.</p>
         </div>
+        <button type="button" onClick={() => createDocument('free')} className="btn-primary self-start">Empezar en blanco</button>
       </div>
 
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

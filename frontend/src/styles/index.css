@@ -221,3 +221,11 @@ button[class*="border-slate-6"]:hover:not(:disabled) {
 .theme-swatch[aria-pressed="true"] { border-color: var(--app-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-accent) 25%, transparent); }
 .theme-swatch-preview { display: flex; gap: 4px; margin-bottom: 0.35rem; }
 .theme-swatch-preview span { height: 18px; flex: 1; border-radius: 4px; border: 1px solid rgba(128,128,128,0.25); }
+
+/* impresión básica */
+@media print {
+  body { background: #fff !important; color: #000 !important; }
+  .skip-link, button, [role="tablist"], nav, .theme-panel { display: none !important; }
+  .rounded-2xl, .rounded-xl { border-color: #ccc !important; box-shadow: none !important; }
+  a { color: #000; }
+}

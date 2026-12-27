@@ -14,17 +14,17 @@ test('loads API and guest local editor', async ({ page }) => {
   await expect(page.getByText('Coope Docs', { exact: true })).toBeVisible();
   await expect(page.getByText('API operativa')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Abrir modo invitado' }).click();
+  await page.getByRole('button', { name: 'Modo invitado' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Mis documentos locales' }),
+    page.getByRole('heading', { name: '¿Para qué es tu documento?' }),
   ).toBeVisible();
-  await expect(page.getByText(/solo en este navegador/i)).toBeVisible();
+  await expect(page.getByText(/Estos documentos viven solo en este navegador/i)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Nuevo documento' }).click();
+  await page.getByRole('button', { name: 'Empezar en blanco' }).first().click();
   await expect(page.getByLabel(/t.tulo del documento/i)).toBeVisible();
   await page.getByLabel(/t.tulo del documento/i).fill('Receta offline');
   await page.reload();
-  await page.getByRole('button', { name: 'Abrir modo invitado' }).click();
+  await page.getByRole('button', { name: 'Modo invitado' }).click();
   await expect(page.getByText('Receta offline')).toBeVisible();
 });
 

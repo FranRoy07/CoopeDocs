@@ -784,7 +784,7 @@ export default function WorkspaceDashboard({
               Actualizar
             </button>
           </div>
-          {loadingTrash ? <p className="mt-3 text-sm text-slate-400">Cargandoâ€¦</p> : null}
+          {loadingTrash ? <p className="mt-3 text-sm text-slate-400">Cargando…</p> : null}
           <ul className="mt-4 divide-y divide-slate-800">
             {trashItems.map((item) => (
               <li key={item.id} className="py-3">
@@ -823,7 +823,7 @@ export default function WorkspaceDashboard({
               Actualizar
             </button>
           </div>
-          {loadingActivity ? <p className="mt-3 text-sm text-slate-400">Cargandoâ€¦</p> : null}
+          {loadingActivity ? <p className="mt-3 text-sm text-slate-400">Cargando…</p> : null}
           <ul className="mt-4 space-y-3">
             {activityItems.map((item) => (
               <li key={item.id} className="text-sm">

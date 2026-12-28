@@ -2,9 +2,9 @@
 
 Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en colaboración real, persistencia en base de datos y trabajo offline.
 
-> **Estado actual (2026-12-28):** Fase A y Fase 1 del plan maestro ejecutadas localmente (calidad, imágenes estables, portadas, importación, configuración, CI y consistencia visual).  
-> **Validado localmente:** backend `132 passed` + `ruff` OK; frontend `typecheck`, `lint`, `8 tests` y `build` OK; Playwright E2E `10/10` OK.  
-> **Pendiente:** Fase 2 (plantillas 2.0/editor), Fase 3 (llegada) y **Fase B** (despliegue/demo con Neon, storage, email real y monitoreo).
+> **Estado actual (2026-12-28):** Fases 1 y 2 del plan maestro ejecutadas localmente (confianza + plantillas 2.0/editor).  
+> **Validado localmente:** backend `136 passed` + `ruff` OK; frontend `typecheck`, `lint`, `10 tests` y `build` OK; Playwright E2E `11/11` OK.  
+> **Pendiente:** Fase 3 (llegada: enlaces públicos, PWA, SEO, importación de archivos) y **Fase B** (despliegue/demo con Neon, storage, email real y monitoreo).
 
 ## Fuente de verdad documental
 
@@ -17,14 +17,14 @@ Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en col
 
 - **Cuentas y acceso:** registro, login, logout, sesión, CSRF, recuperación de contraseña, cambio de contraseña y cambio de correo con token.
 - **Workspaces y permisos:** workspaces, membresías, roles, invitaciones y control de acceso.
-- **Documentos y colecciones:** CRUD, colecciones, 16 plantillas con estructura inicial (receta con ingredientes/pasos, wiki con atributos/relaciones y 14 plantillas más), diseño de colección configurable.
+- **Documentos y colecciones:** CRUD, colecciones, 26 plantillas con estructura inicial y campos tipados (receta, wiki, presupuesto, inventario, tareas, acta, CV, etc.), vista previa, favoritas y plantillas guardadas por el usuario; diseño de colección configurable.
 - **Editor local/cloud:** editor TipTap + Yjs, persistencia local (IndexedDB), modo invitado.
 - **Modo invitado + importación:** documentos locales invitado e importación a cuenta (flujo de registro/importación).
 - **Colaboración:** JWT de colaboración, sincronización realtime (Hocuspocus/Yjs), persistencia y restauración de estado.
 - **Comentarios e historial:** comentarios/hilos y snapshots/restauración (Etapa 7).
 - **Búsqueda avanzada:** filtros, resaltado, orden, paginación / cargar más.
 - **Papelera y actividad:** borrado lógico, restauración, purga, registro de actividad.
-- **Exportación:** Markdown/HTML/TXT/JSON/PDF/DOCX (texto/título) e impresión solo del documento.
+- **Exportación:** Markdown/HTML/TXT/JSON/PDF/DOCX/CSV con campos estructurados, tablas, ingredientes, pasos y relaciones; impresión solo del documento.
 - **Panel de administración (staff):** gestión básica de usuarios, logs (con export CSV), config y health.
 - **UI/UX:** AppShell compartido, 16 temas, accesibilidad base, responsividad, toasts/confirmaciones, perfil con avatar local e iniciales, dashboard por secciones y onboarding descartable.
 
@@ -129,9 +129,9 @@ npx playwright test --reporter=list
 ## Notas y limitaciones actuales
 
 - **Fase B (deploy/demo):** pendiente; requiere Neon real, storage S3/Neon Object Storage, SMTP real, Redis, proxy `/api` del frontend y `COLLAB_PUBLIC_URL`.
-- **Exportación PDF/DOCX:** incluye título y texto plano; la exportación rica con campos estructurados/imágenes está planificada en Fase 2.
+- **Exportación PDF/DOCX:** incluye campos estructurados, tablas, ingredientes/pasos y relaciones; el cuerpo rico se exporta como texto con párrafos (imágenes embebidas no incluidas aún).
 - **Imágenes cloud/portadas:** requieren storage configurado; las URLs de assets ya son estables vía proxy autenticado.
-- **E2E:** 10 escenarios Playwright en verde localmente; falta integrarlos como gate de CI en Fase B.
+- **E2E:** 11 escenarios Playwright en verde localmente; falta integrarlos como gate de CI en Fase B.
 - **Documentación:** `ERS-CoopeDocs.md` queda como especificación histórica local; el estado operativo está en `docs/PROJECT_PROGRESS.md`.
 - **Documentación**: esta etapa actualiza la documentación; seguir revisando coherencia al cerrar pendientes.
 

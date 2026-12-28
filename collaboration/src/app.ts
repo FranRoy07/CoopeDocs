@@ -199,6 +199,25 @@ function replaceDocumentContent(destination: Y.Doc, source: Y.Doc): void {
   });
 }
 
+function flattenFieldValues(value: unknown): string[] {
+  if (value === null || value === undefined || typeof value === 'boolean') return [];
+  if (typeof value === 'string') return value.trim() ? [value] : [];
+  if (typeof value === 'number') return Number.isFinite(value) ? [String(value)] : [];
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => {
+      if (item && typeof item === 'object') {
+        const record = item as Record<string, unknown>;
+        return flattenFieldValues(record.text ?? record.label ?? Object.values(record));
+      }
+      return flattenFieldValues(item);
+    });
+  }
+  if (typeof value === 'object') {
+    return Object.values(value as Record<string, unknown>).flatMap(flattenFieldValues);
+  }
+  return [];
+}
+
 export function documentProjection(document: Y.Doc): {
   title: string;
   plainText: string;
@@ -252,6 +271,7 @@ export function documentProjection(document: Y.Doc): {
     ...ingredients.map((item) => String(item.name ?? '')),
     ...steps.map((item) => String(item.bodyText ?? '')),
     ...attributes.map((item) => String(item.value ?? '')),
+    ...Object.entries(fields).flatMap(([key, value]) => [key, ...flattenFieldValues(value)]),
   ]
     .filter(Boolean)
     .join(' ')

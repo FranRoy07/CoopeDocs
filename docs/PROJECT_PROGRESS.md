@@ -143,6 +143,17 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
 - **Validación:** backend ruff/format OK + **132 tests**; frontend typecheck/lint/**8 tests**/build OK; Playwright E2E **10/10** OK.
 - **Fase B sigue pendiente** (no iniciada).
 
+## Fase 2 - Siguiente: Plantillas 2.0 y editor (2026-12-28, local)
+
+- **Fuente única de plantillas:** nuevo `backend/apps/documents/templates_catalog.json` con metadata, campos tipados y seeds; backend y frontend lo consumen (se eliminó la duplicación de catálogo/seeds).
+- **26 plantillas:** las 16 existentes profundizadas con campos tipados + 10 nuevas (Lista de tareas, Acta de asamblea, Plan de clases, Menú semanal, Inventario, CV, Guion de video/podcast, Plan de contenidos, Ficha de cliente, Checklist de mudanza/trámites).
+- **Motor de campos tipados:** `TemplateFields.tsx` soporta texto, textarea, número, fecha, booleano, select, tags, checklist y tablas en Yjs; renderizado en invitado y cuenta.
+- **Galería:** búsqueda/filtros, preview de plantilla, favoritas, recientes, "Ver todas" y **Mis plantillas** (guardar documento como plantilla local, eliminar).
+- **Editor:** `EditorToolbar` (títulos, enlaces, listas, citas, código, separador, negrita/cursiva/tachado, deshacer/rehacer) en cuenta e invitado; guardado automático de título con estado; compresión de imágenes/portadas en cliente; exportación CSV agregada.
+- **Exportación estructurada:** MD/HTML/TXT/JSON/PDF/DOCX/CSV con campos, tablas, ingredientes, pasos, atributos y relaciones; proyección ampliada para campos genéricos y búsqueda por sus valores.
+- **Validación:** backend ruff/format OK + **136 tests**; frontend typecheck/lint/**10 tests**/build OK; Playwright E2E **11/11** OK.
+- **Fase B sigue pendiente** (no iniciada).
+
 ## Pendientes principales
 
 1. **Reejecutar Playwright E2E completo** (`mvp.spec.ts`/`fase2.spec.ts`) en entorno de pruebas; `fase2.spec.ts` colaboración real sigue flaky localmente.

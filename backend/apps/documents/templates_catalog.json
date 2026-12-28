@@ -1,0 +1,1430 @@
+{
+  "version": 1,
+  "templates": {
+    "free": {
+      "name": "En blanco",
+      "description": "Empieza desde cero y escribe lo que necesites.",
+      "icon": "📄",
+      "category": "General",
+      "sampleTitle": "Documento sin título",
+      "fields": [],
+      "seed": {
+        "bodyHtml": "<p></p>"
+      }
+    },
+    "cooking": {
+      "name": "Receta",
+      "description": "Ingredientes, pasos y tiempos de cocina.",
+      "icon": "🍳",
+      "category": "Cocina",
+      "sampleTitle": "Mi receta",
+      "fields": [
+        {
+          "key": "servings",
+          "label": "Porciones",
+          "type": "number",
+          "min": 1,
+          "max": 1000
+        },
+        {
+          "key": "prepMinutes",
+          "label": "Preparación (min)",
+          "type": "number",
+          "min": 0,
+          "max": 1440
+        },
+        {
+          "key": "cookMinutes",
+          "label": "Cocción (min)",
+          "type": "number",
+          "min": 0,
+          "max": 1440
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Descripción</h2><p>Una receta deliciosa y fácil de preparar.</p><h2>Notas</h2><p>Consejos, variantes o acompañamientos.</p>",
+        "fields": {
+          "servings": 4,
+          "prepMinutes": 15,
+          "cookMinutes": 20
+        },
+        "categories": [
+          "casera"
+        ],
+        "ingredients": [
+          {
+            "name": "Ingrediente 1",
+            "amount": 1,
+            "unit": "unidad",
+            "note": ""
+          },
+          {
+            "name": "Ingrediente 2",
+            "amount": 200,
+            "unit": "g",
+            "note": ""
+          },
+          {
+            "name": "Ingrediente 3",
+            "amount": 1,
+            "unit": "cda",
+            "note": "al gusto"
+          }
+        ],
+        "steps": [
+          {
+            "body": "Preparar los ingredientes y tener todo listo.",
+            "duration": 5
+          },
+          {
+            "body": "Cocinar siguiendo el paso principal de la receta.",
+            "duration": 15
+          },
+          {
+            "body": "Servir y disfrutar.",
+            "duration": 2
+          }
+        ]
+      }
+    },
+    "wiki": {
+      "name": "Wiki / ficha",
+      "description": "Artículos conectados con campos y relaciones.",
+      "icon": "🧩",
+      "category": "Conocimiento",
+      "sampleTitle": "Nueva ficha",
+      "fields": [],
+      "seed": {
+        "bodyHtml": "<h2>Resumen</h2><p>Describe aquí de qué trata esta ficha.</p><h2>Detalles</h2><p>Agrega contexto, información importante y referencias.</p><h2>Notas</h2><p>Observaciones adicionales.</p>",
+        "categories": [
+          "general"
+        ],
+        "attributes": [
+          {
+            "key": "Tipo",
+            "type": "text",
+            "value": ""
+          },
+          {
+            "key": "Estado",
+            "type": "text",
+            "value": ""
+          }
+        ]
+      }
+    },
+    "meeting-notes": {
+      "name": "Notas de reunión",
+      "description": "Agenda, acuerdos y pendientes.",
+      "icon": "📝",
+      "category": "Trabajo",
+      "sampleTitle": "Reunión",
+      "fields": [
+        {
+          "key": "date",
+          "label": "Fecha",
+          "type": "date"
+        },
+        {
+          "key": "attendees",
+          "label": "Asistentes",
+          "type": "textarea",
+          "placeholder": "Una persona por línea"
+        },
+        {
+          "key": "objective",
+          "label": "Objetivo",
+          "type": "text"
+        },
+        {
+          "key": "followUpDate",
+          "label": "Próximo seguimiento",
+          "type": "date"
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Agenda</h2><ul><li><p>Tema 1</p></li><li><p>Tema 2</p></li></ul><h2>Acuerdos</h2><ul><li><p></p></li></ul><h2>Pendientes</h2><ul><li><p>[ ] Responsable — tarea</p></li></ul>",
+        "fields": {
+          "date": "",
+          "attendees": "",
+          "objective": "",
+          "followUpDate": ""
+        }
+      }
+    },
+    "student-notes": {
+      "name": "Apuntes de estudio",
+      "description": "Resúmenes y conceptos clave para estudiar.",
+      "icon": "🎓",
+      "category": "Estudio",
+      "sampleTitle": "Apuntes",
+      "fields": [
+        {
+          "key": "subject",
+          "label": "Materia",
+          "type": "text"
+        },
+        {
+          "key": "examDate",
+          "label": "Fecha de examen",
+          "type": "date"
+        },
+        {
+          "key": "priority",
+          "label": "Prioridad",
+          "type": "select",
+          "options": [
+            "baja",
+            "media",
+            "alta"
+          ]
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Tema</h2><p></p><h2>Ideas clave</h2><ul><li><p></p></li></ul><h2>Resumen</h2><p></p><h2>Preguntas / repaso</h2><ul><li><p></p></li></ul>",
+        "fields": {
+          "subject": "",
+          "examDate": "",
+          "priority": "media"
+        }
+      }
+    },
+    "project-brief": {
+      "name": "Brief de proyecto",
+      "description": "Objetivos, alcance y próximos pasos.",
+      "icon": "📌",
+      "category": "Trabajo",
+      "sampleTitle": "Brief del proyecto",
+      "fields": [
+        {
+          "key": "status",
+          "label": "Estado",
+          "type": "select",
+          "options": [
+            "planificado",
+            "en marcha",
+            "pausado",
+            "finalizado"
+          ]
+        },
+        {
+          "key": "owner",
+          "label": "Responsable",
+          "type": "text"
+        },
+        {
+          "key": "startDate",
+          "label": "Inicio",
+          "type": "date"
+        },
+        {
+          "key": "endDate",
+          "label": "Entrega estimada",
+          "type": "date"
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Objetivo</h2><p></p><h2>Alcance</h2><ul><li><p></p></li></ul><h2>Entregables</h2><ul><li><p></p></li></ul><h2>Responsables</h2><p></p><h2>Próximos pasos</h2><ul><li><p>[ ] </p></li></ul>",
+        "fields": {
+          "status": "en marcha",
+          "owner": "",
+          "startDate": "",
+          "endDate": ""
+        }
+      }
+    },
+    "letter": {
+      "name": "Carta / documento",
+      "description": "Una carta formal o comunicación importante.",
+      "icon": "✉️",
+      "category": "Documentos",
+      "sampleTitle": "Carta",
+      "fields": [
+        {
+          "key": "recipient",
+          "label": "Destinatario",
+          "type": "text"
+        },
+        {
+          "key": "subject",
+          "label": "Asunto",
+          "type": "text"
+        },
+        {
+          "key": "date",
+          "label": "Fecha",
+          "type": "date"
+        },
+        {
+          "key": "sender",
+          "label": "Remitente",
+          "type": "text"
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<p>[Lugar y fecha]</p><p></p><p><strong>Para:</strong> [Nombre / destinatario]</p><p><strong>Asunto:</strong> [Asunto]</p><p></p><p>Estimado/a:</p><p></p><p>[Cuerpo de la carta]</p><p></p><p>Atentamente,</p><p>[Tu nombre]</p>",
+        "fields": {
+          "recipient": "",
+          "subject": "",
+          "date": "",
+          "sender": ""
+        },
+        "categories": [
+          "carta"
+        ]
+      }
+    },
+    "birthday-card": {
+      "name": "Tarjeta de cumpleaños",
+      "description": "Un mensaje especial para alguien.",
+      "icon": "🎂",
+      "category": "Personal",
+      "sampleTitle": "Feliz cumpleaños",
+      "fields": [
+        {
+          "key": "recipient",
+          "label": "Para",
+          "type": "text"
+        },
+        {
+          "key": "sender",
+          "label": "De",
+          "type": "text"
+        },
+        {
+          "key": "date",
+          "label": "Fecha",
+          "type": "date"
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>¡Feliz cumpleaños!</h2><p>Querido/a [nombre],</p><p></p><p>[Escribe aquí tu mensaje especial.]</p><p></p><p>Con cariño,</p><p>[Tu nombre]</p>",
+        "fields": {
+          "recipient": "",
+          "sender": "",
+          "date": ""
+        },
+        "categories": [
+          "personal"
+        ]
+      }
+    },
+    "game-guide": {
+      "name": "Guía de juego",
+      "description": "Estrategias, personajes y secretos.",
+      "icon": "🎮",
+      "category": "Gaming",
+      "sampleTitle": "Guía de juego",
+      "fields": [
+        {
+          "key": "platforms",
+          "label": "Plataformas",
+          "type": "tags",
+          "placeholder": "PC, consola, móvil"
+        },
+        {
+          "key": "difficulty",
+          "label": "Dificultad",
+          "type": "select",
+          "options": [
+            "fácil",
+            "media",
+            "difícil"
+          ]
+        },
+        {
+          "key": "genre",
+          "label": "Género",
+          "type": "tags"
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Resumen del juego</h2><p></p><h2>Objetivo</h2><p></p><h2>Consejos / estrategia</h2><ul><li><p></p></li></ul><h2>Personajes / ítems</h2><ul><li><p></p></li></ul><h2>Secretos o notas</h2><p></p>",
+        "fields": {
+          "platforms": [],
+          "difficulty": "media",
+          "genre": []
+        }
+      }
+    },
+    "travel-plan": {
+      "name": "Plan de viaje",
+      "description": "Itinerario, reservas y lugares a visitar.",
+      "icon": "🧳",
+      "category": "Personal",
+      "sampleTitle": "Mi viaje",
+      "fields": [
+        {
+          "key": "destination",
+          "label": "Destino",
+          "type": "text"
+        },
+        {
+          "key": "startDate",
+          "label": "Salida",
+          "type": "date"
+        },
+        {
+          "key": "endDate",
+          "label": "Regreso",
+          "type": "date"
+        },
+        {
+          "key": "budget",
+          "label": "Presupuesto",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "key": "transport",
+          "label": "Transporte",
+          "type": "text"
+        },
+        {
+          "key": "lodging",
+          "label": "Alojamiento",
+          "type": "text"
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Destino y fechas</h2><p><strong>Destino:</strong> </p><p><strong>Fechas:</strong> </p><h2>Itinerario</h2><ul><li><p>Día 1: </p></li><li><p>Día 2: </p></li></ul><h2>Reservas</h2><ul><li><p></p></li></ul><h2>Para llevar</h2><ul><li><p></p></li></ul>",
+        "fields": {
+          "destination": "",
+          "startDate": "",
+          "endDate": "",
+          "budget": 0,
+          "transport": "",
+          "lodging": ""
+        },
+        "categories": [
+          "viaje"
+        ]
+      }
+    },
+    "reading-journal": {
+      "name": "Diario de lectura",
+      "description": "Libros, ideas y citas para recordar.",
+      "icon": "📚",
+      "category": "Estudio",
+      "sampleTitle": "Diario de lectura",
+      "fields": [
+        {
+          "key": "author",
+          "label": "Autor",
+          "type": "text"
+        },
+        {
+          "key": "rating",
+          "label": "Valoración (1-5)",
+          "type": "number",
+          "min": 1,
+          "max": 5
+        },
+        {
+          "key": "progressPages",
+          "label": "Páginas leídas",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "key": "totalPages",
+          "label": "Páginas totales",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "key": "status",
+          "label": "Estado",
+          "type": "select",
+          "options": [
+            "pendiente",
+            "leyendo",
+            "terminado"
+          ]
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Libro</h2><p><strong>Título:</strong> </p><p><strong>Autor:</strong> </p><h2>Ideas principales</h2><ul><li><p></p></li></ul><h2>Citas favoritas</h2><blockquote><p></p></blockquote><h2>Mi opinión</h2><p></p>",
+        "fields": {
+          "author": "",
+          "rating": 0,
+          "progressPages": 0,
+          "totalPages": 0,
+          "status": "leyendo"
+        },
+        "categories": [
+          "lectura"
+        ]
+      }
+    },
+    "fitness-log": {
+      "name": "Rutina / bienestar",
+      "description": "Entrenamientos, metas y seguimiento.",
+      "icon": "💪",
+      "category": "Personal",
+      "sampleTitle": "Mi rutina",
+      "fields": [
+        {
+          "key": "goal",
+          "label": "Objetivo",
+          "type": "text"
+        },
+        {
+          "key": "startDate",
+          "label": "Fecha de inicio",
+          "type": "date"
+        },
+        {
+          "key": "weeklyFrequency",
+          "label": "Días por semana",
+          "type": "number",
+          "min": 1,
+          "max": 14
+        },
+        {
+          "key": "level",
+          "label": "Nivel",
+          "type": "select",
+          "options": [
+            "principiante",
+            "intermedio",
+            "avanzado"
+          ]
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Objetivo</h2><p></p><h2>Rutina</h2><ul><li><p>Ejercicio - series/reps</p></li></ul><h2>Seguimiento</h2><p><strong>Fecha:</strong> </p><p><strong>Notas:</strong> </p>",
+        "fields": {
+          "goal": "",
+          "startDate": "",
+          "weeklyFrequency": 3,
+          "level": "principiante"
+        },
+        "categories": [
+          "bienestar"
+        ]
+      }
+    },
+    "product-catalog": {
+      "name": "Catálogo de productos",
+      "description": "Fichas con fotos y detalles de productos.",
+      "icon": "🛍️",
+      "category": "Trabajo",
+      "sampleTitle": "Catálogo",
+      "fields": [
+        {
+          "key": "price",
+          "label": "Precio",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "key": "currency",
+          "label": "Moneda",
+          "type": "text",
+          "placeholder": "ARS, USD, EUR…"
+        },
+        {
+          "key": "stock",
+          "label": "Stock",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "key": "sku",
+          "label": "SKU / código",
+          "type": "text"
+        },
+        {
+          "key": "available",
+          "label": "Disponible",
+          "type": "boolean"
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Producto / servicio</h2><p><strong>Nombre:</strong> </p><p><strong>Descripción:</strong> </p><h2>Características</h2><ul><li><p></p></li></ul><h2>Notas</h2><p></p>",
+        "fields": {
+          "price": 0,
+          "currency": "",
+          "stock": 0,
+          "sku": "",
+          "available": true
+        },
+        "categories": [
+          "catálogo"
+        ]
+      }
+    },
+    "budget": {
+      "name": "Presupuesto",
+      "description": "Ingresos, gastos y seguimiento para ordenar tus finanzas.",
+      "icon": "💶",
+      "category": "Finanzas",
+      "sampleTitle": "Mi presupuesto",
+      "fields": [
+        {
+          "key": "period",
+          "label": "Periodo",
+          "type": "date"
+        },
+        {
+          "key": "currency",
+          "label": "Moneda",
+          "type": "text",
+          "placeholder": "ARS, USD, EUR…"
+        },
+        {
+          "key": "incomeTotal",
+          "label": "Ingresos totales",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "key": "savingsGoal",
+          "label": "Meta de ahorro",
+          "type": "number",
+          "min": 0
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Resumen del período</h2><p><strong>Periodo:</strong> </p><p><strong>Moneda:</strong> </p><h2>Ingresos</h2><ul><li><p>Concepto - monto</p></li></ul><h2>Gastos</h2><ul><li><p>Concepto - monto</p></li></ul><h2>Ahorro y notas</h2><p></p>",
+        "fields": {
+          "period": "",
+          "currency": "",
+          "incomeTotal": 0,
+          "savingsGoal": 0
+        },
+        "categories": [
+          "finanzas"
+        ]
+      }
+    },
+    "event-plan": {
+      "name": "Plan de evento",
+      "description": "Organiza invitados, cronograma y tareas de un evento.",
+      "icon": "🎉",
+      "category": "Eventos",
+      "sampleTitle": "Plan del evento",
+      "fields": [
+        {
+          "key": "eventDate",
+          "label": "Fecha del evento",
+          "type": "date"
+        },
+        {
+          "key": "location",
+          "label": "Lugar",
+          "type": "text"
+        },
+        {
+          "key": "guestCount",
+          "label": "Invitados estimados",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "key": "budget",
+          "label": "Presupuesto",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "key": "status",
+          "label": "Estado",
+          "type": "select",
+          "options": [
+            "planificación",
+            "confirmado",
+            "finalizado"
+          ]
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Datos del evento</h2><p><strong>Fecha:</strong> </p><p><strong>Lugar:</strong> </p><h2>Invitados</h2><ul><li><p>Nombre - confirmación</p></li></ul><h2>Cronograma</h2><ul><li><p>Horario - actividad</p></li></ul><h2>Presupuesto</h2><p></p><h2>Pendientes</h2><ul><li><p>[ ] Responsable - tarea</p></li></ul>",
+        "fields": {
+          "eventDate": "",
+          "location": "",
+          "guestCount": 0,
+          "budget": 0,
+          "status": "planificación"
+        },
+        "categories": [
+          "evento"
+        ]
+      }
+    },
+    "habit-tracker": {
+      "name": "Seguimiento de hábitos",
+      "description": "Metas, hábitos diarios y notas de progreso personal.",
+      "icon": "🌱",
+      "category": "Bienestar",
+      "sampleTitle": "Mis hábitos",
+      "fields": [
+        {
+          "key": "goal",
+          "label": "Meta",
+          "type": "text"
+        },
+        {
+          "key": "frequency",
+          "label": "Frecuencia",
+          "type": "select",
+          "options": [
+            "diaria",
+            "días hábiles",
+            "semanal"
+          ]
+        },
+        {
+          "key": "startDate",
+          "label": "Fecha de inicio",
+          "type": "date"
+        },
+        {
+          "key": "targetDays",
+          "label": "Días objetivo",
+          "type": "number",
+          "min": 1,
+          "max": 365
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Objetivo</h2><p></p><h2>Hábitos diarios</h2><ul><li><p>Hábito - frecuencia</p></li></ul><h2>Seguimiento semanal</h2><ul><li><p>Lunes</p></li><li><p>Martes</p></li></ul><h2>Reflexiones</h2><p></p>",
+        "fields": {
+          "goal": "",
+          "frequency": "diaria",
+          "startDate": "",
+          "targetDays": 30
+        },
+        "categories": [
+          "bienestar",
+          "hábitos"
+        ]
+      }
+    },
+    "task-list": {
+      "name": "Lista de tareas / proyecto",
+      "description": "Tareas con responsable, fecha y estado.",
+      "icon": "✅",
+      "category": "Trabajo",
+      "sampleTitle": "Lista de tareas",
+      "fields": [
+        {
+          "key": "project",
+          "label": "Proyecto",
+          "type": "text"
+        },
+        {
+          "key": "dueDate",
+          "label": "Fecha límite",
+          "type": "date"
+        },
+        {
+          "key": "priority",
+          "label": "Prioridad",
+          "type": "select",
+          "options": [
+            "baja",
+            "media",
+            "alta",
+            "urgente"
+          ]
+        },
+        {
+          "key": "tasks",
+          "label": "Tareas",
+          "type": "table",
+          "columns": [
+            {
+              "key": "task",
+              "label": "Tarea"
+            },
+            {
+              "key": "owner",
+              "label": "Responsable"
+            },
+            {
+              "key": "due",
+              "label": "Fecha"
+            },
+            {
+              "key": "status",
+              "label": "Estado"
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Contexto</h2><p>Describe el objetivo del proyecto o la lista.</p><h2>Notas</h2><p></p>",
+        "fields": {
+          "project": "",
+          "dueDate": "",
+          "priority": "media",
+          "tasks": [
+            {
+              "task": "Definir objetivo",
+              "owner": "",
+              "due": "",
+              "status": "pendiente"
+            },
+            {
+              "task": "Buscar información",
+              "owner": "",
+              "due": "",
+              "status": "pendiente"
+            },
+            {
+              "task": "Revisar y cerrar",
+              "owner": "",
+              "due": "",
+              "status": "pendiente"
+            }
+          ]
+        },
+        "categories": [
+          "proyecto"
+        ]
+      }
+    },
+    "assembly-minutes": {
+      "name": "Acta de asamblea",
+      "description": "Registra acuerdos y responsables de una asamblea o reunión cooperativa.",
+      "icon": "🏛️",
+      "category": "Documentos",
+      "sampleTitle": "Acta de asamblea",
+      "fields": [
+        {
+          "key": "date",
+          "label": "Fecha",
+          "type": "date"
+        },
+        {
+          "key": "place",
+          "label": "Lugar",
+          "type": "text"
+        },
+        {
+          "key": "chair",
+          "label": "Preside",
+          "type": "text"
+        },
+        {
+          "key": "secretary",
+          "label": "Secretaría",
+          "type": "text"
+        },
+        {
+          "key": "attendees",
+          "label": "Asistentes",
+          "type": "textarea"
+        },
+        {
+          "key": "agreements",
+          "label": "Acuerdos",
+          "type": "table",
+          "columns": [
+            {
+              "key": "agreement",
+              "label": "Acuerdo"
+            },
+            {
+              "key": "owner",
+              "label": "Responsable"
+            },
+            {
+              "key": "due",
+              "label": "Plazo"
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Orden del día</h2><ul><li><p>1. </p></li><li><p>2. </p></li></ul><h2>Desarrollo</h2><p></p><h2>Observaciones</h2><p></p>",
+        "fields": {
+          "date": "",
+          "place": "",
+          "chair": "",
+          "secretary": "",
+          "attendees": "",
+          "agreements": [
+            {
+              "agreement": "",
+              "owner": "",
+              "due": ""
+            }
+          ]
+        },
+        "categories": [
+          "acta"
+        ]
+      }
+    },
+    "lesson-plan": {
+      "name": "Plan de clases",
+      "description": "Organiza objetivos, actividades y evaluación de una clase.",
+      "icon": "👩‍🏫",
+      "category": "Estudio",
+      "sampleTitle": "Plan de clases",
+      "fields": [
+        {
+          "key": "subject",
+          "label": "Materia",
+          "type": "text"
+        },
+        {
+          "key": "grade",
+          "label": "Curso / nivel",
+          "type": "text"
+        },
+        {
+          "key": "topic",
+          "label": "Tema",
+          "type": "text"
+        },
+        {
+          "key": "durationMinutes",
+          "label": "Duración (min)",
+          "type": "number",
+          "min": 1,
+          "max": 600
+        },
+        {
+          "key": "objectives",
+          "label": "Objetivos",
+          "type": "textarea"
+        },
+        {
+          "key": "activities",
+          "label": "Actividades",
+          "type": "checklist"
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Inicio</h2><p></p><h2>Desarrollo</h2><p></p><h2>Cierre y evaluación</h2><p></p>",
+        "fields": {
+          "subject": "",
+          "grade": "",
+          "topic": "",
+          "durationMinutes": 60,
+          "objectives": "",
+          "activities": [
+            {
+              "id": "act-1",
+              "text": "Presentar el tema",
+              "done": false
+            },
+            {
+              "id": "act-2",
+              "text": "Actividad práctica",
+              "done": false
+            },
+            {
+              "id": "act-3",
+              "text": "Cierre y preguntas",
+              "done": false
+            }
+          ]
+        },
+        "categories": [
+          "clase"
+        ]
+      }
+    },
+    "weekly-menu": {
+      "name": "Menú semanal",
+      "description": "Planifica comidas y arma la lista de compras.",
+      "icon": "🍽️",
+      "category": "Cocina",
+      "sampleTitle": "Menú semanal",
+      "fields": [
+        {
+          "key": "weekStart",
+          "label": "Inicio de semana",
+          "type": "date"
+        },
+        {
+          "key": "people",
+          "label": "Personas",
+          "type": "number",
+          "min": 1,
+          "max": 50
+        },
+        {
+          "key": "budget",
+          "label": "Presupuesto semanal",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "key": "shoppingList",
+          "label": "Lista de compras",
+          "type": "checklist"
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Lunes</h2><p></p><h2>Martes</h2><p></p><h2>Miércoles</h2><p></p><h2>Jueves</h2><p></p><h2>Viernes</h2><p></p><h2>Sábado y domingo</h2><p></p>",
+        "fields": {
+          "weekStart": "",
+          "people": 4,
+          "budget": 0,
+          "shoppingList": [
+            {
+              "id": "shop-1",
+              "text": "Frutas y verduras",
+              "done": false
+            },
+            {
+              "id": "shop-2",
+              "text": "Proteínas",
+              "done": false
+            },
+            {
+              "id": "shop-3",
+              "text": "Almacén",
+              "done": false
+            }
+          ]
+        },
+        "categories": [
+          "menú"
+        ]
+      }
+    },
+    "inventory": {
+      "name": "Inventario / stock",
+      "description": "Controla productos, cantidades y stock mínimo.",
+      "icon": "📦",
+      "category": "Trabajo",
+      "sampleTitle": "Inventario",
+      "fields": [
+        {
+          "key": "location",
+          "label": "Ubicación / depósito",
+          "type": "text"
+        },
+        {
+          "key": "responsible",
+          "label": "Responsable",
+          "type": "text"
+        },
+        {
+          "key": "lastCount",
+          "label": "Último recuento",
+          "type": "date"
+        },
+        {
+          "key": "items",
+          "label": "Productos",
+          "type": "table",
+          "columns": [
+            {
+              "key": "product",
+              "label": "Producto"
+            },
+            {
+              "key": "quantity",
+              "label": "Cantidad"
+            },
+            {
+              "key": "unit",
+              "label": "Unidad"
+            },
+            {
+              "key": "minimum",
+              "label": "Stock mínimo"
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Notas de control</h2><p>Registra movimientos, proveedores o incidencias.</p>",
+        "fields": {
+          "location": "",
+          "responsible": "",
+          "lastCount": "",
+          "items": [
+            {
+              "product": "",
+              "quantity": "0",
+              "unit": "unidad",
+              "minimum": "0"
+            }
+          ]
+        },
+        "categories": [
+          "inventario"
+        ]
+      }
+    },
+    "cv": {
+      "name": "CV / portafolio",
+      "description": "Hoja de vida y portafolio listo para compartir o imprimir.",
+      "icon": "🧑‍💼",
+      "category": "Personal",
+      "sampleTitle": "Mi CV",
+      "fields": [
+        {
+          "key": "fullName",
+          "label": "Nombre completo",
+          "type": "text"
+        },
+        {
+          "key": "headline",
+          "label": "Título profesional",
+          "type": "text"
+        },
+        {
+          "key": "email",
+          "label": "Correo",
+          "type": "text"
+        },
+        {
+          "key": "phone",
+          "label": "Teléfono",
+          "type": "text"
+        },
+        {
+          "key": "location",
+          "label": "Ubicación",
+          "type": "text"
+        },
+        {
+          "key": "website",
+          "label": "Portafolio / LinkedIn",
+          "type": "text"
+        },
+        {
+          "key": "summary",
+          "label": "Resumen profesional",
+          "type": "textarea"
+        },
+        {
+          "key": "skills",
+          "label": "Habilidades",
+          "type": "tags"
+        },
+        {
+          "key": "experience",
+          "label": "Experiencia",
+          "type": "table",
+          "columns": [
+            {
+              "key": "role",
+              "label": "Puesto"
+            },
+            {
+              "key": "company",
+              "label": "Empresa"
+            },
+            {
+              "key": "period",
+              "label": "Periodo"
+            },
+            {
+              "key": "achievements",
+              "label": "Logros"
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Perfil profesional</h2><p></p><h2>Experiencia</h2><p></p><h2>Educación</h2><p></p>",
+        "fields": {
+          "fullName": "",
+          "headline": "",
+          "email": "",
+          "phone": "",
+          "location": "",
+          "website": "",
+          "summary": "",
+          "skills": [],
+          "experience": [
+            {
+              "role": "",
+              "company": "",
+              "period": "",
+              "achievements": ""
+            }
+          ]
+        },
+        "categories": [
+          "cv"
+        ]
+      }
+    },
+    "video-script": {
+      "name": "Guion de video / podcast",
+      "description": "Estructura escenas, ideas y tiempos de un contenido audiovisual.",
+      "icon": "🎬",
+      "category": "Creadores",
+      "sampleTitle": "Guion de video",
+      "fields": [
+        {
+          "key": "format",
+          "label": "Formato",
+          "type": "select",
+          "options": [
+            "Reel / Short",
+            "Video largo",
+            "Podcast",
+            "Tutorial"
+          ]
+        },
+        {
+          "key": "durationMinutes",
+          "label": "Duración (min)",
+          "type": "number",
+          "min": 1,
+          "max": 600
+        },
+        {
+          "key": "audience",
+          "label": "Audiencia",
+          "type": "text"
+        },
+        {
+          "key": "hook",
+          "label": "Gancho inicial",
+          "type": "textarea"
+        },
+        {
+          "key": "scenes",
+          "label": "Escenas",
+          "type": "table",
+          "columns": [
+            {
+              "key": "scene",
+              "label": "Escena"
+            },
+            {
+              "key": "visual",
+              "label": "Visual"
+            },
+            {
+              "key": "text",
+              "label": "Texto / voz"
+            },
+            {
+              "key": "duration",
+              "label": "Duración"
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Introducción</h2><p></p><h2>Desarrollo</h2><p></p><h2>Cierre y llamada a la acción</h2><p></p>",
+        "fields": {
+          "format": "Reel / Short",
+          "durationMinutes": 2,
+          "audience": "",
+          "hook": "",
+          "scenes": [
+            {
+              "scene": "1",
+              "visual": "",
+              "text": "",
+              "duration": "0:05"
+            }
+          ]
+        },
+        "categories": [
+          "contenido"
+        ]
+      }
+    },
+    "content-plan": {
+      "name": "Plan de contenidos",
+      "description": "Planifica publicaciones, formatos y estado por fecha.",
+      "icon": "📅",
+      "category": "Creadores",
+      "sampleTitle": "Plan de contenidos",
+      "fields": [
+        {
+          "key": "month",
+          "label": "Mes",
+          "type": "date"
+        },
+        {
+          "key": "platforms",
+          "label": "Plataformas",
+          "type": "tags"
+        },
+        {
+          "key": "goal",
+          "label": "Objetivo",
+          "type": "textarea"
+        },
+        {
+          "key": "posts",
+          "label": "Publicaciones",
+          "type": "table",
+          "columns": [
+            {
+              "key": "date",
+              "label": "Fecha"
+            },
+            {
+              "key": "topic",
+              "label": "Tema"
+            },
+            {
+              "key": "format",
+              "label": "Formato"
+            },
+            {
+              "key": "status",
+              "label": "Estado"
+            }
+          ]
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Estrategia</h2><p></p><h2>Ideas sueltas</h2><ul><li><p></p></li></ul>",
+        "fields": {
+          "month": "",
+          "platforms": [],
+          "goal": "",
+          "posts": [
+            {
+              "date": "",
+              "topic": "",
+              "format": "Reel",
+              "status": "idea"
+            }
+          ]
+        },
+        "categories": [
+          "contenido"
+        ]
+      }
+    },
+    "client-record": {
+      "name": "Ficha de cliente",
+      "description": "Seguimiento de contactos, próximos pasos y notas.",
+      "icon": "🤝",
+      "category": "Trabajo",
+      "sampleTitle": "Ficha de cliente",
+      "fields": [
+        {
+          "key": "company",
+          "label": "Empresa / persona",
+          "type": "text"
+        },
+        {
+          "key": "contactName",
+          "label": "Contacto",
+          "type": "text"
+        },
+        {
+          "key": "email",
+          "label": "Correo",
+          "type": "text"
+        },
+        {
+          "key": "phone",
+          "label": "Teléfono",
+          "type": "text"
+        },
+        {
+          "key": "status",
+          "label": "Estado",
+          "type": "select",
+          "options": [
+            "prospecto",
+            "activo",
+            "inactivo"
+          ]
+        },
+        {
+          "key": "nextFollowUp",
+          "label": "Próximo seguimiento",
+          "type": "date"
+        },
+        {
+          "key": "notes",
+          "label": "Notas",
+          "type": "textarea"
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Historial de contacto</h2><p></p><h2>Necesidades</h2><p></p><h2>Propuesta</h2><p></p>",
+        "fields": {
+          "company": "",
+          "contactName": "",
+          "email": "",
+          "phone": "",
+          "status": "prospecto",
+          "nextFollowUp": "",
+          "notes": ""
+        },
+        "categories": [
+          "clientes"
+        ]
+      }
+    },
+    "moving-checklist": {
+      "name": "Checklist de mudanza / trámites",
+      "description": "Organiza fechas, direcciones y tareas de una mudanza o trámite.",
+      "icon": "🚚",
+      "category": "Personal",
+      "sampleTitle": "Mudanza",
+      "fields": [
+        {
+          "key": "movingDate",
+          "label": "Fecha de mudanza",
+          "type": "date"
+        },
+        {
+          "key": "fromAddress",
+          "label": "Dirección actual",
+          "type": "text"
+        },
+        {
+          "key": "toAddress",
+          "label": "Nueva dirección",
+          "type": "text"
+        },
+        {
+          "key": "budget",
+          "label": "Presupuesto",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "key": "tasks",
+          "label": "Tareas",
+          "type": "checklist"
+        }
+      ],
+      "seed": {
+        "bodyHtml": "<h2>Planificación</h2><p>Agrega proveedores, servicios a dar de baja/alta y observaciones.</p>",
+        "fields": {
+          "movingDate": "",
+          "fromAddress": "",
+          "toAddress": "",
+          "budget": 0,
+          "tasks": [
+            {
+              "id": "move-1",
+              "text": "Reservar flete",
+              "done": false
+            },
+            {
+              "id": "move-2",
+              "text": "Embalar cajas",
+              "done": false
+            },
+            {
+              "id": "move-3",
+              "text": "Cambiar domicilio en servicios",
+              "done": false
+            }
+          ]
+        },
+        "categories": [
+          "mudanza"
+        ]
+      }
+    }
+  }
+}

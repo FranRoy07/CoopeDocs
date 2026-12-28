@@ -1,3 +1,4 @@
+import re
 import uuid
 from typing import Any
 
@@ -15,6 +16,9 @@ MAX_ATTRIBUTE_KEY_LENGTH = 80
 MAX_ATTRIBUTE_TEXT_LENGTH = 500
 MAX_RELATION_TYPE_LENGTH = 64
 MAX_ID_LENGTH = 64
+MAX_FIELD_KEY_LENGTH = 64
+MAX_FIELD_TEXT_LENGTH = 2000
+FIELD_KEY_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 
 
 def clean_text(value: Any, max_length: int) -> str:
@@ -101,6 +105,53 @@ def clean_relation(item: Any) -> dict[str, Any] | None:
     }
 
 
+def _clean_field_value(value: Any, depth: int = 0) -> Any:
+    if depth > 3:
+        return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if isinstance(value, float) and (value != value or abs(value) >= 1e15):
+            return None
+        return value
+    if isinstance(value, str):
+        return clean_text(value, MAX_FIELD_TEXT_LENGTH)
+    if isinstance(value, list):
+        cleaned_list = []
+        for item in value[:200]:
+            cleaned = _clean_field_value(item, depth + 1)
+            if cleaned is not None:
+                cleaned_list.append(cleaned)
+        return cleaned_list
+    if isinstance(value, dict):
+        cleaned_dict: dict[str, Any] = {}
+        for key, item in list(value.items())[:50]:
+            if not isinstance(key, str) or not FIELD_KEY_PATTERN.match(key):
+                continue
+            cleaned = _clean_field_value(item, depth + 1)
+            if cleaned is not None:
+                cleaned_dict[key] = cleaned
+        return cleaned_dict
+    return None
+
+
+def _clean_fields(fields: dict[str, Any]) -> dict[str, Any]:
+    clean_fields: dict[str, Any] = {
+        "servings": clean_integer(fields.get("servings"), 1, 100000),
+        "prepMinutes": clean_integer(fields.get("prepMinutes"), 0, 100000),
+        "cookMinutes": clean_integer(fields.get("cookMinutes"), 0, 100000),
+        "cover": clean_text(fields.get("cover"), 512),
+    }
+    known = {"servings", "prepMinutes", "cookMinutes", "cover"}
+    for key, value in fields.items():
+        if key in known or not isinstance(key, str) or not FIELD_KEY_PATTERN.match(key):
+            continue
+        cleaned = _clean_field_value(value)
+        if cleaned is not None:
+            clean_fields[key] = cleaned
+    return clean_fields
+
+
 def sanitize_projection(data: dict[str, Any] | None) -> dict[str, Any]:
     source = data if isinstance(data, dict) else {}
     fields = source.get("fields")
@@ -176,12 +227,7 @@ def sanitize_projection(data: dict[str, Any] | None) -> dict[str, Any]:
             source.get("descriptionText"),
             MAX_PLAIN_TEXT_LENGTH,
         ),
-        "fields": {
-            "servings": clean_integer(fields.get("servings"), 1, 100000),
-            "prepMinutes": clean_integer(fields.get("prepMinutes"), 0, 100000),
-            "cookMinutes": clean_integer(fields.get("cookMinutes"), 0, 100000),
-            "cover": clean_text(fields.get("cover"), 512),
-        },
+        "fields": _clean_fields(fields),
         "categories": clean_categories,
         "ingredients": clean_ingredients,
         "steps": clean_steps,

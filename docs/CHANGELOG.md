@@ -1,5 +1,24 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-12-28 - Fase 2: Plantillas 2.0 y editor
+
+### Añadido / Cambiado
+- **Fuente única de plantillas:** `templates_catalog.json` (metadata + campos + seeds) consumido por backend y frontend; 26 plantillas (16 mejoradas + 10 nuevas).
+- **Campos estructurados tipados:** componente `TemplateFields` para texto, textarea, número, fecha, booleano, select, tags, checklist y tablas; proyección backend y búsqueda actualizadas para campos genéricos.
+- **Galería:** vista previa de plantilla, plantillas favoritas, sección "Mis plantillas" con "Guardar como plantilla" desde el editor y eliminación.
+- **Editor:** barra completa (`EditorToolbar`) con títulos, enlaces, listas, citas, código y separador; guardado automático de título con estado visible; compresión de imágenes/portadas en cliente.
+- **Exportación rica:** MD/HTML/TXT/JSON/PDF/DOCX/CSV con campos estructurados, tablas, ingredientes, pasos, atributos y relaciones.
+- **Tests:** nuevos tests backend de catálogo/campos/exportación, test frontend de catálogo/seeds y E2E de campos de plantilla + guardar como plantilla.
+
+### Validación
+- Backend: ruff/format OK; `pytest --ds=config.settings_e2e -q` => **136 passed**.
+- Frontend: typecheck, lint, `vitest` => **10 passed** (3 archivos), build OK.
+- Playwright E2E: **11/11 passed**.
+
+### Pendiente
+- Fase 3 (llegada: enlaces públicos, invitación por enlace, importación de archivos, PWA instalable, SEO/páginas de plantillas, i18n) y Fase B (deploy real).
+- Alcance parcial conocido: export PDF/DOCX no embebe imágenes ni reproduce formato rico del cuerpo (sí texto y estructura); listas de tareas/tablas ricas dentro del editor TipTap quedan para iteración posterior (las plantillas ya las tienen como campos estructurados).
+
 ## [Sin publicar] - 2026-12-28 - Fase 1: Confianza y consistencia
 
 ### Corregido / Cambiado

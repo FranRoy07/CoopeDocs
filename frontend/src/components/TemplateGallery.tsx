@@ -1,5 +1,13 @@
-import { useMemo, useState } from 'react';
-import { TEMPLATE_CARDS, TEMPLATE_CATEGORIES, loadRecentTemplates } from '../lib/templateCatalog';
+import { useEffect, useMemo, useState } from 'react';
+import { loadCustomTemplateCards, removeCustomTemplate } from '../lib/customTemplates';
+import {
+  TEMPLATE_CARDS,
+  TEMPLATE_CATEGORIES,
+  loadFavoriteTemplates,
+  loadRecentTemplates,
+  toggleFavoriteTemplate,
+  type TemplateCard,
+} from '../lib/templateCatalog';
 
 interface TemplateGalleryProps {
   onSelect: (templateKey: string) => void;
@@ -17,44 +25,107 @@ export default function TemplateGallery({
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [showAll, setShowAll] = useState(false);
+  const [preview, setPreview] = useState<TemplateCard | null>(null);
+  const [favoriteKeys, setFavoriteKeys] = useState<string[]>(() => loadFavoriteTemplates());
+  const [customCards, setCustomCards] = useState<TemplateCard[]>(() => loadCustomTemplateCards());
+  const allCards = useMemo(() => [...customCards, ...TEMPLATE_CARDS], [customCards]);
   const recentKeys = useMemo(() => loadRecentTemplates(), []);
+
+  useEffect(() => {
+    if (!preview) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreview(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [preview]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return TEMPLATE_CARDS.filter((card) => {
+    return allCards.filter((card) => {
       const matchesCategory = !category || card.category === category;
       const matchesTerm =
         !term ||
         `${card.name} ${card.description} ${card.category}`.toLowerCase().includes(term);
       return matchesCategory && matchesTerm;
     });
-  }, [query, category]);
+  }, [query, category, allCards]);
 
   const hasFilters = Boolean(query.trim() || category);
   const visible = hasFilters || showAll ? filtered : filtered.slice(0, initialVisible);
   const recentCards = !hasFilters
     ? recentKeys
-        .map((key) => TEMPLATE_CARDS.find((card) => card.key === key))
-        .filter((card): card is (typeof TEMPLATE_CARDS)[number] => Boolean(card))
+        .map((key) => allCards.find((card) => card.key === key))
+        .filter((card): card is TemplateCard => Boolean(card))
+        .slice(0, 4)
+    : [];
+  const favoriteCards = !hasFilters
+    ? favoriteKeys
+        .map((key) => allCards.find((card) => card.key === key))
+        .filter((card): card is TemplateCard => Boolean(card))
         .slice(0, 4)
     : [];
 
-  const renderCard = (card: (typeof TEMPLATE_CARDS)[number]) => (
-    <button
-      key={card.key}
-      type="button"
-      onClick={() => onSelect(card.key)}
-      className="group rounded-2xl border border-slate-800 bg-slate-950/50 p-4 text-left transition hover:border-[#6f8f77] hover:bg-slate-900"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <span className="grid size-10 place-items-center rounded-xl bg-slate-800 text-xl" aria-hidden="true">{card.icon}</span>
-        <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">{card.category}</span>
-      </div>
-      <h3 className="mt-3 font-semibold text-slate-100">{card.name}</h3>
-      <p className="mt-1 text-sm leading-6 text-slate-400">{card.description}</p>
-      <span className="mt-3 inline-block text-xs text-[#b7cbbd]">Usar plantilla →</span>
-    </button>
-  );
+  const toggleFavorite = (key: string) => {
+    setFavoriteKeys(toggleFavoriteTemplate(key));
+  };
+
+  const renderCard = (card: TemplateCard) => {
+    const isFavorite = favoriteKeys.includes(card.key);
+    return (
+      <article
+        key={card.key}
+        className="group flex flex-col rounded-2xl border border-slate-800 bg-slate-950/50 p-4 transition hover:border-[#6f8f77] hover:bg-slate-900"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <span className="grid size-10 place-items-center rounded-xl bg-slate-800 text-xl" aria-hidden="true">{card.icon}</span>
+          <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">{card.category}</span>
+        </div>
+        <h3 className="mt-3 font-semibold text-slate-100">{card.name}</h3>
+        <p className="mt-1 flex-1 text-sm leading-6 text-slate-400">{card.description}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onSelect(card.key)}
+            className="text-xs font-medium text-[#b7cbbd] hover:underline"
+          >
+            Usar plantilla de {card.name} →
+          </button>
+          <button
+            type="button"
+            onClick={() => setPreview(card)}
+            className="btn-ghost btn-xs"
+            aria-label={`Vista previa de ${card.name}`}
+          >
+            Vista previa
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleFavorite(card.key)}
+            aria-pressed={isFavorite}
+            aria-label={isFavorite ? `Quitar ${card.name} de favoritas` : `Agregar ${card.name} a favoritas`}
+            className="btn-ghost btn-xs ml-auto"
+            title="Plantilla favorita"
+          >
+            {isFavorite ? '★' : '☆'}
+          </button>
+          {card.isCustom ? (
+            <button
+              type="button"
+              className="btn-ghost btn-xs text-rose-300"
+              aria-label={`Eliminar plantilla ${card.name}`}
+              onClick={() => {
+                removeCustomTemplate(card.key);
+                setCustomCards(loadCustomTemplateCards());
+              }}
+            >
+              Eliminar
+            </button>
+          ) : null}
+        </div>
+      </article>
+    );
+  };
 
   return (
     <div>
@@ -74,7 +145,7 @@ export default function TemplateGallery({
           className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
         >
           <option value="">Todas las categorías</option>
-          {TEMPLATE_CATEGORIES.map((item) => (
+          {Array.from(new Set([...TEMPLATE_CATEGORIES, ...customCards.map((card) => card.category)])).map((item) => (
             <option key={item} value={item}>{item}</option>
           ))}
         </select>
@@ -89,6 +160,25 @@ export default function TemplateGallery({
         ) : null}
       </div>
 
+      {customCards.length > 0 && !hasFilters ? (
+        <div className="mt-5">
+          <h3 className="text-sm font-semibold text-slate-200">Mis plantillas</h3>
+          <p className="mt-1 text-xs text-slate-400">Plantillas guardadas desde tus documentos en este navegador.</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {customCards.map(renderCard)}
+          </div>
+        </div>
+      ) : null}
+
+      {favoriteCards.length > 0 ? (
+        <div className="mt-5">
+          <h3 className="text-sm font-semibold text-slate-200">Plantillas favoritas</h3>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {favoriteCards.map(renderCard)}
+          </div>
+        </div>
+      ) : null}
+
       {recentCards.length > 0 ? (
         <div className="mt-5">
           <h3 className="text-sm font-semibold text-slate-200">{recentTitle}</h3>
@@ -98,8 +188,8 @@ export default function TemplateGallery({
         </div>
       ) : null}
 
-      <div className={recentCards.length > 0 ? 'mt-6' : 'mt-5'}>
-        {recentCards.length > 0 && !hasFilters ? (
+      <div className={recentCards.length > 0 || favoriteCards.length > 0 ? 'mt-6' : 'mt-5'}>
+        {!hasFilters && (recentCards.length > 0 || favoriteCards.length > 0) ? (
           <h3 className="mb-3 text-sm font-semibold text-slate-200">
             {showAll ? 'Todas las plantillas' : 'Más plantillas'}
           </h3>
@@ -121,6 +211,53 @@ export default function TemplateGallery({
           >
             {showAll ? 'Ver menos plantillas' : `Ver todas las plantillas (${filtered.length})`}
           </button>
+        </div>
+      ) : null}
+
+      {preview ? (
+        <div
+          className="fixed inset-0 z-[90] grid place-items-center bg-black/60 p-4"
+          role="presentation"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setPreview(null); }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="template-preview-title"
+            className="max-h-[85vh] w-full max-w-lg overflow-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium text-[#b7cbbd]">{preview.category}</p>
+                <h2 id="template-preview-title" className="mt-1 text-xl font-semibold">{preview.icon} {preview.name}</h2>
+              </div>
+              <button type="button" className="btn-ghost btn-xs" onClick={() => setPreview(null)} aria-label="Cerrar vista previa">Cerrar</button>
+            </div>
+            <p className="mt-3 text-sm text-slate-300">{preview.description}</p>
+            <p className="mt-3 text-xs text-slate-400">Título sugerido: {preview.sampleTitle}</p>
+            {preview.fields.length > 0 ? (
+              <div className="mt-4">
+                <h3 className="text-sm font-semibold text-slate-200">Datos que incluye</h3>
+                <ul className="mt-2 grid gap-1 text-sm text-slate-300 sm:grid-cols-2">
+                  {preview.fields.map((field) => (
+                    <li key={field.key}>• {field.label}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-slate-400">Documento de texto libre, sin campos adicionales.</p>
+            )}
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button type="button" className="btn-secondary btn-sm" onClick={() => setPreview(null)}>Cancelar</button>
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                onClick={() => { const key = preview.key; setPreview(null); onSelect(key); }}
+              >
+                Usar esta plantilla
+              </button>
+            </div>
+          </div>
         </div>
       ) : null}
     </div>

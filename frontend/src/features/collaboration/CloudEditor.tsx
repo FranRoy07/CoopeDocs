@@ -12,9 +12,15 @@ import {
   getTemplateSeed,
   hasTemplateSeedData,
 } from '../../lib/templateSeed';
-import { WIKI_TEMPLATE_KEYS } from '../../lib/templateCatalog';
+import { WIKI_TEMPLATE_KEYS, hasTemplateFields } from '../../lib/templateCatalog';
+import TemplateFields from '../templates/TemplateFields';
 import DocumentTools from './DocumentTools';
 import RecipeFields from '../templates/RecipeFields';
+import EditorToolbar from '../../components/EditorToolbar';
+import { useToast } from '../../components/ToastProvider';
+import { compressImageFile } from '../../lib/image';
+import { saveCustomTemplate } from '../../lib/customTemplates';
+import type { TemplateFieldSpec } from '../../lib/templateCatalog';
 import WikiFields from '../templates/WikiFields';
 
 interface CloudToken {
@@ -61,6 +67,7 @@ export default function CloudEditor({
   onClose: () => void;
 }) {
   const [ydoc] = useState(() => new Y.Doc());
+  const { showToast } = useToast();
   const [status, setStatus] = useState<
     'loading' | 'local' | 'cloud' | 'error' | 'conflict'
   >('loading');
@@ -81,12 +88,19 @@ export default function CloudEditor({
   const [titleValue, setTitleValue] = useState(title);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(title);
+  const [titleStatus, setTitleStatus] = useState('');
+  const titleTimer = useRef<number | null>(null);
   const persistenceRef = useRef<IndexeddbPersistence | null>(null);
   const restoreCopyState = useRef<Uint8Array | null>(null);
 
-  const saveTitle = async () => {
-    const next = titleDraft.trim() || 'Documento sin título';
-    if (next === titleValue) { setEditingTitle(false); return; }
+  const saveTitle = async (nextDraft: string = titleDraft, closeAfter = true) => {
+    const next = nextDraft.trim() || 'Documento sin título';
+    if (next === titleValue) {
+      if (closeAfter) setEditingTitle(false);
+      setTitleStatus('');
+      return;
+    }
+    setTitleStatus('Guardando título…');
     try {
       const csrfRes = await fetch('/api/v1/auth/csrf/', { credentials: 'include', headers: { Accept: 'application/json' } });
       const csrf = csrfRes.ok ? ((await csrfRes.json()) as { csrf_token?: string }).csrf_token : '';
@@ -96,14 +110,31 @@ export default function CloudEditor({
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRFToken': csrf } : {}) },
         body: JSON.stringify({ title: next }),
       });
-      if (res.ok) {
-        setTitleValue(next);
-        setTitleDraft(next);
-      }
+      if (!res.ok) throw new Error('No se pudo guardar el título.');
+      setTitleValue(next);
+      if (closeAfter) setTitleDraft(next);
+      setTitleStatus('Título guardado.');
+    } catch {
+      setTitleStatus('No se pudo guardar el título.');
     } finally {
-      setEditingTitle(false);
+      if (closeAfter) setEditingTitle(false);
     }
   };
+
+  const handleTitleDraftChange = (value: string) => {
+    setTitleDraft(value);
+    if (titleTimer.current) window.clearTimeout(titleTimer.current);
+    if (!value.trim() || value.trim() === titleValue) {
+      setTitleStatus('');
+      return;
+    }
+    setTitleStatus('Guardando título…');
+    titleTimer.current = window.setTimeout(() => { void saveTitle(value, false); }, 900);
+  };
+
+  useEffect(() => () => {
+    if (titleTimer.current) window.clearTimeout(titleTimer.current);
+  }, []);
 
   useEffect(() => {
     const onOffline = () =>
@@ -251,6 +282,7 @@ export default function CloudEditor({
     extensions: [
       StarterKit.configure({
         undoRedo: false,
+        link: { openOnClick: false, autolink: true, linkOnPaste: true },
       }),
       Image.configure({
         inline: false,
@@ -312,12 +344,17 @@ export default function CloudEditor({
       setCoverStatus('Formato no permitido.');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setCoverStatus('La portada supera los 5 MB.');
+    if (file.size > 8 * 1024 * 1024) {
+      setCoverStatus('La portada supera los 8 MB.');
       return;
     }
     setCoverStatus('Preparando portada…');
     try {
+      const compressed = await compressImageFile(file, { maxWidth: 1600, quality: 0.82 });
+      if (compressed.size > 5 * 1024 * 1024) {
+        setCoverStatus('La portada supera los 5 MB después de comprimir.');
+        return;
+      }
       const csrf = await fetch('/api/v1/auth/csrf/', {
         credentials: 'include',
         headers: { Accept: 'application/json' },
@@ -335,8 +372,8 @@ export default function CloudEditor({
             'X-CSRFToken': csrfBody.csrf_token,
           },
           body: JSON.stringify({
-            mime_type: file.type,
-            size: file.size,
+            mime_type: compressed.type,
+            size: compressed.size,
             alt_text: `Portada de ${title}`,
           }),
         },
@@ -348,8 +385,8 @@ export default function CloudEditor({
       };
       const upload = await fetch(uploadBody.uploadUrl, {
         method: 'PUT',
-        headers: { 'Content-Type': file.type },
-        body: file,
+        headers: { 'Content-Type': compressed.type },
+        body: compressed,
       });
       if (!upload.ok) throw new Error('Object upload failed');
       const confirm = await fetch(
@@ -369,6 +406,46 @@ export default function CloudEditor({
     } catch {
       setCoverStatus('No se pudo subir la portada.');
     }
+  };
+
+  const saveAsTemplate = () => {
+    const currentFields = ydoc.getMap('fields').toJSON() as Record<string, unknown>;
+    const seedFields: Record<string, unknown> = {};
+    const specs: TemplateFieldSpec[] = [];
+    for (const [key, value] of Object.entries(currentFields)) {
+      if (key === 'cover') continue;
+      seedFields[key] = value;
+      const base = {
+        key,
+        label: key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (char) => char.toUpperCase()),
+      };
+      if (Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === 'object' && item !== null && !Array.isArray(item))) {
+        const columns = Array.from(new Set(value.flatMap((item) => Object.keys(item as Record<string, unknown>))));
+        specs.push({ ...base, type: 'table', columns: columns.map((column) => ({ key: column, label: column })) });
+      } else if (Array.isArray(value)) {
+        const isChecklist = value.some((item) => typeof item === 'object' && item !== null && 'done' in item);
+        specs.push({ ...base, type: isChecklist ? 'checklist' : 'tags' });
+      } else if (typeof value === 'number') {
+        specs.push({ ...base, type: 'number' });
+      } else if (typeof value === 'boolean') {
+        specs.push({ ...base, type: 'boolean' });
+      } else if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        specs.push({ ...base, type: 'date' });
+      } else {
+        specs.push({ ...base, type: 'text' });
+      }
+    }
+    const name = (titleValue || 'Mi plantilla').trim() || 'Mi plantilla';
+    const record = saveCustomTemplate({
+      name,
+      description: 'Plantilla creada desde un documento.',
+      icon: '✨',
+      category: 'Mis plantillas',
+      sampleTitle: titleValue || 'Nuevo documento',
+      fields: specs,
+      seed: { bodyHtml: editor?.getHTML() ?? '<p></p>', fields: seedFields },
+    });
+    showToast(`Plantilla "${record.name}" guardada en Mis plantillas.`, 'success');
   };
 
   const saveLocalCopy = async () => {
@@ -442,7 +519,8 @@ export default function CloudEditor({
 
   const isRecipe = templateKey === 'cooking';
   const isWikiLike = WIKI_TEMPLATE_KEYS.has(templateKey);
-  const hasStructuredFields = isRecipe || isWikiLike;
+  const hasGenericFields = templateKey !== 'cooking' && hasTemplateFields(templateKey);
+  const hasStructuredFields = isRecipe || isWikiLike || hasGenericFields;
   const toolsPanel = !focusMode ? (
     <DocumentTools
       layout="panel"
@@ -458,6 +536,7 @@ export default function CloudEditor({
       editor={editor}
       onRestore={setContentEpoch}
       onOpenWorkspace={onClose}
+      onSaveAsTemplate={saveAsTemplate}
     />
   ) : null;
   const commentsPanel = !focusMode ? (
@@ -541,9 +620,9 @@ export default function CloudEditor({
               <input
                 aria-label="Título del documento"
                 value={titleDraft}
-                onChange={(e) => setTitleDraft(e.target.value)}
-                onBlur={() => void saveTitle()}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void saveTitle(); } if (e.key === 'Escape') { setTitleDraft(titleValue); setEditingTitle(false); } }}
+                onChange={(e) => handleTitleDraftChange(e.target.value)}
+                onBlur={() => { if (titleTimer.current) window.clearTimeout(titleTimer.current); void saveTitle(titleDraft, true); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (titleTimer.current) window.clearTimeout(titleTimer.current); void saveTitle(titleDraft, true); } if (e.key === 'Escape') { if (titleTimer.current) window.clearTimeout(titleTimer.current); setTitleDraft(titleValue); setEditingTitle(false); setTitleStatus(''); } }}
                 autoFocus
                 className="no-print w-full max-w-xl rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-2xl font-semibold"
               />
@@ -552,8 +631,9 @@ export default function CloudEditor({
                 {titleValue || 'Documento sin título'}
               </button>
             )}
-            <p className="no-print mt-2 text-xs text-slate-400">
-              {workspaceName || 'Espacio'} <span aria-hidden="true">›</span> {collectionName || 'Colección'} <span aria-hidden="true">›</span> <span className="text-slate-200">{titleValue || 'Sin título'}</span>
+            <p className="no-print mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+              <span>{workspaceName || 'Espacio'} <span aria-hidden="true">›</span> {collectionName || 'Colección'} <span aria-hidden="true">›</span> <span className="text-slate-200">{titleValue || 'Sin título'}</span></span>
+              {titleStatus ? <span role="status" className="text-[var(--app-muted)]">{titleStatus}</span> : null}
             </p>
           </div>
           {coverUrl ? (
@@ -563,6 +643,9 @@ export default function CloudEditor({
               className="mb-4 max-h-80 w-full rounded-2xl border border-slate-800 object-cover"
             />
           ) : null}
+          <div className="no-print mb-3">
+            <EditorToolbar editor={editor} />
+          </div>
           <div className="overflow-hidden rounded-2xl border border-slate-800">
             <EditorContent editor={editor} className="min-h-[320px] px-4 py-4 sm:min-h-[420px] sm:px-6 sm:py-5" />
           </div>
@@ -592,16 +675,24 @@ export default function CloudEditor({
                   </div>
                   {guidedMode ? <p className="no-print mt-2 text-xs text-slate-400">Modo guiado: lectura enfocada paso a paso. Desactívalo para editar.</p> : null}
                 </div>
-              ) : (
-                <WikiFields
-                  ydoc={ydoc}
-                  readOnly={readOnly}
-                  documentId={documentId}
-                  collectionId={collectionId}
-                  workspaceId={workspaceId}
-                  relationsRevision={relationsRevision}
-                />
-              )}
+              ) : null}
+              {hasGenericFields ? (
+                <div className={isRecipe ? 'mt-6' : ''}>
+                  <TemplateFields ydoc={ydoc} templateKey={templateKey} readOnly={readOnly} />
+                </div>
+              ) : null}
+              {isWikiLike ? (
+                <div className={hasGenericFields ? 'mt-6' : ''}>
+                  <WikiFields
+                    ydoc={ydoc}
+                    readOnly={readOnly}
+                    documentId={documentId}
+                    collectionId={collectionId}
+                    workspaceId={workspaceId}
+                    relationsRevision={relationsRevision}
+                  />
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>

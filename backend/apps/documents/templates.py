@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from rest_framework.exceptions import ValidationError
 
 COMPONENTS: dict[str, dict] = {
@@ -361,6 +364,46 @@ TEMPLATES = {
     },
 }
 
+_CATALOG_PATH = Path(__file__).with_name("templates_catalog.json")
+TEMPLATE_CATALOG = json.loads(_CATALOG_PATH.read_text(encoding="utf-8"))
+_DEFAULT_COMPONENTS = ("title", "body", "cover", "categories", "character-sheet")
+
+
+def _apply_catalog_metadata() -> None:
+    """La metadata visible de plantillas vive en templates_catalog.json (fuente única)."""
+    for key, meta in TEMPLATE_CATALOG.get("templates", {}).items():
+        entry = TEMPLATES.get(key)
+        if entry is None:
+            entry = {
+                "key": key,
+                "name": meta["name"],
+                "description": meta.get("description", ""),
+                "icon": meta.get("icon", "📄"),
+                "category": meta.get("category", "General"),
+                "version": 1,
+                "themes": ("plain", "warm"),
+                "layouts": ("document",),
+                "components": list(_DEFAULT_COMPONENTS),
+            }
+            TEMPLATES[key] = entry
+        entry["name"] = meta.get("name", entry.get("name", key))
+        entry["description"] = meta.get("description", entry.get("description", ""))
+        entry["icon"] = meta.get("icon", entry.get("icon", "📄"))
+        entry["category"] = meta.get("category", entry.get("category", "General"))
+        entry["sampleTitle"] = meta.get("sampleTitle", entry.get("name", key))
+        entry["fields"] = meta.get("fields", [])
+
+
+_apply_catalog_metadata()
+
+
+def get_template_fields(template_key: str) -> list[dict]:
+    entry = TEMPLATES.get(template_key)
+    if entry is None:
+        return []
+    return list(entry.get("fields", []))
+
+
 CONFIG_SCHEMA_VERSION = 1
 ATTRIBUTE_TYPES = ("text", "number", "boolean", "date")
 
@@ -407,6 +450,7 @@ def catalog_entry(template_key: str) -> dict:
         raise ValidationError({"template_key": ["La plantilla no existe."]})
     return {
         **template,
+        "fields": get_template_fields(template_key),
         "defaultTheme": template["themes"][0],
         "defaultLayout": template["layouts"][0],
         "componentSpecs": [COMPONENTS[key] for key in template["components"]],

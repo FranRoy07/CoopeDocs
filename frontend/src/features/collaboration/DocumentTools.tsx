@@ -5,6 +5,7 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import { useToast } from '../../components/ToastProvider';
 import { applyThemePrefs, loadThemePrefs, saveThemePrefs } from '../../lib/themes';
 import { activityVerbLabel, roleLabel } from '../../lib/labels';
+import { compressImageFile } from '../../lib/image';
 
 interface CommentEntry {
   id: string;
@@ -96,6 +97,7 @@ export default function DocumentTools({
   onRestore,
   onNewDocument,
   onOpenWorkspace,
+  onSaveAsTemplate,
   layout = 'full',
 }: {
   documentId: string;
@@ -111,6 +113,7 @@ export default function DocumentTools({
   onRestore: (epoch: number) => void;
   onNewDocument?: () => void;
   onOpenWorkspace?: () => void;
+  onSaveAsTemplate?: () => void;
   layout?: 'full' | 'panel' | 'comments';
 }) {
   const [threads, setThreads] = useState<CommentThread[]>([]);
@@ -125,7 +128,7 @@ export default function DocumentTools({
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [members, setMembers] = useState<Array<{ id: string; name?: string; email?: string; role?: string }>>([]);
   const [loading, setLoading] = useState(true);
-  const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'docx'>('md');
+  const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'docx' | 'csv'>('md');
   const [tab, setTab] = useState<'comments' | 'history' | 'export' | 'edit' | 'view' | 'insert' | 'share' | 'relations' | 'activity' | 'help' | 'settings'>(() => (layout === 'panel' ? 'edit' : 'comments'));
   const [moreOpen, setMoreOpen] = useState(false);
   const [pendingRestore, setPendingRestore] = useState<Snapshot | null>(null);
@@ -173,18 +176,21 @@ export default function DocumentTools({
         setStatusMessage('Formato de imagen no admitido. Usa JPG, PNG o WebP.');
         return;
       }
-      if (file.size > 5 * 1024 * 1024) { setStatusMessage('La imagen supera los 5 MB.'); return; }
+      if (file.size > 8 * 1024 * 1024) { setStatusMessage('La imagen supera los 8 MB.'); return; }
       try {
+        setStatusMessage('Preparando imagen...');
+        const compressed = await compressImageFile(file, { maxWidth: 1600, quality: 0.82 });
+        if (compressed.size > 5 * 1024 * 1024) { setStatusMessage('La imagen supera los 5 MB después de comprimir.'); return; }
         setStatusMessage('Subiendo imagen...');
         const req = await apiRequest<{ assetId: string; uploadUrl: string }>(`/api/v1/documents/${documentId}/images/upload/`, {
           method: 'POST',
-          body: JSON.stringify({ mime_type: file.type, size: file.size, alt_text: file.name }),
+          body: JSON.stringify({ mime_type: compressed.type, size: compressed.size, alt_text: compressed.name }),
         });
-        const upload = await fetch(req.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+        const upload = await fetch(req.uploadUrl, { method: 'PUT', headers: { 'Content-Type': compressed.type }, body: compressed });
         if (!upload.ok) throw new Error('No se pudo subir la imagen.');
         await apiRequest(`/api/v1/assets/${req.assetId}/confirm/`, { method: 'POST', body: '{}' });
         const read = await apiRequest<{ url: string; altText: string }>(`/api/v1/assets/${req.assetId}/url/`);
-        editor?.chain().focus().setImage({ src: read.url, alt: read.altText || file.name }).run();
+        editor?.chain().focus().setImage({ src: read.url, alt: read.altText || compressed.name }).run();
         setStatusMessage('Imagen insertada.');
       } catch (error) {
         setStatusMessage(error instanceof Error ? error.message : 'No se pudo insertar la imagen.');
@@ -541,7 +547,7 @@ export default function DocumentTools({
               <select
                 aria-label="Formato de exportación"
                 value={exportFormat}
-                onChange={(event) => setExportFormat(event.target.value as 'md' | 'html' | 'txt' | 'json' | 'docx')}
+                onChange={(event) => setExportFormat(event.target.value as 'md' | 'html' | 'txt' | 'json' | 'docx' | 'csv')}
                 className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
               >
                 <option value="md">Markdown (.md)</option>
@@ -549,6 +555,7 @@ export default function DocumentTools({
                 <option value="txt">Texto plano (.txt)</option>
                 <option value="json">JSON (.json)</option>
                 <option value="docx">Word (.docx)</option>
+                <option value="csv">Hoja de cálculo (.csv)</option>
               </select>
               <button type="button" onClick={exportDocument} className="btn-primary btn-sm">Descargar</button>
             </div>
@@ -557,7 +564,8 @@ export default function DocumentTools({
               {exportFormat === 'md' ? 'Markdown conserva estructura básica.' : ''}
               {exportFormat === 'html' ? 'HTML exporta una versión simple del contenido.' : ''}
               {exportFormat === 'json' ? 'JSON incluye datos/metadatos para uso técnico.' : ''}
-              {exportFormat === 'docx' ? 'DOCX editable simple (texto/título).' : ''}
+              {exportFormat === 'docx' ? 'DOCX con texto, campos y tablas.' : ''}
+              {exportFormat === 'csv' ? 'CSV para tablas (presupuesto, tareas, inventario, etc.).' : ''}
             </p>
           </div>
 
@@ -577,6 +585,7 @@ export default function DocumentTools({
             <p className="mt-2 text-sm text-slate-400">Acciones rápidas sobre este documento.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={() => void duplicateDocument()} className="btn-secondary btn-sm">Duplicar</button>
+              {onSaveAsTemplate ? <button type="button" onClick={onSaveAsTemplate} className="btn-secondary btn-sm">Guardar como plantilla</button> : null}
               <button type="button" onClick={onNewDocument ?? onOpenWorkspace} className="btn-ghost btn-sm">Nuevo / abrir</button>
               {onOpenWorkspace ? <button type="button" onClick={onOpenWorkspace} className="btn-ghost btn-sm">Volver al espacio</button> : null}
             </div>

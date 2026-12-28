@@ -22,12 +22,15 @@ import {
 } from '../../lib/templateSeed';
 import RecipeFields from '../templates/RecipeFields';
 import WikiFields from '../templates/WikiFields';
-import { TEMPLATE_CARDS, WIKI_TEMPLATE_KEYS, recordRecentTemplate } from '../../lib/templateCatalog';
+import { TEMPLATE_CARDS, WIKI_TEMPLATE_KEYS, hasTemplateFields, recordRecentTemplate } from '../../lib/templateCatalog';
+import TemplateFields from '../templates/TemplateFields';
 import AppShell from '../../components/AppShell';
 import TemplateGallery from '../../components/TemplateGallery';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import OnboardingTip from '../../components/OnboardingTip';
 import { useToast } from '../../components/ToastProvider';
+import EditorToolbar from '../../components/EditorToolbar';
+import { compressImageFile } from '../../lib/image';
 
 interface DocumentEditorProps {
   title: string;
@@ -64,6 +67,7 @@ function DocumentEditor({
     extensions: [
       StarterKit.configure({
         undoRedo: false,
+        link: { openOnClick: false, autolink: true, linkOnPaste: true },
       }),
       Image.configure({
         inline: false,
@@ -118,31 +122,36 @@ function DocumentEditor({
         showToast('Formato no admitido. Usa JPG, PNG o WebP.', 'error');
         return;
       }
-      if (file.size > 2 * 1024 * 1024) {
-        showToast('Imagen demasiado grande para modo invitado (máx. 2 MB).', 'error');
-        return;
+      try {
+        const compressed = await compressImageFile(file, { maxWidth: 1400, quality: 0.8 });
+        if (compressed.size > 2 * 1024 * 1024) {
+          showToast('Imagen demasiado grande para modo invitado (máx. 2 MB después de comprimir).', 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const src = typeof reader.result === 'string' ? reader.result : '';
+          if (!src) return;
+          const probe = new window.Image();
+          probe.onload = () => {
+            const maxWidth = 520;
+            const scale = probe.naturalWidth > maxWidth ? maxWidth / probe.naturalWidth : 1;
+            insertImageNode({
+              src,
+              alt: compressed.name,
+              width: Math.max(60, Math.round(probe.naturalWidth * scale)),
+              height: Math.max(60, Math.round(probe.naturalHeight * scale)),
+            });
+          };
+          probe.onerror = () => {
+            insertImageNode({ src, alt: compressed.name });
+          };
+          probe.src = src;
+        };
+        reader.readAsDataURL(compressed);
+      } catch {
+        showToast('No se pudo procesar la imagen.', 'error');
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        const src = typeof reader.result === 'string' ? reader.result : '';
-        if (!src) return;
-        const probe = new window.Image();
-        probe.onload = () => {
-          const maxWidth = 520;
-          const scale = probe.naturalWidth > maxWidth ? maxWidth / probe.naturalWidth : 1;
-          insertImageNode({
-            src,
-            alt: file.name,
-            width: Math.max(60, Math.round(probe.naturalWidth * scale)),
-            height: Math.max(60, Math.round(probe.naturalHeight * scale)),
-          });
-        };
-        probe.onerror = () => {
-          insertImageNode({ src, alt: file.name });
-        };
-        probe.src = src;
-      };
-      reader.readAsDataURL(file);
     };
     input.click();
   };
@@ -207,14 +216,10 @@ function DocumentEditor({
 
   return (
     <div className="space-y-4">
-      <div className="no-print rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Panel del documento</p>
-        <div className="flex flex-wrap gap-2" role="toolbar" aria-label="Herramientas del documento">
-          <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().undo().run()}>Deshacer</button>
-          <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().redo().run()}>Rehacer</button>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBold().run()}>Negrita</button>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleItalic().run()}>Cursiva</button>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => void insertImageFile()}>Insertar imagen local</button>
+      <div className="no-print space-y-2">
+        <EditorToolbar editor={editor} toolbarLabel="Herramientas del documento" />
+        <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
+          <button type="button" className="btn-secondary btn-sm" onClick={() => void insertImageFile()}>Insertar imagen local</button>
           <button
             type="button"
             className="btn-ghost btn-sm"
@@ -226,10 +231,7 @@ function DocumentEditor({
           </button>
         </div>
         {moreToolsOpen ? (
-          <div id="guest-more-tools" className="mt-2 flex flex-wrap gap-2 border-t border-slate-800 pt-2">
-            <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBulletList().run()}>Lista</button>
-            <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleOrderedList().run()}>Lista numerada</button>
-            <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().setHorizontalRule().run()}>Separador</button>
+          <div id="guest-more-tools" className="flex flex-wrap gap-2 rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
             <button type="button" className="btn-ghost btn-sm" onClick={shrinkSelectedImage} title="Selecciona una imagen y achícala">Achicar imagen</button>
             <button type="button" className="btn-ghost btn-sm" onClick={enlargeSelectedImage} title="Selecciona una imagen y agrándala">Agrandar imagen</button>
             <button type="button" className="btn-ghost btn-sm" onClick={resetSelectedImageSize} title="Selecciona una imagen para restaurar su tamaño">Tamaño original</button>
@@ -322,6 +324,9 @@ export default function GuestEditor({
   const showWikiFields = Boolean(
     document.templateKey && WIKI_TEMPLATE_KEYS.has(document.templateKey),
   );
+  const showTemplateFields = Boolean(
+    document.templateKey && document.templateKey !== 'cooking' && hasTemplateFields(document.templateKey),
+  );
 
   return (
     <AppShell
@@ -361,13 +366,20 @@ export default function GuestEditor({
               onTitleObserved={handleTitleObserved}
               ydoc={ydoc}
             />
+            {showTemplateFields ? (
+              <div className="mt-6">
+                <TemplateFields ydoc={ydoc} templateKey={document.templateKey ?? 'free'} readOnly={false} />
+              </div>
+            ) : null}
             {showRecipeFields ? (
               <div className="mt-6">
                 <RecipeFields ydoc={ydoc} readOnly={false} />
               </div>
             ) : null}
             {showWikiFields ? (
-              <WikiFields ydoc={ydoc} readOnly={false} />
+              <div className="mt-6">
+                <WikiFields ydoc={ydoc} readOnly={false} />
+              </div>
             ) : null}
           </>
         ) : (

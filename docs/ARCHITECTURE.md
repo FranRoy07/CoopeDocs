@@ -70,3 +70,13 @@ CoopeDocs es una app web colaborativa con:
 
 - Validado localmente en esta sesión: backend suite e2e (SQLite), frontend lint/tsc/test/build, collaboration tests, Playwright 2/2.
 - Pendiente: validación PostgreSQL/Neon real de cambios recientes y ampliación E2E.
+
+
+## 7. Plantillas y campos tipados (Fase 2)
+
+- `backend/apps/documents/templates_catalog.json` es la fuente �nica de metadata visible, campos tipados y seeds; backend (`templates.py`) y frontend (`templateCatalog.ts`, `templateSeed.ts`) consumen el mismo archivo.
+- 26 plantillas; campos soportados: `text`, `textarea`, `number`, `date`, `boolean`, `select`, `tags`, `checklist` y `table` (persistidos en `Y.Map('fields')` y renderizados por `TemplateFields.tsx`).
+- Exportaci�n estructurada (`export.py`): MD/HTML/TXT/JSON/PDF/DOCX/CSV con campos, tablas, ingredientes, pasos, atributos y relaciones.
+- Editor: barra `EditorToolbar` con t�tulos, enlaces, listas, citas, c�digo y separador; guardado autom�stico de t�tulo con estado; compresi�n de im�genes/portadas en cliente.
+- Plantillas de usuario: guardado local en el navegador desde Archivo ? Guardar como plantilla, con preview, favoritas y recientes.
+- Validaci�n Fase 2: backend **136 tests**, frontend **10 tests**, Playwright E2E **11/11**.

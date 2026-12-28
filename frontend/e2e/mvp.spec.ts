@@ -169,13 +169,20 @@ test('nuevo flujo UX: registro directo, panel agrupado y secciones', async ({ pa
   await page.getByRole('button', { name: /Presupuesto/ }).first().click();
   await expect(page).toHaveURL(/\/app\/doc\//);
   await expect(page.getByRole('heading', { name: 'Editar', exact: true })).toBeVisible();
+  await expect(page.getByText('Datos de la plantilla')).toBeVisible();
+  await page.getByLabel('Moneda').fill('ARS');
+  await expect(page.getByLabel('Moneda')).toHaveValue('ARS');
   await expect(page.getByRole('tab', { name: 'Ajustes' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Archivo' }).click();
+  await page.getByRole('button', { name: 'Guardar como plantilla' }).click();
+  await expect(page.getByText(/guardada en Mis plantillas/)).toBeVisible();
   await page.getByRole('button', { name: /Más/ }).click();
   await page.getByRole('tab', { name: 'Ajustes' }).click();
   await expect(page.getByRole('heading', { name: 'Ajustes', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: /Volver/ }).click();
   await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole('heading', { name: 'Mis plantillas' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Documentos', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/documentos$/);
@@ -189,4 +196,15 @@ test('nuevo flujo UX: registro directo, panel agrupado y secciones', async ({ pa
   await expect(page.getByRole('heading', { name: 'Actividad reciente' })).toBeVisible();
   await page.getByRole('button', { name: 'Mi perfil', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Cambiar contraseña' })).toBeVisible();
+});
+
+test('plantilla nueva en invitado muestra campos estructurados', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Ver todas las plantillas/ }).click();
+  await page.getByRole('button', { name: /Presupuesto/ }).first().click();
+  await expect(page).toHaveURL(/\/guest\/doc\//);
+  await expect(page.getByLabel('Título del documento')).toBeVisible();
+  await expect(page.getByText('Datos de la plantilla')).toBeVisible();
+  await expect(page.getByLabel('Moneda')).toBeVisible();
+  await expect(page.getByLabel('Ingresos totales')).toBeVisible();
 });

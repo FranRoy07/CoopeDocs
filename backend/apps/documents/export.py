@@ -1,3 +1,4 @@
+import csv
 import io
 import json
 
@@ -8,7 +9,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
 from apps.documents.models import Document
+from apps.documents.templates import get_template, get_template_fields
 from apps.workspaces.models import WorkspaceMembership
+
+MAX_EXPORT_ROWS = 500
 
 
 def _can_read_document(user, document: Document) -> bool:
@@ -22,69 +26,309 @@ def _filename(title: str, ext: str) -> str:
     return f"{base}.{ext}"
 
 
-def _as_text(title: str, plain_text: str) -> str:
-    heading = title or "Sin título"
-    body = plain_text or ""
-    return f"{heading}\n\n{body}".strip() + "\n"
-
-
-def _as_markdown(title: str, plain_text: str) -> str:
-    heading = title or "Sin título"
-    body = plain_text or ""
-    return f"# {heading}\n\n{body}".strip() + "\n"
-
-
-def _as_html(title: str, plain_text: str) -> str:
-    heading = title or "Sin título"
-    body = plain_text or ""
-
-    def esc(s: str) -> str:
-        return (
-            s.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace('"', "&quot;")
-            .replace("'", "&#39;")
-        )
-
-    paragraphs = (
-        "".join(f"<p>{esc(line)}</p>" for line in body.splitlines() if line.strip()) or "<p></p>"
+def _esc(value: object) -> str:
+    return (
+        str(value)
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+        .replace("'", "&#39;")
     )
+
+
+def _display_value(value: object) -> str:
+    if isinstance(value, bool):
+        return "Sí" if value else "No"
+    if isinstance(value, list):
+        return ", ".join(_display_value(item) for item in value if item not in (None, ""))
+    return str(value)
+
+
+def _table_data(item_type: str, key: str, value: list) -> dict | None:
+    if not value or not all(isinstance(row, dict) for row in value):
+        return None
+    schema_field = next(
+        (field for field in get_template_fields(item_type) if field.get("key") == key), {}
+    )
+    columns = schema_field.get("columns") or [
+        {"key": col_key, "label": col_key} for col_key in value[0].keys()
+    ]
+    rows = []
+    for row in value[:MAX_EXPORT_ROWS]:
+        rows.append(
+            {column["key"]: _display_value(row.get(column["key"], "")) for column in columns}
+        )
+    return {
+        "label": schema_field.get("label") or key.replace("_", " ").capitalize(),
+        "columns": columns,
+        "rows": rows,
+    }
+
+
+def _build_dataset(title: str, item_type: str, data: dict, plain_text: str) -> dict:
+    fields = data.get("fields") if isinstance(data.get("fields"), dict) else {}
+    schema = {field.get("key"): field for field in get_template_fields(item_type)}
+    field_items: list[tuple[str, str]] = []
+    tables: list[dict] = []
+    for key, value in fields.items():
+        if key == "cover":
+            continue
+        field_schema = schema.get(key, {})
+        label = field_schema.get("label") or key.replace("_", " ").capitalize()
+        if isinstance(value, list):
+            table = _table_data(item_type, key, value)
+            if table is not None:
+                tables.append(table)
+                continue
+            display = _display_value(value)
+            if display:
+                field_items.append((label, display))
+        elif value not in (None, ""):
+            field_items.append((label, _display_value(value)))
+
+    categories = [str(item) for item in (data.get("categories") or []) if item]
+    ingredients = []
+    for item in data.get("ingredients") or []:
+        if not isinstance(item, dict):
+            continue
+        ingredients.append(
+            {
+                "name": str(item.get("name") or ""),
+                "amount": str(item.get("amount") if item.get("amount") is not None else ""),
+                "unit": str(item.get("unit") or ""),
+                "note": str(item.get("note") or ""),
+            }
+        )
+    steps = []
+    for item in data.get("steps") or []:
+        if not isinstance(item, dict):
+            continue
+        steps.append(
+            {
+                "body": str(item.get("bodyText") or item.get("body") or ""),
+                "duration": str(item.get("duration") if item.get("duration") is not None else ""),
+            }
+        )
+    attributes = []
+    for item in data.get("attributes") or []:
+        if isinstance(item, dict) and item.get("key"):
+            attributes.append(
+                {
+                    "key": str(item.get("key")),
+                    "value": _display_value(item.get("value", "")),
+                }
+            )
+    relations = []
+    for item in data.get("relations") or []:
+        if isinstance(item, dict) and item.get("type"):
+            relations.append(
+                {
+                    "type": str(item.get("type")),
+                    "target": str(item.get("targetId") or ""),
+                }
+            )
+    body_text = data.get("bodyText") or plain_text or ""
+    template = get_template(item_type) or {}
+    return {
+        "title": title,
+        "templateName": template.get("name") or item_type or "Documento",
+        "fields": field_items,
+        "tables": tables,
+        "categories": categories,
+        "ingredients": ingredients,
+        "steps": steps,
+        "attributes": attributes,
+        "relations": relations,
+        "body": str(body_text).strip(),
+    }
+
+
+def _as_text(dataset: dict) -> str:
+    lines = [dataset["title"], ""]
+    if dataset["fields"]:
+        lines.append("DATOS")
+        lines.extend(f"- {label}: {value}" for label, value in dataset["fields"])
+        lines.append("")
+    for table in dataset["tables"]:
+        lines.append(table["label"].upper())
+        header = " | ".join(column["label"] for column in table["columns"])
+        lines.append(header)
+        for row in table["rows"]:
+            lines.append(" | ".join(row.get(column["key"], "") for column in table["columns"]))
+        lines.append("")
+    if dataset["categories"]:
+        lines.extend([f"Categorías: {', '.join(dataset['categories'])}", ""])
+    if dataset["ingredients"]:
+        lines.append("INGREDIENTES")
+        for item in dataset["ingredients"]:
+            amount = f"{item['amount']} {item['unit']}".strip()
+            note = f" ({item['note']})" if item["note"] else ""
+            lines.append(f"- {item['name']} {amount}{note}".strip())
+        lines.append("")
+    if dataset["steps"]:
+        lines.append("PASOS")
+        for index, item in enumerate(dataset["steps"], start=1):
+            duration = f" ({item['duration']} min)" if item["duration"] else ""
+            lines.append(f"{index}. {item['body']}{duration}")
+        lines.append("")
+    if dataset["attributes"]:
+        lines.append("ATRIBUTOS")
+        lines.extend(f"- {item['key']}: {item['value']}" for item in dataset["attributes"])
+        lines.append("")
+    if dataset["relations"]:
+        lines.append("RELACIONES")
+        lines.extend(f"- {item['type']}: {item['target']}" for item in dataset["relations"])
+        lines.append("")
+    if dataset["body"]:
+        lines.extend([dataset["body"], ""])
+    return "\n".join(lines).strip() + "\n"
+
+
+def _as_markdown(dataset: dict) -> str:
+    lines = [f"# {dataset['title']}", ""]
+    if dataset["fields"]:
+        lines.extend(["## Datos", ""])
+        lines.extend(f"- **{label}:** {value}" for label, value in dataset["fields"])
+        lines.append("")
+    for table in dataset["tables"]:
+        lines.extend([f"## {table['label']}", ""])
+        lines.append("| " + " | ".join(column["label"] for column in table["columns"]) + " |")
+        lines.append("| " + " | ".join("---" for _ in table["columns"]) + " |")
+        for row in table["rows"]:
+            lines.append(
+                "| "
+                + " | ".join(
+                    str(row.get(column["key"], "")).replace("|", "\\|")
+                    for column in table["columns"]
+                )
+                + " |"
+            )
+        lines.append("")
+    if dataset["categories"]:
+        lines.extend([f"**Categorías:** {', '.join(dataset['categories'])}", ""])
+    if dataset["ingredients"]:
+        lines.extend(["## Ingredientes", ""])
+        for item in dataset["ingredients"]:
+            amount = f"{item['amount']} {item['unit']}".strip()
+            note = f" ({item['note']})" if item["note"] else ""
+            lines.append(f"- {item['name']} {amount}{note}".strip())
+        lines.append("")
+    if dataset["steps"]:
+        lines.extend(["## Pasos", ""])
+        for index, item in enumerate(dataset["steps"], start=1):
+            duration = f" ({item['duration']} min)" if item["duration"] else ""
+            lines.append(f"{index}. {item['body']}{duration}")
+        lines.append("")
+    if dataset["attributes"]:
+        lines.extend(["## Atributos", ""])
+        lines.extend(f"- **{item['key']}:** {item['value']}" for item in dataset["attributes"])
+        lines.append("")
+    if dataset["relations"]:
+        lines.extend(["## Relaciones", ""])
+        lines.extend(f"- **{item['type']}:** {item['target']}" for item in dataset["relations"])
+        lines.append("")
+    if dataset["body"]:
+        lines.extend(["## Contenido", "", dataset["body"], ""])
+    return "\n".join(lines).strip() + "\n"
+
+
+def _as_html(dataset: dict) -> str:
+    parts = [f"<h1>{_esc(dataset['title'])}</h1>"]
+    if dataset["fields"]:
+        parts.append("<h2>Datos</h2><dl>")
+        for label, value in dataset["fields"]:
+            parts.append(f"<dt>{_esc(label)}</dt><dd>{_esc(value)}</dd>")
+        parts.append("</dl>")
+    for table in dataset["tables"]:
+        parts.append(f"<h2>{_esc(table['label'])}</h2><table><thead><tr>")
+        parts.extend(f"<th>{_esc(column['label'])}</th>" for column in table["columns"])
+        parts.append("</tr></thead><tbody>")
+        for row in table["rows"]:
+            parts.append("<tr>")
+            parts.extend(
+                f"<td>{_esc(row.get(column['key'], ''))}</td>" for column in table["columns"]
+            )
+            parts.append("</tr>")
+        parts.append("</tbody></table>")
+    if dataset["categories"]:
+        parts.append(
+            f"<p><strong>Categorías:</strong> {_esc(', '.join(dataset['categories']))}</p>"
+        )
+    if dataset["ingredients"]:
+        parts.append("<h2>Ingredientes</h2><ul>")
+        for item in dataset["ingredients"]:
+            amount = f"{item['amount']} {item['unit']}".strip()
+            note = f" ({item['note']})" if item["note"] else ""
+            parts.append(f"<li>{_esc(item['name'])} {_esc(amount)}{_esc(note)}</li>")
+        parts.append("</ul>")
+    if dataset["steps"]:
+        parts.append("<h2>Pasos</h2><ol>")
+        for item in dataset["steps"]:
+            duration = f" ({item['duration']} min)" if item["duration"] else ""
+            parts.append(f"<li>{_esc(item['body'])}{_esc(duration)}</li>")
+        parts.append("</ol>")
+    if dataset["attributes"]:
+        parts.append("<h2>Atributos</h2><ul>")
+        parts.extend(
+            f"<li><strong>{_esc(item['key'])}:</strong> {_esc(item['value'])}</li>"
+            for item in dataset["attributes"]
+        )
+        parts.append("</ul>")
+    if dataset["relations"]:
+        parts.append("<h2>Relaciones</h2><ul>")
+        parts.extend(
+            f"<li><strong>{_esc(item['type'])}:</strong> {_esc(item['target'])}</li>"
+            for item in dataset["relations"]
+        )
+        parts.append("</ul>")
+    if dataset["body"]:
+        parts.append("<h2>Contenido</h2>")
+        for paragraph in dataset["body"].splitlines():
+            if paragraph.strip():
+                parts.append(f"<p>{_esc(paragraph)}</p>")
+    body_html = "\n  ".join(parts)
     return f"""<!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{esc(heading)}</title>
+  <title>{_esc(dataset["title"])}</title>
   <style>
     body {{
       font-family: Georgia, 'Times New Roman', serif;
-      max-width: 800px;
+      max-width: 820px;
       margin: 2rem auto;
       padding: 0 1rem;
       line-height: 1.6;
       color: #111;
     }}
-    h1 {{ font-size: 2rem; margin-bottom: 1rem; }}
-    p {{ margin: 0 0 0.9rem; white-space: pre-wrap; }}
+    h1 {{ font-size: 2rem; margin-bottom: .5rem; }}
+    h2 {{ margin-top: 1.5rem; font-size: 1.25rem; }}
+    dt {{ font-weight: 700; margin-top: .5rem; }}
+    dd {{ margin: 0 0 .25rem 0; }}
+    table {{ width: 100%; border-collapse: collapse; margin-top: .5rem; }}
+    th, td {{
+      border: 1px solid #999;
+      padding: .4rem .5rem;
+      text-align: left;
+      vertical-align: top;
+    }}
+    p {{ margin: 0 0 .8rem; white-space: pre-wrap; }}
   </style>
 </head>
 <body>
-  <h1>{esc(heading)}</h1>
-  {paragraphs}
+  {body_html}
 </body>
 </html>
 """
 
 
-def _as_pdf(title: str, plain_text: str) -> bytes:
+def _as_pdf(dataset: dict) -> bytes:
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import cm
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
-
-    def esc(value: str) -> str:
-        return (value or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     out = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -97,49 +341,157 @@ def _as_pdf(title: str, plain_text: str) -> bytes:
     )
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle(
-        "DocTitle", parent=styles["Title"], fontSize=18, leading=22, spaceAfter=14
+        "DocTitle", parent=styles["Title"], fontSize=18, leading=22, spaceAfter=12
+    )
+    heading_style = ParagraphStyle(
+        "DocHeading",
+        parent=styles["Heading2"],
+        fontSize=12,
+        leading=16,
+        spaceBefore=8,
+        spaceAfter=4,
     )
     body_style = ParagraphStyle(
-        "DocBody", parent=styles["Normal"], fontSize=11, leading=14, spaceAfter=8
+        "DocBody", parent=styles["Normal"], fontSize=10.5, leading=14, spaceAfter=6
     )
-    story = [Paragraph(esc(title or "Sin título"), title_style), Spacer(1, 0.2 * cm)]
-    content = (plain_text or "").strip()
-    if not content:
-        story.append(Paragraph("(Documento vacío)", body_style))
-    else:
-        for para in content.split("\n\n"):
-            para = para.strip()
-            if not para:
-                continue
-            story.append(Paragraph(esc(para).replace("\n", "<br/>"), body_style))
+
+    def para(text: object, style=body_style):
+        return Paragraph(_esc(text).replace("\n", "<br/>"), style)
+
+    story = [para(dataset["title"], title_style)]
+    if dataset["fields"]:
+        story.append(para("Datos", heading_style))
+        for label, value in dataset["fields"]:
+            story.append(para(f"{label}: {value}"))
+    for table in dataset["tables"]:
+        story.append(para(table["label"], heading_style))
+        for row in table["rows"]:
+            line = " · ".join(
+                f"{column['label']}: {row.get(column['key'], '')}" for column in table["columns"]
+            )
+            story.append(para(line))
+    if dataset["categories"]:
+        story.append(para(f"Categorías: {', '.join(dataset['categories'])}"))
+    if dataset["ingredients"]:
+        story.append(para("Ingredientes", heading_style))
+        for item in dataset["ingredients"]:
+            amount = f"{item['amount']} {item['unit']}".strip()
+            note = f" ({item['note']})" if item["note"] else ""
+            story.append(para(f"• {item['name']} {amount}{note}".strip()))
+    if dataset["steps"]:
+        story.append(para("Pasos", heading_style))
+        for index, item in enumerate(dataset["steps"], start=1):
+            duration = f" ({item['duration']} min)" if item["duration"] else ""
+            story.append(para(f"{index}. {item['body']}{duration}"))
+    if dataset["attributes"]:
+        story.append(para("Atributos", heading_style))
+        for item in dataset["attributes"]:
+            story.append(para(f"• {item['key']}: {item['value']}"))
+    if dataset["relations"]:
+        story.append(para("Relaciones", heading_style))
+        for item in dataset["relations"]:
+            story.append(para(f"• {item['type']}: {item['target']}"))
+    if dataset["body"]:
+        story.append(para("Contenido", heading_style))
+        for paragraph in dataset["body"].split("\n\n"):
+            if paragraph.strip():
+                story.append(para(paragraph.strip()))
+    if len(story) == 1:
+        story.append(para("(Documento vacío)"))
+    story.append(Spacer(1, 0.2 * cm))
     doc.build(story)
     return out.getvalue()
 
 
-def _as_docx(title: str, plain_text: str) -> bytes:
+def _as_docx(dataset: dict) -> bytes:
     from docx import Document as DocxDocument
 
     doc = DocxDocument()
-    doc.add_heading(title or "Sin título", level=1)
-    lines = (plain_text or "").splitlines()
-    if not any(line.strip() for line in lines):
-        doc.add_paragraph("")
-    else:
-        buf: list[str] = []
-        for line in lines:
-            if line.strip() == "":
-                if buf:
-                    doc.add_paragraph("\n".join(buf))
-                    buf = []
+    doc.add_heading(dataset["title"], level=1)
+    if dataset["fields"]:
+        doc.add_heading("Datos", level=2)
+        for label, value in dataset["fields"]:
+            paragraph = doc.add_paragraph()
+            paragraph.add_run(f"{label}: ").bold = True
+            paragraph.add_run(value)
+    for table in dataset["tables"]:
+        doc.add_heading(table["label"], level=2)
+        output_table = doc.add_table(rows=1, cols=len(table["columns"]))
+        header_cells = output_table.rows[0].cells
+        for index, column in enumerate(table["columns"]):
+            header_cells[index].text = column["label"]
+        for row in table["rows"]:
+            cells = output_table.add_row().cells
+            for index, column in enumerate(table["columns"]):
+                cells[index].text = row.get(column["key"], "")
+    if dataset["categories"]:
+        doc.add_paragraph(f"Categorías: {', '.join(dataset['categories'])}")
+    if dataset["ingredients"]:
+        doc.add_heading("Ingredientes", level=2)
+        for item in dataset["ingredients"]:
+            amount = f"{item['amount']} {item['unit']}".strip()
+            note = f" ({item['note']})" if item["note"] else ""
+            doc.add_paragraph(f"{item['name']} {amount}{note}".strip(), style="List Bullet")
+    if dataset["steps"]:
+        doc.add_heading("Pasos", level=2)
+        for index, item in enumerate(dataset["steps"], start=1):
+            duration = f" ({item['duration']} min)" if item["duration"] else ""
+            doc.add_paragraph(f"{index}. {item['body']}{duration}")
+    if dataset["attributes"]:
+        doc.add_heading("Atributos", level=2)
+        for item in dataset["attributes"]:
+            doc.add_paragraph(f"{item['key']}: {item['value']}", style="List Bullet")
+    if dataset["relations"]:
+        doc.add_heading("Relaciones", level=2)
+        for item in dataset["relations"]:
+            doc.add_paragraph(f"{item['type']}: {item['target']}", style="List Bullet")
+    if dataset["body"]:
+        doc.add_heading("Contenido", level=2)
+        lines = dataset["body"].splitlines()
+        if not any(line.strip() for line in lines):
+            doc.add_paragraph("")
+        else:
+            buffer: list[str] = []
+            for line in lines:
+                if not line.strip():
+                    if buffer:
+                        doc.add_paragraph("\n".join(buffer))
+                        buffer = []
                 else:
-                    doc.add_paragraph("")
-            else:
-                buf.append(line)
-        if buf:
-            doc.add_paragraph("\n".join(buf))
+                    buffer.append(line)
+            if buffer:
+                doc.add_paragraph("\n".join(buffer))
     out = io.BytesIO()
     doc.save(out)
     return out.getvalue()
+
+
+def _as_csv(dataset: dict) -> str:
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    if dataset["tables"]:
+        for table in dataset["tables"]:
+            if buffer.tell() > 0:
+                buffer.write("\n")
+            writer.writerow([table["label"]])
+            writer.writerow([column["label"] for column in table["columns"]])
+            for row in table["rows"]:
+                writer.writerow([row.get(column["key"], "") for column in table["columns"]])
+        return buffer.getvalue()
+    writer.writerow(["Campo", "Valor"])
+    writer.writerow(["Título", dataset["title"]])
+    for label, value in dataset["fields"]:
+        writer.writerow([label, value])
+    if dataset["categories"]:
+        writer.writerow(["Categorías", ", ".join(dataset["categories"])])
+    for index, item in enumerate(dataset["ingredients"], start=1):
+        amount = f"{item['amount']} {item['unit']}".strip()
+        writer.writerow([f"Ingrediente {index}", f"{item['name']} {amount}".strip()])
+    for index, item in enumerate(dataset["steps"], start=1):
+        writer.writerow([f"Paso {index}", item["body"]])
+    for item in dataset["attributes"]:
+        writer.writerow([item["key"], item["value"]])
+    return buffer.getvalue()
 
 
 class DocumentExportView(APIView):
@@ -165,6 +517,7 @@ class DocumentExportView(APIView):
         plain_text = getattr(projection, "plain_text", "") or ""
         data = getattr(projection, "data", {}) or {}
         title = document.title or "Sin título"
+        dataset = _build_dataset(title, document.item_type, data, plain_text)
 
         if fmt == "json":
             payload = {
@@ -189,18 +542,13 @@ class DocumentExportView(APIView):
 
         if fmt in {"md", "markdown"}:
             response = HttpResponse(
-                _as_markdown(title, plain_text),
-                content_type="text/markdown; charset=utf-8",
+                _as_markdown(dataset), content_type="text/markdown; charset=utf-8"
             )
             response["Content-Disposition"] = f'attachment; filename="{_filename(title, "md")}"'
             return response
 
         if fmt == "html":
-            response = HttpResponse(
-                _as_html(title, plain_text), content_type="text/html; charset=utf-8"
-            )
-            # Defensa en profundidad: el HTML se descarga como adjunto, sin scripts
-            # y dentro de un sandbox aun si se abre directamente en el navegador.
+            response = HttpResponse(_as_html(dataset), content_type="text/html; charset=utf-8")
             response["Content-Disposition"] = f'attachment; filename="{_filename(title, "html")}"'
             response["Content-Security-Policy"] = (
                 "default-src 'none'; style-src 'unsafe-inline'; sandbox"
@@ -209,27 +557,32 @@ class DocumentExportView(APIView):
             return response
 
         if fmt in {"txt", "text"}:
-            response = HttpResponse(
-                _as_text(title, plain_text), content_type="text/plain; charset=utf-8"
-            )
+            response = HttpResponse(_as_text(dataset), content_type="text/plain; charset=utf-8")
             response["Content-Disposition"] = f'attachment; filename="{_filename(title, "txt")}"'
             return response
 
         if fmt == "pdf":
-            response = HttpResponse(_as_pdf(title, plain_text), content_type="application/pdf")
+            response = HttpResponse(_as_pdf(dataset), content_type="application/pdf")
             response["Content-Disposition"] = f'attachment; filename="{_filename(title, "pdf")}"'
             return response
 
         if fmt == "docx":
             response = HttpResponse(
-                _as_docx(title, plain_text),
+                _as_docx(dataset),
                 content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             )
             response["Content-Disposition"] = f'attachment; filename="{_filename(title, "docx")}"'
             return response
 
+        if fmt == "csv":
+            response = HttpResponse(_as_csv(dataset), content_type="text/csv; charset=utf-8")
+            response["Content-Disposition"] = f'attachment; filename="{_filename(title, "csv")}"'
+            return response
+
         return HttpResponse(
-            json.dumps({"error": "Formato no soportado. Usa md, html, txt, json, pdf o docx."}),
+            json.dumps(
+                {"error": "Formato no soportado. Usa md, html, txt, json, pdf, docx o csv."}
+            ),
             status=400,
             content_type="application/json; charset=utf-8",
         )

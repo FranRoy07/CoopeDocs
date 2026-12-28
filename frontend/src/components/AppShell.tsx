@@ -28,14 +28,6 @@ export default function AppShell({
   return (
     <div className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-100">
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -top-32 h-96 w-96 rounded-full bg-[#5f7f67]/12 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-[#5f7f67]/10 blur-3xl"
-      />
 
       <div className={(maxWidth === '3xl' ? 'max-w-3xl' : 'max-w-5xl') + ' relative mx-auto flex min-h-screen w-full flex-col px-5 py-6 sm:px-6 sm:py-8'}>
         <header className="no-print flex flex-wrap items-center justify-between gap-3">

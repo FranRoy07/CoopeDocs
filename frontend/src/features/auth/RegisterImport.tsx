@@ -79,9 +79,21 @@ export default function RegisterImport({
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
         body: JSON.stringify({ email, password, name }),
       });
-      const body = (await response.json()) as { user: AuthUser } | { error: { message: string } };
+      const body = (await response.json()) as
+        | { user: AuthUser }
+        | { error: { message: string; fields?: Record<string, string[] | string> } };
       if (!response.ok || 'error' in body) {
-        throw new Error('error' in body ? body.error.message : 'No se pudo crear la cuenta.');
+        const error = 'error' in body ? body.error : null;
+        const fields = error?.fields ?? {};
+        const detail =
+          fields.password?.[0] ??
+          fields.password ??
+          fields.email?.[0] ??
+          fields.email ??
+          fields.name?.[0] ??
+          fields.name ??
+          error?.message;
+        throw new Error(typeof detail === 'string' && detail ? detail : 'No se pudo crear la cuenta.');
       }
       setUser(body.user);
       setStatus('Cuenta creada. Configura tu espacio para empezar.');
@@ -208,8 +220,9 @@ export default function RegisterImport({
             <p className="font-medium text-slate-300">La contraseña debe:</p>
             <ul className="mt-1 list-disc pl-5 space-y-1">
               <li>Tener al menos 8 caracteres.</li>
-              <li>No ser demasiado común ni solo números.</li>
-              <li>No parecerse a tu nombre o correo.</li>
+              <li>No ser demasiado común ni solo números (por ejemplo, “12345678” no se acepta).</li>
+              <li>No parecerse a tu nombre ni a tu correo: si te llamás Raúl, no uses “Raul” ni “raulcito”.</li>
+              <li>Mezclar mayúsculas, minúsculas, números o símbolos.</li>
             </ul>
           </div>
           <button type="submit" className="btn-primary w-full">Crear cuenta</button>
@@ -244,11 +257,11 @@ export default function RegisterImport({
           {pendingCount > 0 ? (
             <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-4">
               <button type="button" className="text-sm font-medium text-slate-200" onClick={() => setShowImport((v) => !v)}>
-                {showImport ? 'Ocultar' : 'Importar documentos locales (opcional)'} ({pendingCount})
+                {showImport ? 'Ocultar' : 'Importar documentos creados en modo invitado (opcional)'} ({pendingCount})
               </button>
               {showImport ? (
                 <div className="mt-3 space-y-3">
-                  <p className="text-xs text-slate-400">Si querés, importalos ahora. Si no, podés hacerlo después.</p>
+                  <p className="text-xs text-slate-400">Estos son documentos guardados solo en este navegador mientras usabas el modo invitado. Si querés, importalos ahora; si no, podés hacerlo después.</p>
                   {guestDocuments.map((document) => (
                     <label key={document.id} className="flex items-center gap-3 py-1 text-sm">
                       <input type="checkbox" checked={selectedIds.includes(document.id)} disabled={Boolean(document.imported)}

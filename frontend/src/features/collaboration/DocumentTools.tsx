@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Editor } from '@tiptap/react';
+import ThemePicker from '../theme/ThemePicker';
+import { applyThemePrefs, loadThemePrefs, saveThemePrefs } from '../../lib/themes';
 
 interface CommentEntry {
   id: string;
@@ -91,6 +93,8 @@ export default function DocumentTools({
   onRestore,
   onNewDocument,
   onOpenWorkspace,
+  panelPosition = 'top',
+  onPanelPositionChange,
 }: {
   documentId: string;
   currentUserId: string;
@@ -105,6 +109,8 @@ export default function DocumentTools({
   onRestore: (epoch: number) => void;
   onNewDocument?: () => void;
   onOpenWorkspace?: () => void;
+  panelPosition?: 'top' | 'bottom';
+  onPanelPositionChange?: (next: 'top' | 'bottom') => void;
 }) {
   const [threads, setThreads] = useState<CommentThread[]>([]);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
@@ -118,7 +124,7 @@ export default function DocumentTools({
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [members, setMembers] = useState<Array<{ id: string; name?: string; email?: string; role?: string }>>([]);
   const [loading, setLoading] = useState(true);
-  const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'pdf' | 'docx'>('md');
+  const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'docx'>('md');
   const [tab, setTab] = useState<'comments' | 'history' | 'export' | 'edit' | 'view' | 'insert' | 'share' | 'relations' | 'activity' | 'help' | 'settings'>('comments');
   const canComment = role === 'owner' || role === 'editor' || role === 'commenter';
 
@@ -129,13 +135,8 @@ export default function DocumentTools({
   };
 
   const printDocument = () => {
-    const url = `/api/v1/documents/${documentId}/export/html/`;
-    const win = window.open(url, '_blank', 'noopener');
-    if (!win) {
-      setStatus('No se pudo abrir la vista de impresión. Revisa el bloqueo de ventanas emergentes.');
-      return;
-    }
-    setStatus('Se abrió la vista imprimible. Usa "Imprimir" o "Guardar como PDF" en tu navegador.');
+    // La hoja de estilos de impresión oculta paneles y barras: solo se imprime el documento.
+    window.print();
   };
 
   const copyDocumentLink = async () => {
@@ -407,7 +408,7 @@ export default function DocumentTools({
   };
 
   return (
-    <div className="mt-8 space-y-6">
+    <div className="no-print mt-8 space-y-6">
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Panel del documento</p>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Panel del documento">
@@ -449,14 +450,13 @@ export default function DocumentTools({
               <select
                 aria-label="Formato de exportación"
                 value={exportFormat}
-                onChange={(event) => setExportFormat(event.target.value as 'md' | 'html' | 'txt' | 'json' | 'pdf' | 'docx')}
+                onChange={(event) => setExportFormat(event.target.value as 'md' | 'html' | 'txt' | 'json' | 'docx')}
                 className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
               >
                 <option value="md">Markdown (.md)</option>
                 <option value="html">HTML (.html)</option>
                 <option value="txt">Texto plano (.txt)</option>
                 <option value="json">JSON (.json)</option>
-                <option value="pdf">PDF (.pdf)</option>
                 <option value="docx">Word (.docx)</option>
               </select>
               <button type="button" onClick={exportDocument} className="btn-primary btn-sm">Descargar</button>
@@ -466,16 +466,15 @@ export default function DocumentTools({
               {exportFormat === 'md' ? 'Markdown conserva estructura básica.' : ''}
               {exportFormat === 'html' ? 'HTML exporta una versión simple del contenido.' : ''}
               {exportFormat === 'json' ? 'JSON incluye datos/metadatos para uso técnico.' : ''}
-              {exportFormat === 'pdf' ? 'PDF simple (texto/título), útil para leer o imprimir.' : ''}
               {exportFormat === 'docx' ? 'DOCX editable simple (texto/título).' : ''}
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
             <h3 className="text-sm font-semibold">Imprimir / guardar como PDF</h3>
-            <p className="mt-2 text-sm text-slate-400">Abre una vista imprimible. Desde ahí puedes imprimir o guardar como PDF en PC/móvil.</p>
+            <p className="mt-2 text-sm text-slate-400">Imprime únicamente el documento (sin paneles ni barras). En el diálogo del navegador puedes elegir «Guardar como PDF».</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={printDocument} className="btn-secondary btn-sm">Abrir vista de impresión</button>
+              <button type="button" onClick={printDocument} className="btn-secondary btn-sm">Imprimir documento</button>
               <button type="button" onClick={() => void copyDocumentLink()} className="btn-ghost btn-sm">Copiar enlace</button>
             </div>
           </div>
@@ -513,6 +512,26 @@ export default function DocumentTools({
         <h2 className="text-lg font-semibold">Editar</h2>
         <p className="mt-1 text-sm text-slate-400">Acciones rápidas de edición. También puedes usar atajos de teclado.</p>
         <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn-secondary btn-sm font-bold"
+            aria-label="Negrita"
+            aria-pressed={editor?.isActive('bold') ?? false}
+            onClick={() => editor?.chain().focus().toggleBold().run()}
+            disabled={!editor}
+          >
+            Negrita
+          </button>
+          <button
+            type="button"
+            className="btn-secondary btn-sm italic"
+            aria-label="Cursiva"
+            aria-pressed={editor?.isActive('italic') ?? false}
+            onClick={() => editor?.chain().focus().toggleItalic().run()}
+            disabled={!editor}
+          >
+            Cursiva
+          </button>
           <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().undo().run()} disabled={!editor?.can().undo()}>Deshacer</button>
           <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().redo().run()} disabled={!editor?.can().redo()}>Rehacer</button>
           <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().selectAll().run()}>Seleccionar todo</button>
@@ -541,9 +560,8 @@ export default function DocumentTools({
           <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '15px'; }}>Texto pequeño</button>
           <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '16px'; }}>Texto medio</button>
           <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '18px'; }}>Texto grande</button>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => window.print()}>Imprimir vista actual</button>
         </div>
-        <p className="mt-3 text-xs text-slate-400">Para modo enfoque/lectura, usa la vista de impresión o el tema “Papel/Claro”.</p>
+        <p className="mt-3 text-xs text-slate-400">Para modo enfoque/lectura, usa el tema “Papel/Claro”. La impresión del documento está disponible en Archivo.</p>
       </section>
 
       <section className={tab === 'insert' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
@@ -660,13 +678,42 @@ export default function DocumentTools({
         </ul>
       </section>
 
-      <section className={tab === 'settings' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+            <section className={tab === 'settings' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Ajustes</h2>
-        <p className="mt-1 text-sm text-slate-400">Usa el botón <strong>Tema</strong> (arriba) para cambiar apariencia, tamaño y densidad. Estas preferencias se guardan en este dispositivo.</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className="btn-secondary btn-sm" onClick={() => { localStorage.setItem('coopedocs.contrast','high'); document.documentElement.dataset.contrast='high'; }}>Alto contraste</button>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => { localStorage.setItem('coopedocs.contrast','normal'); document.documentElement.dataset.contrast='normal'; }}>Contraste normal</button>
+        <p className="mt-1 text-sm text-slate-400">Personalizá el aspecto. Los cambios se guardan en este navegador.</p>
+        <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+          <label className="block text-sm text-slate-300">
+            <span className="block font-medium">Posición del panel de herramientas</span>
+            <span className="mt-1 block text-xs text-slate-400">
+              Elegí si el panel del documento se muestra arriba (predeterminado) o debajo del contenido.
+            </span>
+            <select
+              aria-label="Posición del panel de herramientas"
+              value={panelPosition}
+              onChange={(event) => onPanelPositionChange?.(event.target.value === 'bottom' ? 'bottom' : 'top')}
+              className="mt-2 w-full max-w-sm rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+            >
+              <option value="top">Arriba del documento (predeterminado)</option>
+              <option value="bottom">Debajo del documento</option>
+            </select>
+          </label>
         </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <ThemePicker />
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary btn-sm" onClick={() => {
+            const prefs = loadThemePrefs();
+            const next = { ...prefs, theme: 'alto-contraste' as const };
+            saveThemePrefs(next); applyThemePrefs(next);
+          }}>Alto contraste</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => {
+            const prefs = loadThemePrefs();
+            const next = { ...prefs, theme: prefs.theme === 'alto-contraste' ? ('grafito' as const) : prefs.theme };
+            saveThemePrefs(next); applyThemePrefs(next);
+          }}>Contraste normal</button>
+        </div>
+        <p className="mt-3 text-xs text-slate-400">Tip: también podés cambiar el color personalizado desde el selector de tema.</p>
       </section>
 
       <section className={tab === 'comments' || tab === 'history' ? 'grid gap-6 lg:grid-cols-2' : 'hidden'}>

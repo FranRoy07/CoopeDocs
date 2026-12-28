@@ -59,6 +59,7 @@ def test_create_workspace_creates_owner_membership_and_unique_slug(make_user, lo
         "id": str(owner.id),
         "email": "ana@example.com",
         "name": "Ana",
+        "avatar_url": "",
         "is_staff": False,
     }
     assert first["id"]
@@ -180,6 +181,7 @@ def test_owner_shares_workspace_and_member_can_view_but_not_administer(
         "id": str(member.id),
         "email": "member@example.com",
         "name": "Member",
+        "avatar_url": "",
         "is_staff": False,
     }
     assert membership["role"] == "editor"

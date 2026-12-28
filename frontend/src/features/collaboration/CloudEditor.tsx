@@ -7,7 +7,12 @@ import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useRef, useState } from 'react';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
-import { getTemplateSeed } from '../../lib/templateSeed';
+import {
+  applyTemplateSeedData,
+  getTemplateSeed,
+  hasTemplateSeedData,
+} from '../../lib/templateSeed';
+import { WIKI_TEMPLATE_KEYS } from '../../lib/templateCatalog';
 import DocumentTools from './DocumentTools';
 import RecipeFields from '../templates/RecipeFields';
 import WikiFields from '../templates/WikiFields';
@@ -64,6 +69,24 @@ export default function CloudEditor({
   const [guidedMode, setGuidedMode] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const seededRef = useRef(false);
+  const hasSyncedRef = useRef(false);
+  const [panelPosition, setPanelPosition] = useState<'top' | 'bottom'>(() => {
+    try {
+      return window.localStorage.getItem('coopedocs.panelPosition') === 'bottom'
+        ? 'bottom'
+        : 'top';
+    } catch {
+      return 'top';
+    }
+  });
+  const updatePanelPosition = (next: 'top' | 'bottom') => {
+    setPanelPosition(next);
+    try {
+      window.localStorage.setItem('coopedocs.panelPosition', next);
+    } catch {
+      // El navegador puede bloquear localStorage en modo privado.
+    }
+  };
   const [coverStatus, setCoverStatus] = useState('');
   const [role, setRole] = useState('viewer');
   const [contentEpoch, setContentEpoch] = useState(1);
@@ -71,8 +94,32 @@ export default function CloudEditor({
   const [commentsRevision, setCommentsRevision] = useState(0);
   const [relationsRevision, setRelationsRevision] = useState(0);
   const [copyStatus, setCopyStatus] = useState('');
+  const [titleValue, setTitleValue] = useState(title);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(title);
   const persistenceRef = useRef<IndexeddbPersistence | null>(null);
   const restoreCopyState = useRef<Uint8Array | null>(null);
+
+  const saveTitle = async () => {
+    const next = titleDraft.trim() || 'Documento sin título';
+    if (next === titleValue) { setEditingTitle(false); return; }
+    try {
+      const csrfRes = await fetch('/api/v1/auth/csrf/', { credentials: 'include', headers: { Accept: 'application/json' } });
+      const csrf = csrfRes.ok ? ((await csrfRes.json()) as { csrf_token?: string }).csrf_token : '';
+      const res = await fetch(`/api/v1/documents/${documentId}/`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRFToken': csrf } : {}) },
+        body: JSON.stringify({ title: next }),
+      });
+      if (res.ok) {
+        setTitleValue(next);
+        setTitleDraft(next);
+      }
+    } finally {
+      setEditingTitle(false);
+    }
+  };
 
   useEffect(() => {
     const onOffline = () =>
@@ -140,6 +187,7 @@ export default function CloudEditor({
           document: ydoc,
           token: tokenBody.token,
           onSynced: () => {
+            hasSyncedRef.current = true;
             window.localStorage.setItem(
               `coopedocs.contentEpoch.${documentId}`,
               String(tokenBody.contentEpoch),
@@ -222,7 +270,18 @@ export default function CloudEditor({
       StarterKit.configure({
         undoRedo: false,
       }),
-      Image.configure({ inline: false, allowBase64: false }),
+      Image.configure({
+        inline: false,
+        allowBase64: false,
+        resize: {
+          enabled: true,
+          directions: ['bottom-right', 'right', 'bottom'],
+          minWidth: 60,
+          minHeight: 60,
+          alwaysPreserveAspectRatio: true,
+        },
+        HTMLAttributes: { class: 'max-w-full h-auto rounded-lg' },
+      }),
       Collaboration.configure({
         document: ydoc,
         field: 'body',
@@ -355,43 +414,22 @@ export default function CloudEditor({
   };
 
   useEffect(() => {
-    if (!editor || status !== 'cloud' || seededRef.current) return;
-    const seed = getTemplateSeed(templateKey);
-    const isEmpty = editor.isEmpty && editor.getText().trim().length === 0;
-    const fields = ydoc.getMap<unknown>('fields');
-    const ingredients = ydoc.getMap<Y.Map<unknown>>('ingredients');
-    const steps = ydoc.getMap<Y.Map<unknown>>('steps');
-    const categories = ydoc.getMap<boolean>('categories');
-    const hasStructured = fields.size > 0 || ingredients.size > 0 || steps.size > 0 || categories.size > 0;
-    if (!isEmpty || hasStructured || !templateKey || templateKey === 'free') return;
+    if (!editor || seededRef.current) return;
+    if (status !== 'cloud' && !(status === 'local' && hasSyncedRef.current)) return;
+    if (!templateKey || templateKey === 'free') {
+      seededRef.current = true;
+      return;
+    }
+    const isEmptyBody = editor.isEmpty && editor.getText().trim().length === 0;
+    const hasStructured = hasTemplateSeedData(ydoc);
+    if (!isEmptyBody && hasStructured) {
+      seededRef.current = true;
+      return;
+    }
     seededRef.current = true;
-    editor.commands.setContent(seed.bodyHtml);
-    if (seed.fields) {
-      Object.entries(seed.fields).forEach(([k, v]) => { if (fields.get(k) === undefined) fields.set(k, v as never); });
-    }
-    if (seed.categories) {
-      seed.categories.forEach((c: string) => { if (!categories.has(c)) categories.set(c, true); });
-    }
-    if (seed.ingredients && ingredients.size === 0) {
-      seed.ingredients.forEach((ing: { name: string; amount?: number; unit?: string; note?: string }, i: number) => {
-        const m = new Y.Map<unknown>();
-        m.set('order', String(i));
-        m.set('amount', ing.amount ?? 0);
-        m.set('unit', ing.unit ?? '');
-        m.set('name', ing.name);
-        m.set('note', ing.note ?? '');
-        ingredients.set(`ing-${i}`, m);
-      });
-    }
-    if (seed.steps && steps.size === 0) {
-      seed.steps.forEach((st: { body: string; duration?: number }, i: number) => {
-        const m = new Y.Map<unknown>();
-        m.set('order', String(i));
-        m.set('body', st.body);
-        m.set('duration', st.duration ?? 0);
-        steps.set(`step-${i}`, m);
-      });
-    }
+    const seed = getTemplateSeed(templateKey);
+    if (isEmptyBody) editor.commands.setContent(seed.bodyHtml);
+    if (!hasStructured) applyTemplateSeedData(ydoc, templateKey);
   }, [editor, status, templateKey, ydoc]);
 
   const discardLocalChanges = async () => {
@@ -401,22 +439,36 @@ export default function CloudEditor({
     window.location.reload();
   };
 
+  const isRecipe = templateKey === 'cooking';
+  const isWikiLike = WIKI_TEMPLATE_KEYS.has(templateKey);
+  const hasStructuredFields = isRecipe || isWikiLike;
+  const tools = !focusMode ? (
+    <DocumentTools
+      documentId={documentId}
+      currentUserId={currentUserId}
+      role={role}
+      contentEpoch={contentEpoch}
+      commentsRevision={commentsRevision}
+      title={title}
+      workspaceName={workspaceName}
+      collectionName={collectionName}
+      workspaceId={workspaceId}
+      editor={editor}
+      onRestore={setContentEpoch}
+      onOpenWorkspace={onClose}
+      panelPosition={panelPosition}
+      onPanelPositionChange={updatePanelPosition}
+    />
+  ) : null;
+
   return (
     <main id="main-content" tabIndex={-1} className={"mx-auto min-h-screen w-full px-4 py-6 sm:px-6 sm:py-8 " + (focusMode ? "max-w-4xl" : "max-w-5xl")}>
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
-      <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
-            <button type="button" onClick={onClose} className="btn-ghost btn-sm shrink-0">
-              ← Volver
-            </button>
-            <h1 className="break-words text-2xl font-semibold sm:text-3xl">{title}</h1>
-          </div>
-          <p className="mt-2 text-xs text-slate-400">
-            {workspaceName || 'Espacio'} <span aria-hidden="true">›</span> {collectionName || 'Colección'} <span aria-hidden="true">›</span> <span className="text-slate-200">{title || 'Sin título'}</span>
-          </p>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-0">
+      <header className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
+        <button type="button" onClick={onClose} className="btn-ghost btn-sm shrink-0">
+          ← Volver
+        </button>
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn-ghost btn-sm" onClick={() => setFocusMode((v) => !v)}>{focusMode ? 'Salir de enfoque' : 'Modo enfoque'}</button>
           <span className="text-xs text-slate-400 sm:text-right" role="status" aria-live="polite">
           {status === 'conflict'
@@ -432,7 +484,7 @@ export default function CloudEditor({
         </div>
       </header>
       {status === 'conflict' ? (
-        <section className="mb-5 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4">
+        <section className="no-print mb-5 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4">
           <h2 className="font-semibold text-amber-100">El documento fue restaurado</h2>
           <p className="mt-2 text-sm text-amber-100/80">
             Esta copia local pertenece a una versión anterior y no se sincronizará para
@@ -460,67 +512,77 @@ export default function CloudEditor({
         </section>
       ) : null}
       {readOnly ? (
-        <p className="mb-4 rounded-xl border border-amber-400/30 p-3 text-sm text-amber-200">
+        <p className="no-print mb-4 rounded-xl border border-amber-400/30 p-3 text-sm text-amber-200">
           Este documento está en solo lectura para tu rol o versión de esquema.
         </p>
       ) : null}
-      <div className="overflow-hidden rounded-2xl border border-slate-800">
-        <EditorContent editor={editor} className="min-h-[320px] px-4 py-4 sm:min-h-[420px] sm:px-6 sm:py-5" />
-      </div>
-      {templateKey === 'cooking' || templateKey === 'wiki' ? (
-        <div className="mt-6">
-          <label className="mb-5 block rounded-2xl border border-slate-800 p-4 text-sm text-slate-300">
-            Portada {templateKey === 'wiki' ? 'de la ficha' : 'de la receta'}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={readOnly}
-              onChange={(event) => void uploadCover(event.target.files?.[0])}
-              className="mt-3 block w-full text-sm"
-            />
-            {coverStatus ? <span className="mt-2 block text-xs text-slate-400">{coverStatus}</span> : null}
-          </label>
-          {templateKey === 'cooking' ? (
-            <div>
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <p className="text-sm text-slate-300">Modo lectura guiada / paso a paso</p>
-                <button type="button" className="btn-secondary btn-sm" onClick={() => setGuidedMode((v) => !v)}>
-                  {guidedMode ? 'Salir de modo guiado' : 'Activar modo guiado'}
-                </button>
-              </div>
-              <div className={guidedMode ? 'guided-reading space-y-4 text-base leading-7' : ''}>
-                <RecipeFields ydoc={ydoc} readOnly={readOnly || guidedMode} />
-              </div>
-              {guidedMode ? <p className="mt-2 text-xs text-slate-400">Modo guiado: lectura enfocada paso a paso. Desactívalo para editar.</p> : null}
+      {panelPosition === 'top' ? tools : null}
+      <div className={panelPosition === 'top' ? 'mt-6' : ''}>
+        <div className="document-print-area">
+          <div className="mb-4">
+            {editingTitle ? (
+              <input
+                aria-label="Título del documento"
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={() => void saveTitle()}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void saveTitle(); } if (e.key === 'Escape') { setTitleDraft(titleValue); setEditingTitle(false); } }}
+                autoFocus
+                className="no-print w-full max-w-xl rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-2xl font-semibold"
+              />
+            ) : (
+              <button type="button" className="print-title break-words text-left text-2xl font-semibold sm:text-3xl hover:underline decoration-[var(--app-accent)] underline-offset-4" onClick={() => { if (role === 'owner' || role === 'editor') { setTitleDraft(titleValue); setEditingTitle(true); } }} title={role === 'owner' || role === 'editor' ? 'Clic para renombrar' : undefined}>
+                {titleValue || 'Documento sin título'}
+              </button>
+            )}
+            <p className="no-print mt-2 text-xs text-slate-400">
+              {workspaceName || 'Espacio'} <span aria-hidden="true">›</span> {collectionName || 'Colección'} <span aria-hidden="true">›</span> <span className="text-slate-200">{titleValue || 'Sin título'}</span>
+            </p>
+          </div>
+          <div className="overflow-hidden rounded-2xl border border-slate-800">
+            <EditorContent editor={editor} className="min-h-[320px] px-4 py-4 sm:min-h-[420px] sm:px-6 sm:py-5" />
+          </div>
+          {hasStructuredFields ? (
+            <div className="mt-6">
+              <label className="no-print mb-5 block rounded-2xl border border-slate-800 p-4 text-sm text-slate-300">
+                Portada {isWikiLike ? 'de la ficha' : 'de la receta'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={readOnly}
+                  onChange={(event) => void uploadCover(event.target.files?.[0])}
+                  className="mt-3 block w-full text-sm"
+                />
+                {coverStatus ? <span className="mt-2 block text-xs text-slate-400">{coverStatus}</span> : null}
+              </label>
+              {isRecipe ? (
+                <div>
+                  <div className="no-print mb-3 flex items-center justify-between gap-3">
+                    <p className="text-sm text-slate-300">Modo lectura guiada / paso a paso</p>
+                    <button type="button" className="btn-secondary btn-sm" onClick={() => setGuidedMode((v) => !v)}>
+                      {guidedMode ? 'Salir de modo guiado' : 'Activar modo guiado'}
+                    </button>
+                  </div>
+                  <div className={guidedMode ? 'guided-reading space-y-4 text-base leading-7' : ''}>
+                    <RecipeFields ydoc={ydoc} readOnly={readOnly || guidedMode} />
+                  </div>
+                  {guidedMode ? <p className="no-print mt-2 text-xs text-slate-400">Modo guiado: lectura enfocada paso a paso. Desactívalo para editar.</p> : null}
+                </div>
+              ) : (
+                <WikiFields
+                  ydoc={ydoc}
+                  readOnly={readOnly}
+                  documentId={documentId}
+                  collectionId={collectionId}
+                  workspaceId={workspaceId}
+                  relationsRevision={relationsRevision}
+                />
+              )}
             </div>
-          ) : (
-            <WikiFields
-              ydoc={ydoc}
-              readOnly={readOnly}
-              documentId={documentId}
-              collectionId={collectionId}
-              workspaceId={workspaceId}
-              relationsRevision={relationsRevision}
-            />
-          )}
+          ) : null}
         </div>
-      ) : null}
-      {!focusMode ? (
-        <DocumentTools
-          documentId={documentId}
-          currentUserId={currentUserId}
-          role={role}
-          contentEpoch={contentEpoch}
-          commentsRevision={commentsRevision}
-          title={title}
-          workspaceName={workspaceName}
-          collectionName={collectionName}
-          workspaceId={workspaceId}
-          editor={editor}
-          onRestore={setContentEpoch}
-          onOpenWorkspace={onClose}
-        />
-      ) : null}
+      </div>
+      {panelPosition === 'bottom' ? tools : null}
     </main>
   );
 }

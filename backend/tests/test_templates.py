@@ -21,7 +21,8 @@ def test_template_catalog_exposes_free_and_cooking(make_user, login_client):
     assert response.status_code == 200
     templates = {item["key"]: item for item in response.json()}
     assert {"free", "cooking", "wiki"}.issubset(set(templates))
-    assert len(templates) >= 10
+    assert {"budget", "event-plan", "habit-tracker"}.issubset(set(templates))
+    assert len(templates) >= 16
     assert "ingredients" in templates["cooking"]["components"]
     assert "character-sheet" in templates["wiki"]["components"]
     assert templates["wiki"]["defaultDesign"]["schemaVersion"] == 1
@@ -95,6 +96,37 @@ def test_cannot_change_template_but_owner_can_change_design(make_user, login_cli
     )
     assert template_change.status_code == 409
     assert Collection.objects.get(pk=collection["id"]).template_key == "cooking"
+
+
+def test_editor_can_rename_collection_but_not_change_design(make_user, login_client):
+    owner = make_user(email="rename-owner@example.com")
+    editor = make_user(email="rename-editor@example.com")
+    owner_client = login_client(owner)
+    editor_client = login_client(editor)
+    workspace = create_workspace(owner_client)
+    owner_client.post(
+        f"/api/v1/workspaces/{workspace['id']}/members/",
+        {"email": editor.email, "role": "editor"},
+        format="json",
+    )
+    collection = owner_client.get(
+        f"/api/v1/workspaces/{workspace['id']}/collections/"
+    ).json()[0]
+
+    renamed = editor_client.patch(
+        f"/api/v1/collections/{collection['id']}/",
+        {"name": "Carpeta renombrada"},
+        format="json",
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["name"] == "Carpeta renombrada"
+
+    design = editor_client.patch(
+        f"/api/v1/collections/{collection['id']}/",
+        {"config": {}},
+        format="json",
+    )
+    assert design.status_code == 403
 
 
 def test_collection_rejects_incompatible_layout(make_user, login_client):

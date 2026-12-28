@@ -112,12 +112,18 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
 - Backend: `ruff check .` OK; `pytest --ds=config.settings_e2e -q --tb=no` → **117 passed**.
 - Frontend: `npm run typecheck` OK, `npm run lint` OK, `npm run test` → **2 archivos / 9 tests passed**, `npm run build` OK.
 
+## Fase A - continuación pre-Fase-5 (2026-12-28, local)
+
+- **Plan 11 puntos (punto 3 confirmado):** ejecutado en código local. Incluye 3 plantillas nuevas (16 total), seeding de estructura para plantillas guest/cuenta, navegación por historial/rutas, landing rediseñada sin estado API, impresión solo del documento (sin bloque PDF redundante), panel de herramientas arriba/abajo, edición rápida (negrita/cursiva) y ajuste de imagen en invitado, perfil con avatar local/iniciales, colecciones renombrar/crear + diseñador sin Tema/Layout, mensajes de contraseña por campo, y búsqueda con estado vacío "No hay documentos disponibles."
+- **Validación:** backend `ruff` OK + `pytest --ds=config.settings_e2e -q --tb=short` = **125 passed**. Frontend `typecheck` OK + `lint` OK + `vitest --run` = **2 files / 8 tests passed**. Smoke Playwright manual local con evidencia de los flujos clave (landing/guest/login/registro/doc/panel/print/back-forward/perfil/colecciones/búsqueda).
+- **Servidores locales para QA:** backend `http://127.0.0.1:8000`, frontend `http://127.0.0.1:5173`, colaboración `ws://127.0.0.1:1234`.
+
 ## Pendientes principales
 
-1. **QA/E2E manual de Fase 4** (imagen con storage real, compartir/roles, relaciones con datos reales, recuperar contraseña con email real/dev).
-2. **QA manual** de Fase 3 (móvil, teclado, 2-3 usuarios).
+1. **Reejecutar Playwright E2E completo** (`mvp.spec.ts`/`fase2.spec.ts`) en entorno de pruebas; `fase2.spec.ts` colaboración real sigue flaky localmente.
+2. **QA manual fina** (móvil/teclado/accesibilidad, 2-3 usuarios) y validaciones con storage/email reales.
 3. **Commit/push** cuando se apruebe (sin `.env`, DBs, `test-results`, `mejoras-coope-docs.md`).
-4. **Fase 5 (última):** deploy/demo + smoke real.
+4. **Fase B (última):** deploy/demo + smoke real (queda al final).
 
 ## Nota
 

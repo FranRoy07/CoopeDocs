@@ -68,15 +68,16 @@ export default function WikiFields({
   documentId,
   collectionId,
   workspaceId,
-  relationsRevision,
+  relationsRevision = 0,
 }: {
   ydoc: Y.Doc;
   readOnly: boolean;
-  documentId: string;
-  collectionId: string;
-  workspaceId: string;
-  relationsRevision: number;
+  documentId?: string;
+  collectionId?: string;
+  workspaceId?: string;
+  relationsRevision?: number;
 }) {
+  const canUseRelations = Boolean(documentId && collectionId && workspaceId);
   const attributesMap = ydoc.getMap<Y.Map<unknown>>('attributes');
   const relationsMap = ydoc.getMap<Y.Map<unknown>>('relations');
   const [attributes, setAttributes] = useState<AttributeRow[]>([]);
@@ -128,7 +129,10 @@ export default function WikiFields({
     };
   }, [attributesMap, relationsMap]);
 
+  const targetsEnabled = Boolean(canUseRelations && collectionId && workspaceId && documentId);
+
   useEffect(() => {
+    if (!targetsEnabled || !collectionId || !workspaceId || !documentId) return;
     let active = true;
     const loadTargets = async () => {
       try {
@@ -144,9 +148,12 @@ export default function WikiFields({
     return () => {
       active = false;
     };
-  }, [collectionId, documentId, workspaceId]);
+  }, [targetsEnabled, collectionId, documentId, workspaceId]);
+
+  const availableTargets = targetsEnabled ? targets : [];
 
   const loadResolved = async () => {
+    if (!canUseRelations || !documentId) return;
     try {
       const response = await apiRequest<RelationsResponse>(
         `/api/v1/documents/${documentId}/relations/`,
@@ -159,6 +166,9 @@ export default function WikiFields({
   };
 
   useEffect(() => {
+    if (!canUseRelations || !documentId) {
+      return;
+    }
     let active = true;
     const fetchRelations = async () => {
       try {
@@ -177,7 +187,7 @@ export default function WikiFields({
     return () => {
       active = false;
     };
-  }, [documentId, relationsRevision]);
+  }, [canUseRelations, documentId, relationsRevision]);
 
   const addAttribute = () => {
     if (readOnly || !newKey.trim()) return;
@@ -213,7 +223,7 @@ export default function WikiFields({
   };
 
   const addRelation = () => {
-    if (readOnly) return;
+    if (readOnly || !canUseRelations) return;
     const targetId = newTargetId.trim();
     if (!UUID_PATTERN.test(targetId)) {
       setMessage('Selecciona una ficha válida de la colección.');
@@ -229,7 +239,7 @@ export default function WikiFields({
   };
 
   const removeRelation = (id: string) => {
-    if (readOnly) return;
+    if (readOnly || !canUseRelations) return;
     ydoc.transact(() => relationsMap.delete(id));
   };
 
@@ -371,95 +381,105 @@ export default function WikiFields({
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Relaciones entre fichas</h2>
-          <button
-            type="button"
-            onClick={() => void loadResolved()}
-            className="text-xs text-[#b7cbbd]"
-          >
-            Actualizar relaciones
-          </button>
-        </div>
-        <datalist id="wiki-relation-targets">
-          {targets.map((target) => (
-            <option key={target.id} value={target.id}>
-              {target.title || 'Sin título'}
-            </option>
-          ))}
-        </datalist>
-        <div className="mt-3 space-y-2">
-          {relations.map((relation) => {
-            const resolvedRelation = resolved.outgoing.find((item) => item.id === relation.id);
-            const visibleTarget = resolvedRelation?.available
-              ? resolvedRelation.title || 'Ficha sin título'
-              : resolvedRelation?.label ?? 'No disponible';
-            return (
-              <div key={relation.id} className="flex items-center justify-between gap-2 text-sm">
-                <span>
-                  {relation.type} · {visibleTarget}
-                </span>
-                <button
-                  type="button"
-                  disabled={readOnly}
-                  onClick={() => removeRelation(relation.id)}
-                  className="text-xs text-rose-300"
-                >
-                  Quitar
-                </button>
-              </div>
-            );
-          })}
-        </div>
-        {!readOnly ? (
-          <div className="mt-4 grid gap-2 sm:grid-cols-[100px_1fr_auto]">
-            <input
-              aria-label="Tipo de relación"
-              value={newRelationType}
-              onChange={(event) => setNewRelationType(event.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
-            />
-            <input
-              aria-label="Identificador de la ficha destino"
-              list="wiki-relation-targets"
-              value={newTargetId}
-              onChange={(event) => setNewTargetId(event.target.value)}
-              placeholder="ID de ficha de esta colección"
-              className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
-            />
+          {canUseRelations ? (
             <button
               type="button"
-              onClick={addRelation}
-              className="btn-primary btn-sm"
+              onClick={() => void loadResolved()}
+              className="text-xs text-[#b7cbbd]"
             >
-              Relacionar
+              Actualizar relaciones
             </button>
-          </div>
-        ) : null}
-        {message ? <p role="status" className="mt-3 text-sm text-slate-300">{message}</p> : null}
-
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-300">Relaciones salientes</h3>
-            <ul className="mt-2 space-y-2">
-              {resolved.outgoing.map((relation) =>
-                renderRelation(relation, 'outgoing'),
-              )}
-              {resolved.outgoing.length === 0 ? (
-                <li className="text-xs text-slate-400">Sin relaciones.</li>
-              ) : null}
-            </ul>
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-slate-300">Referencias inversas</h3>
-            <ul className="mt-2 space-y-2">
-              {resolved.incoming.map((relation) =>
-                renderRelation(relation, 'incoming'),
-              )}
-              {resolved.incoming.length === 0 ? (
-                <li className="text-xs text-slate-400">Sin referencias inversas.</li>
-              ) : null}
-            </ul>
-          </div>
+          ) : null}
         </div>
+        {!canUseRelations ? (
+          <p className="mt-3 text-sm text-slate-400">
+            Las relaciones entre fichas se guardan en la nube. Crea una cuenta para conectarlas entre documentos.
+          </p>
+        ) : (
+          <>
+            <datalist id="wiki-relation-targets">
+              {availableTargets.map((target) => (
+                <option key={target.id} value={target.id}>
+                  {target.title || 'Sin título'}
+                </option>
+              ))}
+            </datalist>
+            <div className="mt-3 space-y-2">
+              {relations.map((relation) => {
+                const resolvedRelation = resolved.outgoing.find((item) => item.id === relation.id);
+                const visibleTarget = resolvedRelation?.available
+                  ? resolvedRelation.title || 'Ficha sin título'
+                  : resolvedRelation?.label ?? 'No disponible';
+                return (
+                  <div key={relation.id} className="flex items-center justify-between gap-2 text-sm">
+                    <span>
+                      {relation.type} · {visibleTarget}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={readOnly}
+                      onClick={() => removeRelation(relation.id)}
+                      className="text-xs text-rose-300"
+                    >
+                      Quitar
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            {!readOnly ? (
+              <div className="mt-4 grid gap-2 sm:grid-cols-[100px_1fr_auto]">
+                <input
+                  aria-label="Tipo de relación"
+                  value={newRelationType}
+                  onChange={(event) => setNewRelationType(event.target.value)}
+                  className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
+                />
+                <input
+                  aria-label="Identificador de la ficha destino"
+                  list="wiki-relation-targets"
+                  value={newTargetId}
+                  onChange={(event) => setNewTargetId(event.target.value)}
+                  placeholder="ID de ficha de esta colección"
+                  className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={addRelation}
+                  className="btn-primary btn-sm"
+                >
+                  Relacionar
+                </button>
+              </div>
+            ) : null}
+            {message ? <p role="status" className="mt-3 text-sm text-slate-300">{message}</p> : null}
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-300">Relaciones salientes</h3>
+                <ul className="mt-2 space-y-2">
+                  {resolved.outgoing.map((relation) =>
+                    renderRelation(relation, 'outgoing'),
+                  )}
+                  {resolved.outgoing.length === 0 ? (
+                    <li className="text-xs text-slate-400">Sin relaciones.</li>
+                  ) : null}
+                </ul>
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-slate-300">Referencias inversas</h3>
+                <ul className="mt-2 space-y-2">
+                  {resolved.incoming.map((relation) =>
+                    renderRelation(relation, 'incoming'),
+                  )}
+                  {resolved.incoming.length === 0 ? (
+                    <li className="text-xs text-slate-400">Sin referencias inversas.</li>
+                  ) : null}
+                </ul>
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </section>
   );

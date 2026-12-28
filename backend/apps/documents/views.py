@@ -317,11 +317,12 @@ class CollectionDetailView(APIView):
         collection = get_object_or_404(Collection, id=collection_id)
         require_editor(request.user, collection.workspace_id)
         role = member_role(request.user, collection.workspace_id)
-        if role != WorkspaceRole.OWNER:
-            raise PermissionDenied("Solo el propietario puede cambiar el diseño.")
         serializer = CollectionUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        design_fields = {"template_key", "theme_key", "layout_key", "config", "config_revision"}
+        if role != WorkspaceRole.OWNER and design_fields & data.keys():
+            raise PermissionDenied("Solo el propietario puede cambiar el diseño.")
         if "template_key" in data and data["template_key"] != collection.template_key:
             raise Conflict("No se puede cambiar la plantilla de una colección con contenido.")
         if "name" in data:

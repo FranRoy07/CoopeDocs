@@ -105,8 +105,6 @@ export default function CollectionDesigner({
 }) {
   const initialConfig = effectiveConfig(collection, template);
   const [config, setConfig] = useState<DesignConfig>(initialConfig);
-  const [themeKey, setThemeKey] = useState(collection.theme_key || template.defaultTheme);
-  const [layoutKey, setLayoutKey] = useState(collection.layout_key || template.defaultLayout);
   const [revision, setRevision] = useState(collection.config_revision);
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState('');
@@ -164,8 +162,6 @@ export default function CollectionDesigner({
   const restoreDefaults = () => {
     if (!editable) return;
     setConfig(structuredClone(template.defaultDesign));
-    setThemeKey(template.defaultTheme);
-    setLayoutKey(template.defaultLayout);
     setDirty(true);
     setNeedsReload(false);
     setMessage('Valores por defecto en la vista previa; publica para aplicarlos.');
@@ -177,8 +173,6 @@ export default function CollectionDesigner({
         `/api/v1/collections/${collection.id}/`,
       );
       setConfig(effectiveConfig(updated, template));
-      setThemeKey(updated.theme_key);
-      setLayoutKey(updated.layout_key);
       setRevision(updated.config_revision);
       setDirty(false);
       setNeedsReload(false);
@@ -201,16 +195,14 @@ export default function CollectionDesigner({
         {
           method: 'PUT',
           body: JSON.stringify({
-            theme_key: themeKey,
-            layout_key: layoutKey,
+            theme_key: collection.theme_key,
+            layout_key: collection.layout_key,
             config: validation.data,
             config_revision: revision,
           }),
         },
       );
       setConfig(effectiveConfig(updated, template));
-      setThemeKey(updated.theme_key);
-      setLayoutKey(updated.layout_key);
       setRevision(updated.config_revision);
       setDirty(false);
       setNeedsReload(false);
@@ -272,46 +264,10 @@ export default function CollectionDesigner({
             Usa los botones o las flechas ↑/↓ con el foco en un componente para reordenar,
             sin arrastrar.
           </p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="text-sm text-slate-400">
-              Tema
-              <select
-                aria-label="Tema"
-                value={themeKey}
-                disabled={!editable}
-                onChange={(event) => {
-                  setThemeKey(event.target.value);
-                  setDirty(true);
-                }}
-                className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
-              >
-                {template.themes.map((theme) => (
-                  <option key={theme} value={theme}>
-                    {theme}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm text-slate-400">
-              Layout
-              <select
-                aria-label="Layout"
-                value={layoutKey}
-                disabled={!editable}
-                onChange={(event) => {
-                  setLayoutKey(event.target.value);
-                  setDirty(true);
-                }}
-                className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
-              >
-                {template.layouts.map((layout) => (
-                  <option key={layout} value={layout}>
-                    {layout}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <p className="mt-3 rounded-xl border border-slate-800 bg-slate-950/40 p-3 text-xs text-slate-400">
+            El tema visual general se elige desde Ajustes. Aquí configurás qué componentes se
+            muestran y sus opciones.
+          </p>
 
           <ol className="mt-5 space-y-3">
             {orderedComponents.map((item, index) => {
@@ -384,9 +340,6 @@ export default function CollectionDesigner({
         >
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Vista previa</h2>
-            <span className="text-xs text-slate-400">
-              {themeKey} · {layoutKey}
-            </span>
           </div>
           <p className="mt-1 text-xs text-slate-400">
             Muestra el borrador antes de publicar. Desactivar un componente oculta sus datos sin

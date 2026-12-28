@@ -1,9 +1,9 @@
-from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
 from apps.accounts.models import User
+from apps.accounts.validators import validate_account_password
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -11,8 +11,8 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ("id", "email", "name", "is_staff")
-        read_only_fields = fields
+        fields = ("id", "email", "name", "avatar_url", "is_staff")
+        read_only_fields = ("id", "email", "is_staff")
 
 
 class UserResponseSerializer(serializers.Serializer):
@@ -56,9 +56,12 @@ class RegisterSerializer(serializers.Serializer):
         return value.strip()
 
     def validate(self, attrs: dict) -> dict:
-        candidate = User(email=attrs["email"], name=attrs.get("name", ""))
         try:
-            validate_password(attrs["password"], user=candidate)
+            validate_account_password(
+                attrs["password"],
+                name=attrs.get("name", ""),
+                email=attrs["email"],
+            )
         except DjangoValidationError as exc:
             raise serializers.ValidationError({"password": list(exc.messages)}) from exc
         return attrs

@@ -21,4 +21,18 @@ export const TEMPLATE_CARDS: TemplateCard[] = [
   { key: 'reading-journal', name: 'Diario de lectura', description: 'Libros, ideas y citas para recordar.', icon: '📚', category: 'Estudio', sampleTitle: 'Diario de lectura' },
   { key: 'fitness-log', name: 'Rutina / bienestar', description: 'Entrenamientos, metas y seguimiento.', icon: '💪', category: 'Personal', sampleTitle: 'Mi rutina' },
   { key: 'product-catalog', name: 'Catálogo de productos', description: 'Fichas con fotos y detalles de productos.', icon: '🛍️', category: 'Trabajo', sampleTitle: 'Catálogo' },
+  { key: 'budget', name: 'Presupuesto', description: 'Ingresos, gastos y seguimiento para ordenar tus finanzas.', icon: '💶', category: 'Finanzas', sampleTitle: 'Mi presupuesto' },
+  { key: 'event-plan', name: 'Plan de evento', description: 'Organiza invitados, cronograma y tareas de un evento.', icon: '🎉', category: 'Eventos', sampleTitle: 'Plan del evento' },
+  { key: 'habit-tracker', name: 'Seguimiento de hábitos', description: 'Metas, hábitos diarios y notas de progreso personal.', icon: '🌱', category: 'Bienestar', sampleTitle: 'Mis hábitos' },
 ];
+
+export const WIKI_TEMPLATE_KEYS = new Set([
+  'wiki',
+  'game-guide',
+  'product-catalog',
+  'student-notes',
+  'project-brief',
+  'reading-journal',
+  'budget',
+  'habit-tracker',
+]);

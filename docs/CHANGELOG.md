@@ -1,5 +1,36 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-12-28 - Fase A (continuacion pre-Fase-5, UX 11 puntos)
+
+### Añadido / Cambiado
+- **Plantillas (3 nuevas):** `budget` (Presupuesto), `event-plan` (Plan de evento), `habit-tracker` (Seguimiento de hábitos) en catálogo backend + cards/seeds frontend (total 16).
+- **Plantillas con estructura inicial (guest y cuenta):** seeding compartido (`templateSeed.ts`) al abrir plantilla; aplica cuerpo y campos estructurados solo cuando el documento está vacío (no sobrescribe docs existentes). Wiki-like fields disponibles también en modo invitado (sin relaciones remotas).
+- **Navegación por historial:** rutas internas (`/app`, `/app/doc/:id`, `/app/colecciones`, `/app/colecciones/:id/diseno`, `/app/perfil`, `/app/admin`, `/guest`, `/guest/doc/:id`, `/reset-password/...`) con `pushState/popstate`; botones Volver usan historial (`goBackOr`).
+- **Landing sin sesión:** mismo lenguaje visual que el panel autenticado, tarjetas de plantillas, CTA claro; se oculta "API operativa"; elegir plantilla abre editor invitado directo.
+- **Editor/Archivo (punto 3 confirmado):** se quitó la opción de exportación PDF del selector; se mantiene "Imprimir documento" funcional (`window.print()`); impresión muestra solo el documento (`.document-print-area`) y oculta paneles/barras/controles (`.no-print`).
+- **Panel de herramientas:** posición configurable arriba (por defecto) o abajo; preferencia persistida en `localStorage` (`coopedocs.panelPosition`).
+- **Editar:** botones Negrita/Cursiva en panel Editar (cloud) y barra del editor invitado.
+- **Modo invitado:** inserción de imagen local con tope de tamaño; achicar/restaurar tamaño de imagen seleccionada (fallback DOM sync para reflejar tamaño); bold/italic; impresión solo documento.
+- **Perfil:** avatar por defecto con iniciales; carga local JPG/PNG/WebP (redimensionada a data URL <=1.5 MB validada backend), quitar foto; sin URL externa/DiceBear.
+- **Colecciones:** vista "Editar colecciones" permite renombrar/crear colección; diseñador quita Tema/Layout (tema se maneja en Ajustes) y publica sin tocar `theme_key/layout_key`.
+- **Registro/importación:** mensajes de validación de contraseña por campo (incluye rechazo por parecido a nombre/correo, ej. "raulcito"/"Raul"); etiqueta "Importar documentos creados en modo invitado (opcional)".
+- **Búsqueda:** estado vacío "No hay documentos disponibles."; se eliminan separadores "?" en actividad/invitaciones.
+
+### Backend
+- Validadores de cuenta: contraseña no parecida a nombre/correo (`validate_account_password`), avatar data URL imagen (`validate_avatar_data_url`).
+- `PATCH /api/v1/auth/me/` acepta/valida `avatar_url`; migración `accounts.0002_add_avatar_url`.
+- Permiso colección: editor puede renombrar (`name`), solo owner cambia config/theme/layout/template.
+
+### Validación (local)
+- Backend: `.\.venv\Scripts\python.exe -m ruff check .` OK; `.\.venv\Scripts\python.exe -m pytest --ds=config.settings_e2e -q --tb=short` => **125 passed**.
+- Frontend: `npm run typecheck` OK; `npm run lint` OK; `npm test -- --run` => **2 files / 8 tests passed**.
+- Smoke Playwright (manual, local): landing sin "API operativa" y con 16 plantillas; plantilla invitado (Presupuesto) siembra estructura + atributos; imagen local insertada/achicada/restaurada; bold/italic; impresión oculta chrome; back desde editor invitado vuelve a landing; registro rechaza `raulcito` con mensaje de campo; cuenta crea doc Presupuesto sembrado, panel arriba/abajo persistido, impresión solo documento, Archivo con 1 botón imprimir y sin PDF en exportación, Editar con Negrita/Cursiva, back/forward dashboard<->doc, avatar local guardado y visible en header (`/api/v1/auth/me/` devuelve data URL), búsqueda avanzada sin resultados muestra "No hay documentos disponibles.", colecciones renombrar/crear y diseñador sin Tema/Layout.
+
+### Pendiente
+- Reejecutar suite Playwright E2E completa (mvp/fase2) en entorno de test; `fase2.spec.ts` colaboración real sigue siendo flaky localmente.
+- QA manual fina móvil/accesibilidad y smoke con storage/email reales.
+- Fase B deploy/demo (última) sigue bloqueada.
+
 ## [Sin publicar] - 2026-12-28 - Fase A (UX previa a deploy)
 
 ### Añadido / Cambiado

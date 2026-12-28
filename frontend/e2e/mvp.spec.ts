@@ -12,7 +12,10 @@ test('loads API and guest local editor', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.getByText('Coope Docs', { exact: true })).toBeVisible();
-  await expect(page.getByText('API operativa')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Elegí una plantilla y Coope Docs te arma el espacio.' }),
+  ).toBeVisible();
+  await expect(page.getByText('API operativa')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Modo invitado' }).click();
   await expect(
@@ -24,7 +27,8 @@ test('loads API and guest local editor', async ({ page }) => {
   await expect(page.getByLabel(/t.tulo del documento/i)).toBeVisible();
   await page.getByLabel(/t.tulo del documento/i).fill('Receta offline');
   await page.reload();
-  await page.getByRole('button', { name: 'Modo invitado' }).click();
+  await expect(page.getByLabel(/t.tulo del documento/i)).toHaveValue('Receta offline');
+  await page.getByRole('button', { name: /Volver/i }).click();
   await expect(page.getByText('Receta offline')).toBeVisible();
 });
 

@@ -10,7 +10,11 @@ export type ThemeId =
   | 'cafe'
   | 'medianoche'
   | 'menta'
-  | 'rosa';
+  | 'rosa'
+  | 'arena'
+  | 'nordico'
+  | 'vino'
+  | 'cielo';
 
 export interface ThemeDef {
   id: ThemeId;
@@ -25,14 +29,14 @@ export const THEMES: ThemeDef[] = [
   {
     id: 'grafito',
     name: 'Grafito',
-    description: 'Oscuro neutro, el clásico de Coope Docs.',
+    description: 'Oscuro neutro, el clásico de CoopeDocs.',
     colorScheme: 'dark',
-    preview: ['#0f1722', '#1a2232', '#7f9f87'],
+    preview: ['#0f1722', '#1a2232', '#72aa82'],
     vars: {
       '--app-bg': '#0f1722', '--app-surface': '#1a2232', '--app-surface-2': '#202a3a',
       '--app-surface-3': '#111a27', '--app-border': '#344256', '--app-border-strong': '#475569',
-      '--app-text': '#e5e7eb', '--app-muted': '#a8b4c3', '--app-accent': '#7f9f87',
-      '--app-accent-strong': '#688a72', '--app-accent-soft': '#d7e5da', '--app-danger': '#c97b7b',
+      '--app-text': '#e5e7eb', '--app-muted': '#a8b4c3', '--app-accent': '#72aa82',
+      '--app-accent-strong': '#5f966f', '--app-accent-soft': '#d7e5da', '--app-danger': '#c97b7b',
       '--app-shadow': '0 1px 2px rgba(0,0,0,0.25)',
     },
   },
@@ -41,12 +45,12 @@ export const THEMES: ThemeDef[] = [
     name: 'Claro',
     description: 'Limpio y luminoso para trabajar de día.',
     colorScheme: 'light',
-    preview: ['#f4f7fb', '#ffffff', '#4f7f67'],
+    preview: ['#f4f7fb', '#ffffff', '#4f8a66'],
     vars: {
       '--app-bg': '#f4f7fb', '--app-surface': '#ffffff', '--app-surface-2': '#eef2f7',
       '--app-surface-3': '#f8fafc', '--app-border': '#d5dde7', '--app-border-strong': '#b8c6d8',
-      '--app-text': '#1f2937', '--app-muted': '#5b6b7f', '--app-accent': '#4f7f67',
-      '--app-accent-strong': '#3f6a55', '--app-accent-soft': '#e7f1ea', '--app-danger': '#b85c5c',
+      '--app-text': '#1f2937', '--app-muted': '#526274', '--app-accent': '#4f8a66',
+      '--app-accent-strong': '#3f7456', '--app-accent-soft': '#e7f1ea', '--app-danger': '#b85c5c',
       '--app-shadow': '0 1px 2px rgba(15,23,42,0.08)',
     },
   },
@@ -59,7 +63,7 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#f6f1e7', '--app-surface': '#fffaf1', '--app-surface-2': '#f3eadb',
       '--app-surface-3': '#fffdf8', '--app-border': '#e2d6c2', '--app-border-strong': '#ccb999',
-      '--app-text': '#3d3328', '--app-muted': '#726657', '--app-accent': '#a06a3a',
+      '--app-text': '#3d3328', '--app-muted': '#6a5d4d', '--app-accent': '#a06a3a',
       '--app-accent-strong': '#86562d', '--app-accent-soft': '#f3e5d5', '--app-danger': '#b85c5c',
       '--app-shadow': '0 1px 2px rgba(61,51,40,0.08)',
     },
@@ -73,7 +77,7 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#0b1b2b', '--app-surface': '#13283d', '--app-surface-2': '#18324b',
       '--app-surface-3': '#0f2235', '--app-border': '#2a4663', '--app-border-strong': '#3b6287',
-      '--app-text': '#e6f1fb', '--app-muted': '#9fb4c9', '--app-accent': '#4aa3b5',
+      '--app-text': '#e6f1fb', '--app-muted': '#a7bfd4', '--app-accent': '#4aa3b5',
       '--app-accent-strong': '#3a8d9d', '--app-accent-soft': '#d7eef2', '--app-danger': '#d07a7a',
       '--app-shadow': '0 1px 2px rgba(0,0,0,0.28)',
     },
@@ -87,7 +91,7 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#101a14', '--app-surface': '#18261d', '--app-surface-2': '#1f3025',
       '--app-surface-3': '#142019', '--app-border': '#2f4a39', '--app-border-strong': '#446a52',
-      '--app-text': '#e7f0e9', '--app-muted': '#a8bea9', '--app-accent': '#7fb089',
+      '--app-text': '#e7f0e9', '--app-muted': '#afc7b3', '--app-accent': '#7fb089',
       '--app-accent-strong': '#679772', '--app-accent-soft': '#dceade', '--app-danger': '#cf7f7f',
       '--app-shadow': '0 1px 2px rgba(0,0,0,0.25)',
     },
@@ -101,7 +105,7 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#1f1714', '--app-surface': '#2c201c', '--app-surface-2': '#382a24',
       '--app-surface-3': '#261c18', '--app-border': '#5a4036', '--app-border-strong': '#7a5748',
-      '--app-text': '#f3e9e3', '--app-muted': '#cbb8ad', '--app-accent': '#e09a6a',
+      '--app-text': '#f3e9e3', '--app-muted': '#d2c1b6', '--app-accent': '#e09a6a',
       '--app-accent-strong': '#cc8455', '--app-accent-soft': '#fde8d8', '--app-danger': '#e07a7a',
       '--app-shadow': '0 1px 2px rgba(0,0,0,0.28)',
     },
@@ -115,7 +119,7 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#191726', '--app-surface': '#232036', '--app-surface-2': '#2d2945',
       '--app-surface-3': '#1f1c30', '--app-border': '#454066', '--app-border-strong': '#5f5890',
-      '--app-text': '#eceaf6', '--app-muted': '#b9b4d3', '--app-accent': '#b39ddb',
+      '--app-text': '#eceaf6', '--app-muted': '#c3bedb', '--app-accent': '#b39ddb',
       '--app-accent-strong': '#9a84c7', '--app-accent-soft': '#ece6f8', '--app-danger': '#d07f8f',
       '--app-shadow': '0 1px 2px rgba(0,0,0,0.28)',
     },
@@ -143,7 +147,7 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#1c1612', '--app-surface': '#2a211b', '--app-surface-2': '#352a22',
       '--app-surface-3': '#231c17', '--app-border': '#564436', '--app-border-strong': '#76604f',
-      '--app-text': '#f2e9df', '--app-muted': '#cdbba8', '--app-accent': '#d2a679',
+      '--app-text': '#f2e9df', '--app-muted': '#d3c3b2', '--app-accent': '#d2a679',
       '--app-accent-strong': '#bc8f62', '--app-accent-soft': '#f7eadb', '--app-danger': '#d08383',
       '--app-shadow': '0 1px 2px rgba(0,0,0,0.28)',
     },
@@ -157,7 +161,7 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#0a1020', '--app-surface': '#141c33', '--app-surface-2': '#1a2542',
       '--app-surface-3': '#10182b', '--app-border': '#2b3a5f', '--app-border-strong': '#3f558a',
-      '--app-text': '#e8eefc', '--app-muted': '#a9b7d6', '--app-accent': '#7dd3fc',
+      '--app-text': '#e8eefc', '--app-muted': '#b2c0dd', '--app-accent': '#7dd3fc',
       '--app-accent-strong': '#5bbce8', '--app-accent-soft': '#ddf4ff', '--app-danger': '#f08a8a',
       '--app-shadow': '0 1px 2px rgba(0,0,0,0.3)',
     },
@@ -167,12 +171,12 @@ export const THEMES: ThemeDef[] = [
     name: 'Menta',
     description: 'Fresco y claro, con verde suave.',
     colorScheme: 'light',
-    preview: ['#eef7f2', '#ffffff', '#3f9b7a'],
+    preview: ['#eef7f2', '#ffffff', '#2f8a68'],
     vars: {
-      '--app-bg': '#eef7f2', '--app-surface': '#ffffff', '--app-surface-2': '#e4f1ea',
-      '--app-surface-3': '#f7fcf9', '--app-border': '#c9ddd2', '--app-border-strong': '#9fc2ad',
-      '--app-text': '#1f3a2f', '--app-muted': '#567365', '--app-accent': '#3f9b7a',
-      '--app-accent-strong': '#2f8466', '--app-accent-soft': '#e3f5ec', '--app-danger': '#c75f5f',
+      '--app-bg': '#edf7f2', '--app-surface': '#ffffff', '--app-surface-2': '#e3f0e9',
+      '--app-surface-3': '#f7fcf9', '--app-border': '#bfd7ca', '--app-border-strong': '#8fb8a1',
+      '--app-text': '#1f3a2f', '--app-muted': '#4d6a5d', '--app-accent': '#2f8a68',
+      '--app-accent-strong': '#257457', '--app-accent-soft': '#ddf3ea', '--app-danger': '#c75f5f',
       '--app-shadow': '0 1px 2px rgba(31,58,47,0.08)',
     },
   },
@@ -181,13 +185,69 @@ export const THEMES: ThemeDef[] = [
     name: 'Rosa suave',
     description: 'Cálido y amable, con personalidad.',
     colorScheme: 'light',
-    preview: ['#fbf1f4', '#fffafb', '#d16c8a'],
+    preview: ['#fbf1f4', '#fffafb', '#c85f7d'],
     vars: {
       '--app-bg': '#fbf1f4', '--app-surface': '#fffafb', '--app-surface-2': '#f7e7eb',
       '--app-surface-3': '#fff5f7', '--app-border': '#ead1d8', '--app-border-strong': '#d9b2bf',
-      '--app-text': '#4a2f38', '--app-muted': '#7a5f68', '--app-accent': '#d16c8a',
-      '--app-accent-strong': '#b85774', '--app-accent-soft': '#fde8ee', '--app-danger': '#c75f5f',
+      '--app-text': '#4a2f38', '--app-muted': '#6f565f', '--app-accent': '#c85f7d',
+      '--app-accent-strong': '#ad4f6a', '--app-accent-soft': '#fde8ee', '--app-danger': '#c75f5f',
       '--app-shadow': '0 1px 2px rgba(74,47,56,0.08)',
+    },
+  },
+  {
+    id: 'arena',
+    name: 'Arena',
+    description: 'Claro y cálido, tipo arena suave.',
+    colorScheme: 'light',
+    preview: ['#f7f4ee', '#fffdf9', '#b07a4a'],
+    vars: {
+      '--app-bg': '#f7f4ee', '--app-surface': '#fffdf9', '--app-surface-2': '#f0e9df',
+      '--app-surface-3': '#fbf8f2', '--app-border': '#ddd2c2', '--app-border-strong': '#c6b49a',
+      '--app-text': '#3a332a', '--app-muted': '#6a6154', '--app-accent': '#b07a4a',
+      '--app-accent-strong': '#96633a', '--app-accent-soft': '#f6eadf', '--app-danger': '#bf6464',
+      '--app-shadow': '0 1px 2px rgba(58,51,42,0.08)',
+    },
+  },
+  {
+    id: 'nordico',
+    name: 'Nórdico',
+    description: 'Claro frío, minimalista y profesional.',
+    colorScheme: 'light',
+    preview: ['#f2f5f8', '#ffffff', '#4a7fa8'],
+    vars: {
+      '--app-bg': '#f2f5f8', '--app-surface': '#ffffff', '--app-surface-2': '#eaf0f5',
+      '--app-surface-3': '#f8fafc', '--app-border': '#d2dce7', '--app-border-strong': '#afc2d6',
+      '--app-text': '#243242', '--app-muted': '#5a6b7d', '--app-accent': '#4a7fa8',
+      '--app-accent-strong': '#3a688c', '--app-accent-soft': '#e4eff7', '--app-danger': '#c45f5f',
+      '--app-shadow': '0 1px 2px rgba(36,50,66,0.08)',
+    },
+  },
+  {
+    id: 'vino',
+    name: 'Vino',
+    description: 'Oscuro elegante con acento borgoña.',
+    colorScheme: 'dark',
+    preview: ['#1d1418', '#2a1d22', '#d07a8c'],
+    vars: {
+      '--app-bg': '#1d1418', '--app-surface': '#2a1d22', '--app-surface-2': '#36262c',
+      '--app-surface-3': '#24191d', '--app-border': '#5a3d47', '--app-border-strong': '#7a5562',
+      '--app-text': '#f5eaed', '--app-muted': '#d0bcc2', '--app-accent': '#d07a8c',
+      '--app-accent-strong': '#b86276', '--app-accent-soft': '#f8e4e8', '--app-danger': '#e07a7a',
+      '--app-shadow': '0 1px 2px rgba(0,0,0,0.28)',
+    },
+  },
+  {
+    id: 'cielo',
+    name: 'Cielo',
+    description: 'Azul claro y aireado, muy legible.',
+    colorScheme: 'light',
+    preview: ['#eef6fb', '#ffffff', '#3f8fb8'],
+    vars: {
+      '--app-bg': '#eef6fb', '--app-surface': '#ffffff', '--app-surface-2': '#e3eff7',
+      '--app-surface-3': '#f7fbfe', '--app-border': '#c9dbe8', '--app-border-strong': '#9fc0d8',
+      '--app-text': '#1f3645', '--app-muted': '#567084', '--app-accent': '#3f8fb8',
+      '--app-accent-strong': '#32779b', '--app-accent-soft': '#e0f2fa', '--app-danger': '#c75f5f',
+      '--app-shadow': '0 1px 2px rgba(31,54,69,0.08)',
     },
   },
 ];

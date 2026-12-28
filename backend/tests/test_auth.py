@@ -34,7 +34,7 @@ def test_register_creates_normalized_user_and_authenticated_session(csrf_client,
     assert response.status_code == 201
     body = response.json()
     assert set(body) == {"user", "csrf_token"}
-    assert set(body["user"]) == {"id", "email", "name", "is_staff"}
+    assert set(body["user"]) == {"id", "email", "name", "avatar_url", "is_staff"}
     assert body["user"]["email"] == "ana.perez@example.com"
     assert body["user"]["name"] == "Ana Pérez"
     assert body["csrf_token"]
@@ -293,3 +293,94 @@ def test_auth_endpoints_are_rate_limited(csrf_client, fetch_csrf, make_user, set
     error = throttled.json()["error"]
     assert error["code"] == "throttled"
     assert error["fields"]["retry_after"]
+
+
+def test_register_rejects_password_similar_to_name_or_email(csrf_client, fetch_csrf):
+    csrf_token = fetch_csrf(csrf_client)
+
+    by_name = csrf_client.post(
+        "/api/v1/auth/register/",
+        {
+            "email": "raul@example.com",
+            "password": "raulcito",
+            "name": "Raul",
+        },
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert by_name.status_code == 400
+    name_fields = by_name.json()["error"]["fields"]
+    assert "password" in name_fields
+    assert any("nombre" in message for message in name_fields["password"])
+    assert not User.objects.filter(email="raul@example.com").exists()
+
+    by_email = csrf_client.post(
+        "/api/v1/auth/register/",
+        {
+            "email": "maria.lopez@example.com",
+            "password": "MariaLopez2026!",
+            "name": "Otra Persona",
+        },
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert by_email.status_code == 400
+    assert "password" in by_email.json()["error"]["fields"]
+
+
+def test_avatar_is_stored_as_local_data_url_and_rejects_external_url(
+    csrf_client, fetch_csrf
+):
+    import base64
+
+    csrf_token = fetch_csrf(csrf_client)
+    register = csrf_client.post(
+        "/api/v1/auth/register/",
+        {
+            "email": "avatar@example.com",
+            "password": PASSWORD,
+            "name": "Avatar",
+        },
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert register.status_code == 201
+    csrf_token = register.json()["csrf_token"]
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 32).decode("ascii")
+    data_url = f"data:image/png;base64,{png}"
+
+    saved = csrf_client.patch(
+        "/api/v1/auth/me/",
+        {"name": "Avatar Local", "avatar_url": data_url},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert saved.status_code == 200
+    assert saved.json()["user"]["avatar_url"] == data_url
+    assert User.objects.get(email="avatar@example.com").avatar_url == data_url
+
+    external = csrf_client.patch(
+        "/api/v1/auth/me/",
+        {"avatar_url": "https://example.com/avatar.png"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert external.status_code == 400
+    assert "imagen local" in external.json()["error"]["message"]
+
+    invalid = csrf_client.patch(
+        "/api/v1/auth/me/",
+        {"avatar_url": "data:image/png;base64,bm90LWEtcG5n"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert invalid.status_code == 400
+
+    cleared = csrf_client.patch(
+        "/api/v1/auth/me/",
+        {"avatar_url": ""},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["user"]["avatar_url"] == ""

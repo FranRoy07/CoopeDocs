@@ -145,15 +145,18 @@ describe('CollectionDesigner', () => {
       if (path.endsWith('/design/') && init?.method === 'PUT') {
         const body = JSON.parse(String(init.body)) as {
           config_revision: number;
+          theme_key: string;
+          layout_key: string;
           config: { components: Array<{ type: string; enabled: boolean }> };
         };
         expect(body.config_revision).toBe(1);
+        expect(body.theme_key).toBe('plain');
+        expect(body.layout_key).toBe('wiki-default');
         expect(body.config.components.find((item) => item.type === 'relation-list')?.enabled).toBe(
           false,
         );
         return jsonResponse({
           ...COLLECTION,
-          theme_key: 'warm',
           config: body.config,
           config_revision: 2,
         });
@@ -191,9 +194,8 @@ describe('CollectionDesigner', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Restaurar valores por defecto' }));
     expect(screen.getByText('Relaciones: Aliado — No disponible')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Desactivar Relaciones y referencias inversas' }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Tema' }), {
-      target: { value: 'warm' },
-    });
+    expect(screen.queryByRole('combobox', { name: 'Tema' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Layout' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Publicar diseño' }));
     expect(await screen.findByText('Diseño publicado.')).toBeInTheDocument();

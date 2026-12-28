@@ -4,100 +4,49 @@ import App from './App';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
-describe('App', () => {
-  it('shows the API as available when the health check succeeds', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ status: 'ok', service: 'api' }),
-    });
-    vi.stubGlobal('fetch', fetchMock);
+function mockHealth(ok = true) {
+  return vi.fn().mockImplementation((input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/api/v1/health/')) {
+      return Promise.resolve({
+        ok,
+        status: ok ? 200 : 503,
+        json: async () => (ok ? { status: 'ok', service: 'api' } : { status: 'down' }),
+      });
+    }
+    if (url.includes('/api/v1/auth/me/')) {
+      return Promise.resolve({ ok: false, status: 401, json: async () => ({}) });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: async () => ({}) });
+  });
+}
 
+describe('App', () => {
+  it('shows the landing with templates and brand', async () => {
+    vi.stubGlobal('fetch', mockHealth(true));
     render(<App />);
 
     expect(screen.getByText('Coope Docs')).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', {
-        name: 'Elegí una plantilla y Coope Docs te arma el espacio.',
-      }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Comprobando el estado de la API…')).toBeInTheDocument();
-    expect(await screen.findByText('API operativa')).toBeInTheDocument();
-    expect(
-      screen.getByText('La API respondió correctamente. La base está lista para continuar.'),
-    ).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/health/',
-      expect.objectContaining({
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-      }),
-    );
+    expect(screen.getByRole('heading', { name: 'Elegí una plantilla y Coope Docs te arma el espacio.' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Empezar en blanco' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Modo invitado' })).toBeInTheDocument();
   });
 
-  it('shows an error state and allows retrying the health check', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('Network error'))
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 401,
-        json: async () => ({}),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({ status: 'ok', service: 'api' }),
-      });
-    vi.stubGlobal('fetch', fetchMock);
-
+  it('landing no longer shows intermediate template wizard copy', async () => {
+    vi.stubGlobal('fetch', mockHealth(true));
     render(<App />);
-
-    expect(await screen.findByText('API no disponible')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
-
-    expect(screen.getByText('Comprobando el estado de la API…')).toBeInTheDocument();
-    expect(await screen.findByText('API operativa')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(await screen.findByRole('button', { name: 'Modo invitado' })).toBeInTheDocument();
+    expect(screen.queryByText('¿Para qué es tu documento?')).not.toBeInTheDocument();
   });
 
-  it('treats an unexpected health payload as an error', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({ status: 'degraded' }),
-      }),
-    );
-
+  it('opens register flow from landing', async () => {
+    vi.stubGlobal('fetch', mockHealth(true));
     render(<App />);
 
-    expect(await screen.findByText('API no disponible')).toBeInTheDocument();
-  });
-
-  it('opens the guest workspace and warns that data is local', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({ status: 'ok', service: 'api' }),
-      }),
-    );
-    localStorage.clear();
-
-    render(<App />);
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Modo invitado' }),
-    );
-
-    expect(screen.getByRole('heading', { name: '¿Para qué es tu documento?' })).toBeInTheDocument();
-    expect(
-      screen.getByText(/Estos documentos viven solo en este navegador/),
-    ).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Crear cuenta' }));
+    expect(await screen.findByRole('heading', { name: 'Crear cuenta' })).toBeInTheDocument();
   });
 });

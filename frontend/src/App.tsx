@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import GuestEditor, {
   GuestWorkspace,
 } from './features/guest/GuestEditor';
@@ -9,41 +9,18 @@ import InvitationResponse from './features/workspaces/InvitationResponse';
 import ThemePicker from './features/theme/ThemePicker';
 import type { GuestDocumentIndex } from './lib/guestDocuments';
 import { getPendingGuestDocuments } from './lib/importGuestDocuments';
-import { createGuestDocument } from './lib/guestDocuments';
+import { createGuestDocument, listGuestDocuments } from './lib/guestDocuments';
+import { BrandMark } from './components/Avatar';
 import { TEMPLATE_CARDS } from './lib/templateCatalog';
-
-type ApiStatus = 'loading' | 'ok' | 'error';
+import { goBackOr, navigateTo } from './lib/navigation';
 
 interface AuthUser {
   id: string;
   email: string;
   name: string;
+  avatar_url?: string;
   is_staff?: boolean;
 }
-
-const STATUS_VIEW: Record<
-  ApiStatus,
-  { badgeClass: string; dotClass: string; label: string; message: string }
-> = {
-  loading: {
-    badgeClass: 'border-[#6f8f77]/50 bg-[#5f7f67]/10 text-[#d7e5da]',
-    dotClass: 'bg-[#9bb29f]',
-    label: 'Comprobando',
-    message: 'Comprobando el estado de la API…',
-  },
-  ok: {
-    badgeClass: 'border-[#6f8f77]/50 bg-[#5f7f67]/15 text-[#d7e5da]',
-    dotClass: 'bg-[#9bb29f]',
-    label: 'API operativa',
-    message: 'La API respondió correctamente. La base está lista para continuar.',
-  },
-  error: {
-    badgeClass: 'border-rose-400/30 bg-rose-400/10 text-rose-200',
-    dotClass: 'bg-rose-300',
-    label: 'API no disponible',
-    message: 'No se pudo contactar con la API. Inicia el backend y vuelve a intentarlo.',
-  },
-};
 
 function isAbortError(error: unknown): boolean {
   return (
@@ -54,28 +31,65 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
-function isHealthyPayload(payload: unknown): boolean {
-  if (typeof payload !== 'object' || payload === null) return false;
+function isAuthUserPayload(payload: unknown): payload is { user: AuthUser } {
+  if (typeof payload !== 'object' || payload === null || !('user' in payload)) return false;
+  const user = payload.user;
   return (
-    'status' in payload &&
-    payload.status === 'ok' &&
-    'service' in payload &&
-    payload.service === 'api'
+    typeof user === 'object' &&
+    user !== null &&
+    'id' in user &&
+    'email' in user &&
+    'name' in user
   );
 }
 
+const isPublicAuthPath = (candidate: string) =>
+  candidate === '/' || candidate === '/login' || candidate === '/register';
+
 export default function App() {
-  const [status, setStatus] = useState<ApiStatus>('loading');
-  const [refreshKey, setRefreshKey] = useState(0);
-  const [guestView, setGuestView] = useState(false);
-  const [guestTemplate, setGuestTemplate] = useState<string>('free');
-  const [guestDocument, setGuestDocument] = useState<GuestDocumentIndex | null>(null);
-  const [registerView, setRegisterView] = useState(false);
-  const [loginView, setLoginView] = useState(false);
-  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [path, setPath] = useState(() => window.location.pathname || '/');
+  const [authUser, setAuthUserState] = useState<AuthUser | null>(null);
+  const authUserRef = useRef<AuthUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [authRefresh, setAuthRefresh] = useState(0);
   const [importForUser, setImportForUser] = useState<AuthUser | null>(null);
   const [installPrompt, setInstallPrompt] = useState<{ prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [resetMsg, setResetMsg] = useState('');
+
+  const setAuthUser = (next: AuthUser | null) => {
+    authUserRef.current = next;
+    setAuthUserState(next);
+  };
+
+  const navigate = useCallback((to: string, options: { replace?: boolean } = {}) => {
+    if (options.replace) {
+      navigateTo(to, { replace: true });
+    } else if (to !== window.location.pathname) {
+      navigateTo(to);
+    } else {
+      return;
+    }
+    setPath(window.location.pathname || '/');
+  }, []);
+
+  useEffect(() => {
+    // Asegura que el estado inicial de historia pertenezca a la app.
+    navigateTo(window.location.pathname || '/', { replace: true });
+    const onPop = () => {
+      let nextPath = window.location.pathname || '/';
+      if (authUserRef.current && isPublicAuthPath(nextPath)) {
+        navigateTo('/app', { replace: true });
+        nextPath = '/app';
+      } else if (!authUserRef.current && (nextPath === '/app' || nextPath.startsWith('/app/'))) {
+        navigateTo('/login', { replace: true });
+        nextPath = '/login';
+      }
+      setPath(nextPath);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -88,82 +102,46 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-
-    fetch('/api/v1/health/', {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error(`Unexpected status ${response.status}`);
-        }
-        const payload: unknown = await response.json();
-        if (!isHealthyPayload(payload)) {
-          throw new Error('Unexpected health payload');
-        }
-        if (!controller.signal.aborted) setStatus('ok');
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted || isAbortError(error)) return;
-        setStatus('error');
-      });
-
-    return () => controller.abort();
-  }, [refreshKey]);
-
-  useEffect(() => {
-    const controller = new AbortController();
     void fetch('/api/v1/auth/me/', {
       credentials: 'include',
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     })
       .then(async (response) => {
-        if (!response.ok) {
-          setAuthUser(null);
-          return;
-        }
-        const payload: unknown = await response.json();
-        if (
-          typeof payload === 'object' &&
-          payload !== null &&
-          'user' in payload &&
-          typeof payload.user === 'object' &&
-          payload.user !== null &&
-          'id' in payload.user &&
-          'email' in payload.user &&
-          'name' in payload.user
-        ) {
-          setAuthUser(payload.user as AuthUser);
-        } else {
-          setAuthUser(null);
+        const signedIn = response.ok;
+        const payload: unknown = signedIn ? await response.json() : null;
+        const nextUser = signedIn && isAuthUserPayload(payload) ? payload.user : null;
+        authUserRef.current = nextUser;
+        setAuthUserState(nextUser);
+        if (controller.signal.aborted) return;
+        const currentPath = window.location.pathname || '/';
+        if (nextUser && isPublicAuthPath(currentPath)) {
+          navigateTo('/app', { replace: true });
+          setPath('/app');
+        } else if (!nextUser && (currentPath === '/app' || currentPath.startsWith('/app/'))) {
+          navigateTo('/login', { replace: true });
+          setPath('/login');
         }
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted && !isAbortError(error)) setAuthUser(null);
+        if (!controller.signal.aborted && !isAbortError(error)) {
+          authUserRef.current = null;
+          setAuthUserState(null);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAuthChecked(true);
       });
     return () => controller.abort();
   }, [authRefresh]);
 
-  void status; void STATUS_VIEW;
-  const invitationToken = window.location.pathname.match(
-    /^\/invitations\/([^/]+)\/?$/,
-  )?.[1];
-  const resetMatch = window.location.pathname.match(/^\/reset-password\/([^/]+)\/([^/]+)\/?$/);
-  const [newPassword, setNewPassword] = useState('');
-  const [resetMsg, setResetMsg] = useState('');
-
-  useEffect(() => {
-    const onPop = () => {
-      const p = window.location.pathname;
-      if (p === '/login') { setLoginView(true); setRegisterView(false); setGuestView(false); }
-      else if (p === '/register') { setRegisterView(true); setLoginView(false); setGuestView(false); }
-      else if (p === '/' || p === '') { setLoginView(false); setRegisterView(false); setGuestView(false); setGuestDocument(null); }
-    };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  const invitationToken = path.match(/^\/invitations\/([^/]+)\/?$/)?.[1];
+  const resetMatch = path.match(/^\/reset-password\/([^/]+)\/([^/]+)\/?$/);
+  const guestDocMatch = path.match(/^\/guest\/doc\/([^/]+)\/?$/);
+  const isGuestWorkspace = path === '/guest' || path === '/guest/';
+  const isAppPath = path === '/app' || path.startsWith('/app/');
+  const isRegisterPath = path === '/register';
+  const isLoginPath = path === '/login';
 
   const confirmReset = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -177,19 +155,29 @@ export default function App() {
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
         body: JSON.stringify({ uid: resetMatch[1], token: resetMatch[2], password: newPassword }),
       });
-      const body = (await res.json().catch(() => ({}))) as { error?: { message?: string }; token?: string[]; password?: string[] };
-      if (!res.ok) throw new Error(body.error?.message || body.token?.[0] || body.password?.[0] || 'No se pudo restablecer.');
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: { message?: string; fields?: Record<string, string[] | string> };
+      };
+      if (!res.ok) {
+        const fields = body.error?.fields ?? {};
+        const detail =
+          fields.password?.[0] ??
+          fields.password ??
+          fields.token?.[0] ??
+          fields.token ??
+          body.error?.message;
+        throw new Error(typeof detail === 'string' && detail ? detail : 'No se pudo restablecer.');
+      }
       setResetMsg('Contraseña actualizada. Ya puedes iniciar sesión.');
-      window.history.replaceState(null, '', '/');
-      setLoginView(true);
+      navigate('/login', { replace: true });
     } catch (e) { setResetMsg(e instanceof Error ? e.message : 'No se pudo restablecer.'); }
   };
 
-  const retry = () => {
-    setStatus('loading');
-    setRefreshKey((value) => value + 1);
+  const openGuestTemplate = (templateKey: string, title?: string) => {
+    const card = TEMPLATE_CARDS.find((item) => item.key === templateKey);
+    const document = createGuestDocument(title ?? card?.sampleTitle ?? 'Documento sin título', templateKey);
+    navigate(`/guest/doc/${document.id}`);
   };
-  void retry;
 
   if (resetMatch) {
     return (
@@ -200,6 +188,7 @@ export default function App() {
           <label className="block text-sm text-slate-300">Nueva contraseña
             <input aria-label="Nueva contraseña" type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" />
           </label>
+          <p className="text-xs text-slate-400">Debe tener al menos 8 caracteres, no ser común ni parecerse a tu nombre o correo.</p>
           <button type="submit" className="btn-primary">Guardar contraseña</button>
           {resetMsg ? <p role="status" className="text-sm text-slate-300">{resetMsg}</p> : null}
         </form>
@@ -207,69 +196,63 @@ export default function App() {
     );
   }
 
-  if (guestDocument) {
-    return (
-      <GuestEditor
-        document={guestDocument}
-        onClose={() => setGuestDocument(null)}
-      />
-    );
-  }
-
-  if (registerView) {
-    return (
-      <RegisterImport
-        onClose={() => {
-          setRegisterView(false);
-          setAuthRefresh((value) => value + 1);
-        }}
-      />
-    );
-  }
-
-  if (importForUser) {
-    return (
-      <RegisterImport
-        initialUser={importForUser}
-        onClose={() => {
-          setImportForUser(null);
-          setAuthRefresh((value) => value + 1);
-        }}
-      />
-    );
-  }
-
-  if (loginView) {
-    return (
-      <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-3xl px-6 py-10">
-        <button type="button" onClick={() => setLoginView(false)} className="btn-ghost btn-sm mb-4">
-          ← Volver al inicio
-        </button>
-        <LoginForm
-          onRegister={() => {
-            setLoginView(false);
-            setRegisterView(true);
-          }}
-          onAuthenticated={(user) => {
-            setAuthUser(user);
-            setLoginView(false);
-            if (getPendingGuestDocuments().length > 0) {
-              setImportForUser(user);
-            }
-          }}
-        />
-      </main>
-    );
-  }
-
-  if (authUser) {
-    if (invitationToken) {
+  if (invitationToken) {
+    if (!authChecked && !authUser) {
       return (
-        <InvitationResponse
-          token={invitationToken}
-          onDone={() => {
-            window.history.replaceState(null, '', '/');
+        <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-10">
+          <p className="text-sm text-slate-400">Comprobando sesión…</p>
+        </main>
+      );
+    }
+    if (!authUser) {
+      return (
+        <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-3xl px-6 py-10">
+          <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
+          <p className="mb-4 text-sm text-slate-300">Iniciá sesión para responder la invitación.</p>
+          <LoginForm
+            onRegister={() => navigate('/register')}
+            onAuthenticated={(nextUser) => {
+              setAuthUser(nextUser);
+              navigate(`/invitations/${invitationToken}`, { replace: true });
+            }}
+          />
+        </main>
+      );
+    }
+    return (
+      <InvitationResponse
+        token={invitationToken}
+        onDone={() => {
+          navigate('/app', { replace: true });
+          setAuthRefresh((value) => value + 1);
+        }}
+      />
+    );
+  }
+
+  if (isAppPath) {
+    if (!authChecked && !authUser) {
+      return (
+        <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-10">
+          <p className="text-sm text-slate-400">Comprobando sesión…</p>
+        </main>
+      );
+    }
+    if (!authUser) {
+      return (
+        <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-10">
+          <p className="text-sm text-slate-400">Redirigiendo al inicio de sesión…</p>
+        </main>
+      );
+    }
+    if (importForUser) {
+      return (
+        <RegisterImport
+          initialUser={importForUser}
+          onClose={() => {
+            setImportForUser(null);
             setAuthRefresh((value) => value + 1);
+            navigate('/app', { replace: true });
           }}
         />
       );
@@ -277,22 +260,77 @@ export default function App() {
     return (
       <WorkspaceDashboard
         user={authUser}
+        path={path}
+        onNavigate={navigate}
         onLogout={() => {
           setAuthUser(null);
-          window.history.replaceState(null, '', '/');
+          navigate('/', { replace: true });
         }}
         onImportLocalDocs={() => setImportForUser(authUser)}
+        onUserUpdated={(updated) => setAuthUser(updated)}
       />
     );
   }
 
-  if (guestView) {
+  if (guestDocMatch) {
+    const guestDocument = listGuestDocuments().find((item) => item.id === guestDocMatch[1]) ?? null;
+    if (guestDocument) {
+      return (
+        <GuestEditor
+          document={guestDocument}
+          onClose={() => goBackOr('/guest', navigate)}
+        />
+      );
+    }
+    return (
+      <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-3xl px-6 py-10">
+        <h1 className="text-2xl font-semibold">Documento local no encontrado</h1>
+        <p className="mt-2 text-sm text-slate-400">Este documento ya no está guardado en este navegador.</p>
+        <button type="button" onClick={() => navigate('/guest', { replace: true })} className="btn-primary mt-5">Ir al modo invitado</button>
+      </main>
+    );
+  }
+
+  if (isGuestWorkspace) {
     return (
       <GuestWorkspace
-        initialTemplate={guestTemplate}
-        onOpen={(document) => setGuestDocument(document)}
-        onClose={() => { setGuestView(false); setGuestTemplate('free'); }}
+        initialTemplate="free"
+        onOpen={(document: GuestDocumentIndex) => navigate(`/guest/doc/${document.id}`)}
+        onClose={() => goBackOr('/', navigate)}
       />
+    );
+  }
+
+  if (isRegisterPath) {
+    return (
+      <RegisterImport
+        onClose={() => {
+          setAuthRefresh((value) => value + 1);
+          navigate(authUser ? '/app' : '/', { replace: true });
+        }}
+      />
+    );
+  }
+
+  if (isLoginPath) {
+    return (
+      <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-3xl px-6 py-10">
+        <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
+        <button type="button" onClick={() => navigate('/')} className="btn-ghost btn-sm mb-4">
+          ← Volver al inicio
+        </button>
+        {resetMsg ? <p role="status" className="mb-4 rounded-xl border border-[#6f8f77]/50 bg-[#5f7f67]/10 px-3 py-2 text-sm text-[#d7e5da]">{resetMsg}</p> : null}
+        <LoginForm
+          onRegister={() => navigate('/register')}
+          onAuthenticated={(user) => {
+            setAuthUser(user);
+            if (getPendingGuestDocuments().length > 0) {
+              setImportForUser(user);
+            }
+            navigate('/app', { replace: true });
+          }}
+        />
+      </main>
     );
   }
 
@@ -308,18 +346,13 @@ export default function App() {
         className="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-[#5f7f67]/10 blur-3xl"
       />
 
-      <div className="relative mx-auto flex min-h-screen w-full max-w-5xl flex-col px-6 py-8 sm:px-10">
-        <header className="flex items-center justify-between gap-4">
-          <button type="button" onClick={() => { window.history.pushState(null, '', '/'); setGuestView(false); setGuestDocument(null); setLoginView(false); setRegisterView(false); }} className="flex items-center gap-3 text-left" aria-label="Ir al inicio de Coope Docs">
-            <div
-              aria-hidden="true"
-              className="grid size-10 place-items-center rounded-xl bg-[#5f7f67] text-sm font-bold text-[#f3f7f4]"
-            >
-              CD
-            </div>
+      <div className="relative mx-auto flex min-h-screen w-full max-w-5xl flex-col px-6 py-8">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <button type="button" onClick={() => navigate('/')} className="flex items-center gap-3 text-left" aria-label="Ir al inicio de Coope Docs">
+            <BrandMark size={40} />
             <div>
               <p className="font-semibold tracking-tight">Coope Docs</p>
-              <p className="text-xs text-slate-400">Documentos colaborativos</p>
+              <p className="hidden text-xs text-slate-400 sm:block">Documentos colaborativos</p>
             </div>
           </button>
           <div className="flex flex-wrap items-center gap-2">
@@ -332,24 +365,24 @@ export default function App() {
                 Instalar app
               </button>
             ) : null}
-            <ThemePicker />
+            <ThemePicker compact />
             <button
               type="button"
-              onClick={() => setGuestView(true)}
+              onClick={() => navigate('/guest')}
               className="rounded-full border border-emerald-400/30 bg-[#5f7f67]/12 px-3 py-1 text-xs font-medium text-[#d7e5da]"
             >
               Modo invitado
             </button>
             <button
               type="button"
-              onClick={() => { window.history.pushState(null, '', '/login'); setLoginView(true); }}
+              onClick={() => navigate('/login')}
               className="rounded-full border border-[#6f8f77]/50 bg-[#5f7f67]/10 px-3 py-1 text-xs font-medium text-[#d7e5da]"
             >
               Iniciar sesión
             </button>
             <button
               type="button"
-              onClick={() => { window.history.pushState(null, '', '/register'); setRegisterView(true); }}
+              onClick={() => navigate('/register')}
               className="btn-primary btn-xs"
             >
               Crear cuenta
@@ -357,31 +390,38 @@ export default function App() {
           </div>
         </header>
 
-        <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col justify-center py-12">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#b7cbbd]">
-            ¿Para qué lo vas a usar?
-          </p>
-          <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-            Elegí una plantilla y Coope Docs te arma el espacio.
-          </h1>
-          <p className="mt-5 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-            Recetas, guías, apuntes, cartas, proyectos y más. Podés empezar en blanco, trabajar local
-            sin conexión y después crear cuenta para colaborar.
-          </p>
-
-          <section aria-labelledby="templates-title" className="mt-10">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 id="templates-title" className="text-lg font-semibold">Plantillas</h2>
-                <p className="mt-1 text-sm text-slate-400">Elige un punto de partida. Siempre podés empezar en blanco.</p>
-              </div>
+        <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col gap-6 py-8">
+          <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8">
+            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#b7cbbd]">
+              ¿Para qué lo vas a usar?
+            </p>
+            <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+              Elegí una plantilla y Coope Docs te arma el espacio.
+            </h1>
+            <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
+              Recetas, guías, apuntes, cartas, proyectos y más. Podés empezar en blanco, trabajar local
+              sin conexión y después crear cuenta para colaborar.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => setGuestDocument(createGuestDocument('Documento sin título', 'free'))}
-                className="btn-secondary btn-sm"
+                onClick={() => openGuestTemplate('free', 'Documento sin título')}
+                className="btn-primary"
               >
                 Empezar en blanco
               </button>
+              <button type="button" onClick={() => navigate('/guest')} className="btn-secondary">
+                Ver mis documentos locales
+              </button>
+            </div>
+          </section>
+
+          <section aria-labelledby="templates-title" className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="templates-title" className="text-lg font-semibold">Plantillas</h2>
+                <p className="mt-1 text-sm text-slate-400">Elige un punto de partida. La plantilla abre con su estructura lista para completar.</p>
+              </div>
             </div>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -389,8 +429,8 @@ export default function App() {
                 <button
                   key={card.key}
                   type="button"
-                  onClick={() => setGuestDocument(createGuestDocument(card.sampleTitle, card.key))}
-                  className="group rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-left transition hover:border-[#6f8f77] hover:bg-slate-900"
+                  onClick={() => openGuestTemplate(card.key)}
+                  className="group rounded-2xl border border-slate-800 bg-slate-950/50 p-4 text-left transition hover:border-[#6f8f77] hover:bg-slate-900"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <span className="grid size-10 place-items-center rounded-xl bg-slate-800 text-xl" aria-hidden="true">{card.icon}</span>

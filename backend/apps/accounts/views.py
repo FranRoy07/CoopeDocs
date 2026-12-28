@@ -4,6 +4,7 @@ from config.authentication import enforce_csrf
 from config.collaboration import notify_collaboration
 from config.throttling import AuthRateThrottle
 from django.contrib.auth import authenticate, login, logout
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.middleware.csrf import get_token, rotate_token
 from drf_spectacular.utils import extend_schema
@@ -21,6 +22,7 @@ from apps.accounts.serializers import (
     UserResponseSerializer,
     UserSerializer,
 )
+from apps.accounts.validators import validate_account_password, validate_avatar_data_url
 from apps.documents.models import Collection, Document
 from apps.documents.templates import default_design, get_template
 from apps.workspaces.services import create_workspace_with_owner
@@ -179,6 +181,43 @@ class MeView(APIView):
     def get(self, request):
         return Response({"user": UserSerializer(request.user).data})
 
+    @extend_schema(tags=["auth"], responses={200: UserResponseSerializer})
+    def patch(self, request):
+        enforce_csrf(request)
+        user = request.user
+        name = request.data.get("name")
+        avatar_url = request.data.get("avatar_url")
+        if name is not None:
+            name = str(name).strip()
+            if len(name) > 150:
+                return Response(
+                    {
+                        "error": {
+                            "code": "VALIDATION_ERROR",
+                            "message": "El nombre es demasiado largo.",
+                        }
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            user.name = name
+        if avatar_url is not None:
+            raw_avatar = str(avatar_url).strip()
+            if raw_avatar != (user.avatar_url or ""):
+                try:
+                    user.avatar_url = validate_avatar_data_url(raw_avatar)
+                except ValueError as exc:
+                    return Response(
+                        {
+                            "error": {
+                                "code": "VALIDATION_ERROR",
+                                "message": str(exc),
+                            }
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+        user.save(update_fields=["name", "avatar_url", "updated_at"])
+        return Response({"user": UserSerializer(request.user).data})
+
 
 class PasswordResetRequestView(APIView):
     permission_classes = [AllowAny]
@@ -237,8 +276,15 @@ class PasswordResetConfirmView(APIView):
             raise ValidationError({"token": ["Enlace inválido o vencido."]}) from None
         if not PasswordResetTokenGenerator().check_token(user, token):
             raise ValidationError({"token": ["Enlace inválido o vencido."]})
-        if len(password) < 8:
-            raise ValidationError({"password": ["La contraseña debe tener al menos 8 caracteres."]})
+        try:
+            validate_account_password(
+                password,
+                name=user.name or "",
+                email=user.email or "",
+                user=user,
+            )
+        except DjangoValidationError as exc:
+            raise ValidationError({"password": list(exc.messages)}) from exc
         user.set_password(password)
         user.save(update_fields=["password"])
         return Response({"ok": True})

@@ -79,7 +79,36 @@ mark {
   }
 }
 
-/* Modo alto contraste (legado) */
+/* Theme mapping: make existing slate utility classes follow the active theme */
+:root[data-theme] body { background: var(--app-bg) !important; color: var(--app-text) !important; }
+:root[data-theme] .bg-slate-950 { background-color: var(--app-bg) !important; }
+:root[data-theme] .bg-slate-950\/60,
+:root[data-theme] .bg-slate-950\/50,
+:root[data-theme] .bg-slate-950\/40 { background-color: color-mix(in srgb, var(--app-bg) 85%, transparent) !important; }
+:root[data-theme] .bg-slate-900,
+:root[data-theme] .bg-slate-900\/95,
+:root[data-theme] .bg-slate-900\/70,
+:root[data-theme] .bg-slate-900\/60,
+:root[data-theme] .bg-slate-900\/50,
+:root[data-theme] .bg-slate-900\/40 { background-color: var(--app-surface) !important; }
+:root[data-theme] .bg-slate-800,
+:root[data-theme] .bg-slate-800\/80 { background-color: var(--app-surface-2) !important; }
+:root[data-theme] .bg-slate-700 { background-color: var(--app-surface-2) !important; }
+:root[data-theme] .border-slate-800,
+:root[data-theme] .border-slate-700,
+:root[data-theme] .border-slate-600 { border-color: var(--app-border) !important; }
+:root[data-theme] .text-slate-100,
+:root[data-theme] .text-slate-200 { color: var(--app-text) !important; }
+:root[data-theme] .text-slate-300,
+:root[data-theme] .text-slate-400,
+:root[data-theme] .text-slate-500 { color: var(--app-muted) !important; }
+:root[data-theme] .placeholder\:text-slate-500::placeholder { color: var(--app-muted) !important; }
+:root[data-theme] input,
+:root[data-theme] select,
+:root[data-theme] textarea { color: var(--app-text); background-color: var(--app-surface-3); border-color: var(--app-border); }
+:root[data-theme] option { color: var(--app-text); background-color: var(--app-surface); }
+
+/* Modo alto contraste (legado / refuerzo) */
 :root[data-contrast="high"] body {
   background: #000 !important;
   color: #fff !important;
@@ -222,14 +251,79 @@ button[class*="border-slate-6"]:hover:not(:disabled) {
 .theme-swatch-preview { display: flex; gap: 4px; margin-bottom: 0.35rem; }
 .theme-swatch-preview span { height: 18px; flex: 1; border-radius: 4px; border: 1px solid rgba(128,128,128,0.25); }
 
-/* impresión básica */
-@media print {
-  body { background: #fff !important; color: #000 !important; }
-  .skip-link, button, [role="tablist"], nav, .theme-panel { display: none !important; }
-  .rounded-2xl, .rounded-xl { border-color: #ccc !important; box-shadow: none !important; }
-  a { color: #000; }
+/* animaciones suaves para secciones y paneles desplegables */
+@keyframes ui-section-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ui-popover-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main section,
+  main article.rounded-2xl {
+    animation: ui-section-in 170ms ease-out both;
+  }
+  .theme-panel,
+  .ui-popover {
+    transform-origin: top right;
+    animation: ui-popover-in 140ms ease-out both;
+  }
 }
 
+/* impresión: mostrar únicamente el documento */
+@media print {
+  @page { margin: 16mm; }
+  html, body { background: #fff !important; color: #000 !important; }
+  body:has(.document-print-area) * { visibility: hidden !important; }
+  .document-print-area,
+  .document-print-area * { visibility: visible !important; }
+  .document-print-area {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #000 !important;
+    background: #fff !important;
+  }
+  body:has(.document-print-area) main { padding: 0 !important; }
+  .no-print,
+  .document-print-area .no-print,
+  .document-print-area button:not(.print-title),
+  .document-print-area [role="toolbar"],
+  .document-print-area input[type="file"],
+  .skip-link, .theme-panel { display: none !important; }
+  .document-print-area .print-title {
+    border: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    font-size: 1.75rem !important;
+    font-weight: 700 !important;
+  }
+  .document-print-area * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .document-print-area input,
+  .document-print-area select,
+  .document-print-area textarea {
+    border: 0 !important;
+    padding: 0 !important;
+    color: #000 !important;
+  }
+  .document-print-area .ProseMirror {
+    min-height: 0 !important;
+    outline: none !important;
+  }
+  .rounded-2xl, .rounded-xl { border-color: #ccc !important; box-shadow: none !important; }
+  a { color: #000 !important; text-decoration: none !important; }
+  .tiptap img { max-width: 100% !important; height: auto !important; }
+}
 
 .guided-reading { font-size: 1.1rem; line-height: 1.9; }
 .guided-reading li, .guided-reading p { margin-bottom: 0.75rem; }

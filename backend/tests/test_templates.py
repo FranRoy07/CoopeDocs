@@ -109,9 +109,7 @@ def test_editor_can_rename_collection_but_not_change_design(make_user, login_cli
         {"email": editor.email, "role": "editor"},
         format="json",
     )
-    collection = owner_client.get(
-        f"/api/v1/workspaces/{workspace['id']}/collections/"
-    ).json()[0]
+    collection = owner_client.get(f"/api/v1/workspaces/{workspace['id']}/collections/").json()[0]
 
     renamed = editor_client.patch(
         f"/api/v1/collections/{collection['id']}/",

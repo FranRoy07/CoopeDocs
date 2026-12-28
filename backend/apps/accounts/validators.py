@@ -10,14 +10,10 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 PASSWORD_SIMILARITY_MESSAGE = (
     "La contraseña no puede contener ni parecerse demasiado a tu nombre o correo electrónico."
 )
-AVATAR_INVALID_MESSAGE = (
-    "La foto de perfil debe ser una imagen local válida (JPG, PNG o WebP)."
-)
+AVATAR_INVALID_MESSAGE = "La foto de perfil debe ser una imagen local válida (JPG, PNG o WebP)."
 AVATAR_TOO_LARGE_MESSAGE = "La foto de perfil es demasiado grande (máximo 1,5 MB)."
 AVATAR_MAX_BYTES = int(1.5 * 1024 * 1024)
-AVATAR_DATA_URL_PATTERN = re.compile(
-    r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=\s]+)$"
-)
+AVATAR_DATA_URL_PATTERN = re.compile(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=\s]+)$")
 
 
 def _normalize(value: str) -> str:
@@ -27,11 +23,7 @@ def _normalize(value: str) -> str:
 
 def _compact_tokens(value: str) -> list[str]:
     normalized = _normalize(value)
-    return [
-        token
-        for token in re.split(r"[^a-z0-9]+", normalized)
-        if len(token) >= 3
-    ]
+    return [token for token in re.split(r"[^a-z0-9]+", normalized) if len(token) >= 3]
 
 
 def password_resembles_user(password: str, *, name: str = "", email: str = "") -> bool:

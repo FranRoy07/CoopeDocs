@@ -95,6 +95,7 @@ export default function DocumentTools({
   onOpenWorkspace,
   panelPosition = 'top',
   onPanelPositionChange,
+  layout = 'full',
 }: {
   documentId: string;
   currentUserId: string;
@@ -111,6 +112,7 @@ export default function DocumentTools({
   onOpenWorkspace?: () => void;
   panelPosition?: 'top' | 'bottom';
   onPanelPositionChange?: (next: 'top' | 'bottom') => void;
+  layout?: 'full' | 'panel' | 'comments';
 }) {
   const [threads, setThreads] = useState<CommentThread[]>([]);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
@@ -407,8 +409,12 @@ export default function DocumentTools({
     }
   };
 
+  const showPanel = layout !== 'comments';
+  const showComments = layout !== 'panel';
+
   return (
     <div className="no-print mt-8 space-y-6">
+      {showPanel ? (<>
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Panel del documento</p>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Panel del documento">
@@ -569,16 +575,40 @@ export default function DocumentTools({
         <p className="mt-1 text-sm text-slate-400">Agrega elementos al documento.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="btn-secondary btn-sm" onClick={() => void insertImageFile()}>Subir imagen</button>
-          <button type="button" className="btn-secondary btn-sm" onClick={() => {
-            const url = window.prompt('URL de la imagen (https://...)');
-            if (url) editor?.chain().focus().setImage({ src: url }).run();
-          }}>Imagen por URL</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => {
+            const e = editor as unknown as { isActive?: (n: string) => boolean; getAttributes?: (n: string) => Record<string, unknown>; chain?: () => { focus: () => { updateAttributes: (n: string, a: Record<string, unknown>) => { run: () => boolean } } }; view?: { nodeDOM?: (pos: number) => unknown; state?: { selection?: { from?: number } } } } | null;
+            if (!e?.isActive?.('image')) return;
+            const attrs = e.getAttributes?.('image') ?? {};
+            const current = Number(attrs.width) || 420;
+            const nextWidth = Math.max(60, Math.round(current * 0.8));
+            const ratio = attrs.width && attrs.height ? Number(attrs.height) / Number(attrs.width) : null;
+            const nextHeight = ratio ? Math.max(40, Math.round(nextWidth * ratio)) : null;
+            e.chain?.().focus().updateAttributes('image', { width: nextWidth, height: nextHeight }).run();
+            const from = e.view?.state?.selection?.from;
+            const dom = typeof from === 'number' ? e.view?.nodeDOM?.(from) : null;
+            const img = dom instanceof HTMLElement ? (dom.matches('img') ? dom : dom.querySelector('img')) : null;
+            if (img) { img.style.width = `${nextWidth}px`; img.style.height = nextHeight ? `${nextHeight}px` : ''; }
+          }}>Achicar imagen</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => {
+            const e = editor as unknown as { isActive?: (n: string) => boolean; getAttributes?: (n: string) => Record<string, unknown>; chain?: () => { focus: () => { updateAttributes: (n: string, a: Record<string, unknown>) => { run: () => boolean } } }; view?: { nodeDOM?: (pos: number) => unknown; state?: { selection?: { from?: number } } } } | null;
+            if (!e?.isActive?.('image')) return;
+            const attrs = e.getAttributes?.('image') ?? {};
+            const current = Number(attrs.width) || 420;
+            const nextWidth = Math.min(1600, Math.round(current * 1.25));
+            const ratio = attrs.width && attrs.height ? Number(attrs.height) / Number(attrs.width) : null;
+            const nextHeight = ratio ? Math.max(40, Math.round(nextWidth * ratio)) : null;
+            e.chain?.().focus().updateAttributes('image', { width: nextWidth, height: nextHeight }).run();
+            const from = e.view?.state?.selection?.from;
+            const dom = typeof from === 'number' ? e.view?.nodeDOM?.(from) : null;
+            const img = dom instanceof HTMLElement ? (dom.matches('img') ? dom : dom.querySelector('img')) : null;
+            if (img) { img.style.width = `${nextWidth}px`; img.style.height = nextHeight ? `${nextHeight}px` : ''; }
+          }}>Agrandar imagen</button>
           <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().setHorizontalRule().run()}>Separador</button>
           <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBulletList().run()}>Lista</button>
           <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleOrderedList().run()}>Lista numerada</button>
           <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBlockquote().run()}>Cita</button>
         </div>
-        <p className="mt-3 text-xs text-slate-400">La imagen por URL se inserta en el contenido (requiere una URL accesible). La subida de archivos de imagen al almacenamiento se puede conectar cuando el entorno tenga storage configurado.</p>
+        <p className="mt-3 text-xs text-slate-400">Seleccioná una imagen del documento para achicarla o agrandarla. La subida de archivos al almacenamiento se puede conectar cuando el entorno tenga storage configurado.</p>
       </section>
 
       <section className={tab === 'share' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
@@ -716,8 +746,11 @@ export default function DocumentTools({
         <p className="mt-3 text-xs text-slate-400">Tip: también podés cambiar el color personalizado desde el selector de tema.</p>
       </section>
 
-      <section className={tab === 'comments' || tab === 'history' ? 'grid gap-6 lg:grid-cols-2' : 'hidden'}>
-      <section className={tab === 'comments' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+      </>) : null}
+
+      {showComments ? (
+      <section className={tab === 'comments' || tab === 'history' || layout === 'comments' ? 'grid gap-6 lg:grid-cols-2' : 'hidden'}>
+      <section className={(tab === 'comments' || layout === 'comments') ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Comentarios</h2>
         {canComment ? (
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
@@ -833,7 +866,7 @@ export default function DocumentTools({
         </div>
       </section>
 
-      <section className={tab === 'history' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+      <section className={(tab === 'history' || layout === 'comments') ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Historial</h2>
           {role === 'owner' || role === 'editor' ? (
@@ -913,6 +946,7 @@ export default function DocumentTools({
       </section>
       {status ? <p role="status" className="lg:col-span-2 text-sm text-slate-300">{status}</p> : null}
       </section>
+      ) : null}
     </div>
   );
 }

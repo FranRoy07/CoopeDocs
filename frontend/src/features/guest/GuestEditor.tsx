@@ -155,12 +155,30 @@ function DocumentEditor({
     img.style.height = height ? `${height}px` : '';
   };
 
-  const shrinkSelectedImage = () => {
+  const resizeSelectedImage = (factor: number) => {
     if (!editor?.isActive('image')) return;
     const attrs = editor.getAttributes('image') as { width?: number | null; height?: number | null };
-    const current = Number(attrs.width) || 420;
-    const nextWidth = Math.max(60, Math.round(current * 0.8));
-    const ratio = attrs.width && attrs.height ? Number(attrs.height) / Number(attrs.width) : null;
+    let current = Number(attrs.width) || 0;
+    if (!current) {
+      const selection = editor.state.selection;
+      if (selection instanceof NodeSelection) {
+        const dom = editor.view.nodeDOM(selection.from);
+        const img = dom instanceof HTMLElement ? (dom.matches('img') ? dom : dom.querySelector('img')) : null;
+        if (img) current = img.getBoundingClientRect().width || img.naturalWidth || 420;
+      }
+    }
+    if (!current) current = 420;
+    const nextWidth = Math.max(60, Math.min(1600, Math.round(current * factor)));
+    const ratio = attrs.width && attrs.height
+      ? Number(attrs.height) / Number(attrs.width)
+      : (current > 0 ? ((() => {
+          const selection = editor.state.selection;
+          if (!(selection instanceof NodeSelection)) return null;
+          const dom = editor.view.nodeDOM(selection.from);
+          const img = dom instanceof HTMLElement ? (dom.matches('img') ? dom : dom.querySelector('img')) : null;
+          if (!img || !img.naturalWidth || !img.naturalHeight) return null;
+          return img.naturalHeight / img.naturalWidth;
+        })() ?? null) : null);
     const nextHeight = ratio ? Math.max(40, Math.round(nextWidth * ratio)) : null;
     editor
       .chain()
@@ -169,6 +187,9 @@ function DocumentEditor({
       .run();
     syncSelectedImageDomSize(nextWidth, nextHeight);
   };
+
+  const shrinkSelectedImage = () => resizeSelectedImage(0.8);
+  const enlargeSelectedImage = () => resizeSelectedImage(1.25);
 
   const resetSelectedImageSize = () => {
     if (!editor?.isActive('image')) return;
@@ -188,8 +209,8 @@ function DocumentEditor({
         <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().setHorizontalRule().run()}>Separador</button>
         <button type="button" className="btn-ghost btn-sm" onClick={() => void insertImageFile()}>Insertar imagen local</button>
         <button type="button" className="btn-ghost btn-sm" onClick={shrinkSelectedImage} title="Seleccioná una imagen y achicala">Achicar imagen</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={enlargeSelectedImage} title="Seleccioná una imagen y agrandala">Agrandar imagen</button>
         <button type="button" className="btn-ghost btn-sm" onClick={resetSelectedImageSize} title="Seleccioná una imagen para restaurar su tamaño">Tamaño original</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => { const url = window.prompt('URL de imagen (https://...)'); if (url) editor?.chain().focus().setImage({ src: url }).run(); }}>Imagen por URL</button>
       </div>
       <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/60">
         <EditorContent
@@ -267,17 +288,16 @@ export default function GuestEditor({
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-8">
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
-      <header className="no-print mb-6 flex items-center justify-between gap-4">
-        <button
-          type="button"
-          onClick={onClose}
-          className="btn-ghost btn-sm"
-        >
+      <header className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
+        <button type="button" onClick={onClose} className="btn-ghost btn-sm shrink-0">
           ← Volver
         </button>
-        <span role="status" aria-live="polite" className="rounded-full border border-slate-700 px-3 py-1 text-xs text-slate-400">
-          {synced ? 'Guardado en este dispositivo' : 'Cargando documento local...'}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <ThemePicker compact />
+          <span role="status" aria-live="polite" className="text-xs text-slate-400 sm:text-right">
+            {synced ? 'Guardado en este dispositivo' : 'Cargando documento local...'}
+          </span>
+        </div>
       </header>
       <div className="document-print-area">
         <input

@@ -328,9 +328,7 @@ def test_register_rejects_password_similar_to_name_or_email(csrf_client, fetch_c
     assert "password" in by_email.json()["error"]["fields"]
 
 
-def test_avatar_is_stored_as_local_data_url_and_rejects_external_url(
-    csrf_client, fetch_csrf
-):
+def test_avatar_is_stored_as_local_data_url_and_rejects_external_url(csrf_client, fetch_csrf):
     import base64
 
     csrf_token = fetch_csrf(csrf_client)

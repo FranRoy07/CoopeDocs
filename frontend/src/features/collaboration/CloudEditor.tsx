@@ -442,8 +442,28 @@ export default function CloudEditor({
   const isRecipe = templateKey === 'cooking';
   const isWikiLike = WIKI_TEMPLATE_KEYS.has(templateKey);
   const hasStructuredFields = isRecipe || isWikiLike;
-  const tools = !focusMode ? (
+  const toolsPanel = !focusMode ? (
     <DocumentTools
+      layout="panel"
+      documentId={documentId}
+      currentUserId={currentUserId}
+      role={role}
+      contentEpoch={contentEpoch}
+      commentsRevision={commentsRevision}
+      title={title}
+      workspaceName={workspaceName}
+      collectionName={collectionName}
+      workspaceId={workspaceId}
+      editor={editor}
+      onRestore={setContentEpoch}
+      onOpenWorkspace={onClose}
+      panelPosition={panelPosition}
+      onPanelPositionChange={updatePanelPosition}
+    />
+  ) : null;
+  const commentsPanel = !focusMode ? (
+    <DocumentTools
+      layout="comments"
       documentId={documentId}
       currentUserId={currentUserId}
       role={role}
@@ -516,7 +536,7 @@ export default function CloudEditor({
           Este documento está en solo lectura para tu rol o versión de esquema.
         </p>
       ) : null}
-      {panelPosition === 'top' ? tools : null}
+      {panelPosition === 'top' ? toolsPanel : null}
       <div className={panelPosition === 'top' ? 'mt-6' : ''}>
         <div className="document-print-area">
           <div className="mb-4">
@@ -581,8 +601,9 @@ export default function CloudEditor({
             </div>
           ) : null}
         </div>
+        {commentsPanel}
       </div>
-      {panelPosition === 'bottom' ? tools : null}
+      {panelPosition === 'bottom' ? toolsPanel : null}
     </main>
   );
 }

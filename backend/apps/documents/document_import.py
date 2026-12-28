@@ -47,13 +47,19 @@ def _decode_yjs_state(yjs_state: str) -> bytes:
 
 
 def _import_document_yjs(
-    yjs_state: str, title: str, workspace_id: str, collection_id: str, actor: User
+    yjs_state: str,
+    title: str,
+    workspace_id: str,
+    collection_id: str,
+    actor: User,
+    plain_text: str = "",
 ) -> Document:
     """Importa un documento Yjs desde el modo invitado a la base de datos."""
     workspace_uuid = _parse_uuid(workspace_id, "workspaceId")
     collection_uuid = _parse_uuid(collection_id, "collectionId")
     yjs_bytes = _decode_yjs_state(yjs_state)
     require_editor(actor, workspace_uuid)
+    normalized_text = (plain_text or "").strip()[:200_000]
 
     # Bloquea la fila del workspace para serializar importaciones concurrentes
     # y evitar duplicados por carrera (TOCTOU) en PostgreSQL.
@@ -98,7 +104,7 @@ def _import_document_yjs(
             document=document,
             defaults={
                 "data": {"schemaVersion": 1, "title": title},
-                "plain_text": title,
+                "plain_text": normalized_text or title,
             },
         )
 
@@ -121,6 +127,7 @@ class DocumentImportView(APIView):
     def post(self, request, *args, **kwargs):
         yjs_state = request.data.get("yjsState")
         raw_title = request.data.get("title")
+        raw_plain_text = request.data.get("plainText")
         collection_id = request.data.get("collectionId")
         workspace_id = request.data.get("workspaceId")
 
@@ -143,6 +150,10 @@ class DocumentImportView(APIView):
         if len(title) > max_title:
             return _bad_request(f"El título no puede superar {max_title} caracteres.")
 
+        if raw_plain_text is not None and not isinstance(raw_plain_text, str):
+            return _bad_request("El texto del documento debe ser texto plano.")
+        plain_text = raw_plain_text or ""
+
         try:
             document = _import_document_yjs(
                 yjs_state=yjs_state,
@@ -150,6 +161,7 @@ class DocumentImportView(APIView):
                 workspace_id=workspace_id,
                 collection_id=collection_id,
                 actor=request.user,
+                plain_text=plain_text,
             )
         except ValidationError as exc:
             messages = []

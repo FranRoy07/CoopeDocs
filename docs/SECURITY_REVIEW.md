@@ -1,6 +1,6 @@
 # Revisión de seguridad — Etapa 6
 
-Fecha: 2026-12-25
+Fecha: 2026-12-28 (actualizado tras Fase 1)
 
 Esta revisión es operativa y no sustituye una auditoría externa.
 

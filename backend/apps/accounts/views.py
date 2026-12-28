@@ -1,7 +1,9 @@
+import logging
 import uuid
 
 from config.authentication import enforce_csrf
 from config.collaboration import notify_collaboration
+from config.exceptions import ServiceUnavailable
 from config.throttling import AuthRateThrottle
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.core import signing
@@ -34,6 +36,8 @@ from apps.documents.templates import default_design, get_template
 from apps.workspaces.services import create_workspace_with_owner
 
 GENERIC_LOGIN_ERROR = "Correo o contraseña incorrectos."
+
+logger = logging.getLogger(__name__)
 
 
 def _seed_examples_for_user(user):
@@ -119,7 +123,7 @@ class RegisterView(APIView):
                 fail_silently=True,
             )
         except Exception:
-            pass
+            logger.exception("No se pudo enviar el correo de bienvenida.")
         return Response(
             {
                 "user": UserSerializer(user).data,
@@ -283,14 +287,20 @@ class EmailChangeRequestView(APIView):
 
         frontend = getattr(settings, "FRONTEND_URL", "http://localhost:5173").rstrip("/")
         link = f"{frontend}/confirm-email/{token}/"
-        send_mail(
-            "Confirma tu nuevo correo - CoopeDocs",
-            "Para confirmar el cambio de correo en CoopeDocs abre este enlace:\n\n"
-            f"{link}\n\nEl enlace vence en 24 horas. Si no pediste esto, ignora este correo.",
-            getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@coopedocs.local"),
-            [new_email],
-            fail_silently=True,
-        )
+        try:
+            send_mail(
+                "Confirma tu nuevo correo - CoopeDocs",
+                "Para confirmar el cambio de correo en CoopeDocs abre este enlace:\n\n"
+                f"{link}\n\nEl enlace vence en 24 horas. Si no pediste esto, ignora este correo.",
+                getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@coopedocs.local"),
+                [new_email],
+                fail_silently=False,
+            )
+        except Exception as exc:
+            logger.exception("No se pudo enviar el correo de cambio de correo.")
+            raise ServiceUnavailable(
+                "No se pudo enviar el correo de confirmación. Intenta más tarde."
+            ) from exc
         return Response(
             {
                 "ok": True,
@@ -341,7 +351,6 @@ class PasswordResetRequestView(APIView):
         from django.conf import settings
         from django.contrib.auth import get_user_model
         from django.contrib.auth.tokens import PasswordResetTokenGenerator
-        from django.core.mail import send_mail
 
         User = get_user_model()
         user = User.objects.filter(email__iexact=email, is_active=True).first()
@@ -350,14 +359,20 @@ class PasswordResetRequestView(APIView):
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             frontend = getattr(settings, "FRONTEND_URL", "http://localhost:5173").rstrip("/")
             link = f"{frontend}/reset-password/{uid}/{token}/"
-            send_mail(
-                "Recuperar contraseña - CoopeDocs",
-                "Usa este enlace para restablecer tu contraseña:\n\n"
-                f"{link}\n\nSi no pediste esto, ignora este correo.",
-                getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@coopedocs.local"),
-                [user.email],
-                fail_silently=True,
-            )
+            try:
+                send_mail(
+                    "Recuperar contraseña - CoopeDocs",
+                    "Usa este enlace para restablecer tu contraseña:\n\n"
+                    f"{link}\n\nSi no pediste esto, ignora este correo.",
+                    getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@coopedocs.local"),
+                    [user.email],
+                    fail_silently=False,
+                )
+            except Exception as exc:
+                logger.exception("No se pudo enviar el correo de recuperación.")
+                raise ServiceUnavailable(
+                    "No se pudo enviar el correo de recuperación. Intenta más tarde."
+                ) from exc
         return Response({"ok": True, "message": "Si el correo existe, recibirás instrucciones."})
 
 

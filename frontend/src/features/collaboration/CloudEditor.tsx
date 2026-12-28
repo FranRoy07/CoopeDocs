@@ -72,6 +72,7 @@ export default function CloudEditor({
   const hasSyncedRef = useRef(false);
   // Panel fijo arriba del título; comentarios debajo del documento.
   const [coverStatus, setCoverStatus] = useState('');
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [role, setRole] = useState('viewer');
   const [contentEpoch, setContentEpoch] = useState(1);
   const [commentsRevision, setCommentsRevision] = useState(0);
@@ -287,6 +288,24 @@ export default function CloudEditor({
     editor?.setEditable(!readOnly);
   }, [editor, readOnly]);
 
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const response = await fetch(`/api/v1/documents/${documentId}/cover/`, {
+          credentials: 'include',
+          headers: { Accept: 'application/json' },
+        });
+        if (!response.ok) return;
+        const body = (await response.json()) as { coverUrl?: string | null };
+        if (active) setCoverUrl(body.coverUrl ?? null);
+      } catch {
+        // La portada es opcional; si falla no bloquea el editor.
+      }
+    })();
+    return () => { active = false; };
+  }, [documentId]);
+
   const uploadCover = async (file: File | undefined) => {
     if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
@@ -345,6 +364,7 @@ export default function CloudEditor({
         },
       );
       if (!confirm.ok) throw new Error('Cover confirmation failed');
+      setCoverUrl(`/api/v1/assets/${uploadBody.assetId}/content/`);
       setCoverStatus('Portada subida y confirmada.');
     } catch {
       setCoverStatus('No se pudo subir la portada.');
@@ -536,6 +556,13 @@ export default function CloudEditor({
               {workspaceName || 'Espacio'} <span aria-hidden="true">›</span> {collectionName || 'Colección'} <span aria-hidden="true">›</span> <span className="text-slate-200">{titleValue || 'Sin título'}</span>
             </p>
           </div>
+          {coverUrl ? (
+            <img
+              src={coverUrl}
+              alt={`Portada de ${titleValue || 'documento'}`}
+              className="mb-4 max-h-80 w-full rounded-2xl border border-slate-800 object-cover"
+            />
+          ) : null}
           <div className="overflow-hidden rounded-2xl border border-slate-800">
             <EditorContent editor={editor} className="min-h-[320px] px-4 py-4 sm:min-h-[420px] sm:px-6 sm:py-5" />
           </div>

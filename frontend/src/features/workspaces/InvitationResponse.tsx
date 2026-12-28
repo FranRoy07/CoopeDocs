@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import AppShell from '../../components/AppShell';
+import { roleLabel } from '../../lib/labels';
 
 interface InvitationDetails {
   workspace: { id: string; name: string };
@@ -85,7 +87,7 @@ export default function InvitationResponse({
             : 'No se pudo responder.',
         );
       }
-      setMessage(action === 'accept' ? 'Te uniste al workspace.' : 'Invitación rechazada.');
+      setMessage(action === 'accept' ? 'Te uniste al espacio.' : 'Invitación rechazada.');
       if (action === 'accept') onDone();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'No se pudo responder a la invitación.');
@@ -93,42 +95,34 @@ export default function InvitationResponse({
   };
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-2xl px-6 py-10">
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
+    <AppShell onHome={onDone} maxWidth="3xl" subtitle="Invitación">
+      <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8">
         <h1 className="text-2xl font-semibold">Invitación a Coope Docs</h1>
         {invitation ? (
           <>
             <p className="mt-4 text-slate-300">
               <strong>{invitation.invited_by}</strong> te invitó a{' '}
               <strong>{invitation.workspace.name}</strong> con el rol{' '}
-              <strong>{invitation.role}</strong>.
+              <strong>{roleLabel(invitation.role)}</strong>.
             </p>
             <p className="mt-2 text-xs text-slate-400">
               Vence: {new Date(invitation.expires_at).toLocaleString()}
             </p>
-            <div className="mt-5 flex gap-3">
-              <button
-                type="button"
-                onClick={() => void respond('accept')}
-                className="rounded-lg bg-[#5f7f67] px-4 py-2 font-semibold text-slate-950"
-              >
+            <div className="mt-5 flex flex-wrap gap-3">
+              <button type="button" onClick={() => void respond('accept')} className="btn-primary">
                 Aceptar
               </button>
-              <button
-                type="button"
-                onClick={() => void respond('reject')}
-                className="rounded-lg border border-slate-700 px-4 py-2"
-              >
+              <button type="button" onClick={() => void respond('reject')} className="btn-secondary">
                 Rechazar
               </button>
             </div>
           </>
         ) : null}
         <button type="button" onClick={onDone} className="mt-5 btn-ghost btn-sm">
-          ← Volver a mis workspaces
+          ← Volver a mis espacios
         </button>
         {message ? <p role="status" className="mt-4 text-sm text-slate-300">{message}</p> : null}
       </section>
-    </main>
+    </AppShell>
   );
 }

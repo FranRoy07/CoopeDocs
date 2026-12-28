@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import ThemePicker from '../theme/ThemePicker';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import { useToast } from '../../components/ToastProvider';
 import { applyThemePrefs, loadThemePrefs, saveThemePrefs } from '../../lib/themes';
+import { activityVerbLabel, roleLabel } from '../../lib/labels';
 
 interface CommentEntry {
   id: string;
@@ -77,7 +80,7 @@ async function apiRequest<T>(
   return (await response.json()) as T;
 }
 
-type ActivityItem = { id: string; verb: string; actor?: { email?: string; name?: string } | null; created_at?: string; metadata?: Record<string, unknown> };
+type ActivityItem = { id: string; verb: string; label?: string; actor?: { email?: string; name?: string } | null; created_at?: string; createdAt?: string; metadata?: Record<string, unknown> };
 
 export default function DocumentTools({
   documentId,
@@ -125,7 +128,19 @@ export default function DocumentTools({
   const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'docx'>('md');
   const [tab, setTab] = useState<'comments' | 'history' | 'export' | 'edit' | 'view' | 'insert' | 'share' | 'relations' | 'activity' | 'help' | 'settings'>(() => (layout === 'panel' ? 'edit' : 'comments'));
   const [moreOpen, setMoreOpen] = useState(false);
+  const [pendingRestore, setPendingRestore] = useState<Snapshot | null>(null);
+  const [findQuery, setFindQuery] = useState('');
+  const [replaceQuery, setReplaceQuery] = useState('');
+  const [findMessage, setFindMessage] = useState('');
+  const { showToast } = useToast();
   const canComment = role === 'owner' || role === 'editor' || role === 'commenter';
+
+  const setStatusMessage = useCallback((text: string, tone: 'success' | 'error' | 'info' = 'info') => {
+    setStatus(text);
+    if (!text.trim()) return;
+    const isError = /no se pudo|error|no se encontr|no admitido|supera/i.test(text);
+    showToast(text, isError ? 'error' : tone);
+  }, [showToast]);
 
   const exportDocument = () => {
     const url = `/api/v1/documents/${documentId}/export/${encodeURIComponent(exportFormat)}/`;
@@ -141,9 +156,9 @@ export default function DocumentTools({
   const copyDocumentLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      setStatus('Enlace copiado.');
+      setStatusMessage('Enlace copiado. Solo funciona para personas con acceso al documento.', 'success');
     } catch {
-      setStatus('No se pudo copiar el enlace.');
+      setStatusMessage('No se pudo copiar el enlace.');
     }
   };
 
@@ -155,12 +170,12 @@ export default function DocumentTools({
       const file = input.files?.[0];
       if (!file) return;
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-        setStatus('Formato de imagen no admitido. Usa JPG, PNG o WebP.');
+        setStatusMessage('Formato de imagen no admitido. Usa JPG, PNG o WebP.');
         return;
       }
-      if (file.size > 5 * 1024 * 1024) { setStatus('La imagen supera los 5 MB.'); return; }
+      if (file.size > 5 * 1024 * 1024) { setStatusMessage('La imagen supera los 5 MB.'); return; }
       try {
-        setStatus('Subiendo imagen...');
+        setStatusMessage('Subiendo imagen...');
         const req = await apiRequest<{ assetId: string; uploadUrl: string }>(`/api/v1/documents/${documentId}/images/upload/`, {
           method: 'POST',
           body: JSON.stringify({ mime_type: file.type, size: file.size, alt_text: file.name }),
@@ -170,9 +185,9 @@ export default function DocumentTools({
         await apiRequest(`/api/v1/assets/${req.assetId}/confirm/`, { method: 'POST', body: '{}' });
         const read = await apiRequest<{ url: string; altText: string }>(`/api/v1/assets/${req.assetId}/url/`);
         editor?.chain().focus().setImage({ src: read.url, alt: read.altText || file.name }).run();
-        setStatus('Imagen insertada.');
+        setStatusMessage('Imagen insertada.');
       } catch (error) {
-        setStatus(error instanceof Error ? error.message : 'No se pudo insertar la imagen.');
+        setStatusMessage(error instanceof Error ? error.message : 'No se pudo insertar la imagen.');
       }
     };
     input.click();
@@ -231,9 +246,9 @@ export default function DocumentTools({
         `/api/v1/documents/${documentId}/duplicate/`,
         { method: 'POST', body: '{}' },
       );
-      setStatus(`Copia creada: ${result.title}. Búscala en tu espacio de trabajo.`);
+      setStatusMessage(`Copia creada: ${result.title}. Búscala en tu espacio de trabajo.`);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'No se pudo duplicar el documento.');
+      setStatusMessage(error instanceof Error ? error.message : 'No se pudo duplicar el documento.');
     }
   };
 
@@ -248,11 +263,11 @@ export default function DocumentTools({
         if (active) {
           setThreads(loadedThreads);
           setSnapshots(loadedSnapshots);
-          setStatus('');
+          setStatusMessage('');
         }
       } catch (error) {
         if (active) {
-          setStatus(error instanceof Error ? error.message : 'No se pudo cargar el historial.');
+          setStatusMessage(error instanceof Error ? error.message : 'No se pudo cargar el historial.');
         }
       } finally {
         if (active) setLoading(false);
@@ -262,7 +277,7 @@ export default function DocumentTools({
     return () => {
       active = false;
     };
-  }, [documentId, commentsRevision]);
+  }, [documentId, commentsRevision, setStatusMessage]);
 
   const createThread = async () => {
     try {
@@ -272,9 +287,9 @@ export default function DocumentTools({
       );
       setThreads((current) => [thread, ...current]);
       setNewComment('');
-      setStatus('Comentario agregado.');
+      setStatusMessage('Comentario agregado.');
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'No se pudo agregar el comentario.');
+      setStatusMessage(error instanceof Error ? error.message : 'No se pudo agregar el comentario.');
     }
   };
 
@@ -293,9 +308,9 @@ export default function DocumentTools({
         ),
       );
       setReplyDrafts((current) => ({ ...current, [threadId]: '' }));
-      setStatus('Respuesta agregada.');
+      setStatusMessage('Respuesta agregada.');
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'No se pudo responder.');
+      setStatusMessage(error instanceof Error ? error.message : 'No se pudo responder.');
     }
   };
 
@@ -315,9 +330,9 @@ export default function DocumentTools({
         })),
       );
       setEditDraft(null);
-      setStatus('Comentario actualizado.');
+      setStatusMessage('Comentario actualizado.');
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'No se pudo editar el comentario.');
+      setStatusMessage(error instanceof Error ? error.message : 'No se pudo editar el comentario.');
     }
   };
 
@@ -335,9 +350,9 @@ export default function DocumentTools({
           ),
         })),
       );
-      setStatus('Comentario eliminado.');
+      setStatusMessage('Comentario eliminado.');
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'No se pudo eliminar el comentario.');
+      setStatusMessage(error instanceof Error ? error.message : 'No se pudo eliminar el comentario.');
     }
   };
 
@@ -352,9 +367,9 @@ export default function DocumentTools({
           thread.id === threadId ? { ...thread, is_resolved: updated.is_resolved } : thread,
         ),
       );
-      setStatus(resolved ? 'Hilo resuelto.' : 'Hilo reabierto.');
+      setStatusMessage(resolved ? 'Hilo resuelto.' : 'Hilo reabierto.');
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'No se pudo actualizar el hilo.');
+      setStatusMessage(error instanceof Error ? error.message : 'No se pudo actualizar el hilo.');
     }
   };
 
@@ -366,9 +381,9 @@ export default function DocumentTools({
       );
       setSnapshots((current) => [snapshot, ...current]);
       setSnapshotLabel('');
-      setStatus('Versión guardada.');
+      setStatusMessage('Versión guardada.');
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'No se pudo guardar la versión.');
+      setStatusMessage(error instanceof Error ? error.message : 'No se pudo guardar la versión.');
     }
   };
 
@@ -378,16 +393,13 @@ export default function DocumentTools({
         `/api/v1/documents/${documentId}/snapshots/${snapshotId}/compare/`,
       );
       setComparison(result);
-      setStatus('Comparación lista.');
+      setStatusMessage('Comparación lista.');
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'No se pudo comparar la versión.');
+      setStatusMessage(error instanceof Error ? error.message : 'No se pudo comparar la versión.');
     }
   };
 
   const restore = async (snapshot: Snapshot) => {
-    if (!window.confirm(`¿Restaurar «${snapshot.label || `Revisión ${snapshot.revision}`}»?`)) {
-      return;
-    }
     try {
       const result = await apiRequest<{ newEpoch: number }>(
         `/api/v1/documents/${documentId}/snapshots/${snapshot.id}/restore/`,
@@ -399,11 +411,63 @@ export default function DocumentTools({
           }),
         },
       );
-      setStatus('Versión restaurada; se está reconectando al documento.');
+      setStatusMessage('Versión restaurada; se está reconectando al documento.');
       onRestore(result.newEpoch);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'No se pudo restaurar la versión.');
+      setStatusMessage(error instanceof Error ? error.message : 'No se pudo restaurar la versión.');
     }
+  };
+
+  const findMatches = (query: string) => {
+    if (!editor || !query.trim()) return [] as Array<{ from: number; to: number }>;
+    const needle = query.toLowerCase();
+    const matches: Array<{ from: number; to: number }> = [];
+    editor.state.doc.descendants((node, pos) => {
+      if (!node.isText || !node.text) return;
+      const haystack = node.text.toLowerCase();
+      let index = haystack.indexOf(needle);
+      while (index >= 0) {
+        matches.push({ from: pos + index, to: pos + index + query.length });
+        index = haystack.indexOf(needle, index + query.length);
+      }
+    });
+    return matches;
+  };
+
+  const findInDocument = () => {
+    if (!editor || !findQuery.trim()) {
+      setFindMessage('Escribe un texto para buscar.');
+      return;
+    }
+    const matches = findMatches(findQuery);
+    if (matches.length === 0) {
+      setFindMessage('No se encontró el texto.');
+      return;
+    }
+    const first = matches[0]!;
+    editor.chain().focus().setTextSelection({ from: first.from, to: first.to }).scrollIntoView().run();
+    setFindMessage(`${matches.length} coincidencia(s) encontrada(s).`);
+  };
+
+  const replaceAllInDocument = () => {
+    if (!editor || !findQuery.trim()) {
+      setFindMessage('Escribe un texto para buscar.');
+      return;
+    }
+    const matches = findMatches(findQuery);
+    if (matches.length === 0) {
+      setFindMessage('No se encontró el texto para reemplazar.');
+      return;
+    }
+    const tr = editor.state.tr;
+    for (let index = matches.length - 1; index >= 0; index -= 1) {
+      const match = matches[index]!;
+      tr.insertText(replaceQuery, match.from, match.to);
+    }
+    editor.view.dispatch(tr);
+    editor.commands.focus();
+    setFindMessage(`${matches.length} reemplazo(s) realizados.`);
+    showToast(`${matches.length} reemplazo(s) realizados.`, 'success');
   };
 
   const showPanel = layout !== 'comments';
@@ -502,7 +566,7 @@ export default function DocumentTools({
             <p className="mt-2 text-sm text-slate-400">Imprime únicamente el documento (sin paneles ni barras). En el diálogo del navegador puedes elegir «Guardar como PDF».</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={printDocument} className="btn-secondary btn-sm">Imprimir documento</button>
-              <button type="button" onClick={() => void copyDocumentLink()} className="btn-ghost btn-sm">Copiar enlace</button>
+              <button type="button" onClick={() => void copyDocumentLink()} className="btn-ghost btn-sm">Copiar enlace (con acceso)</button>
             </div>
           </div>
         </div>
@@ -523,7 +587,7 @@ export default function DocumentTools({
               {title ? <div><dt className="inline text-slate-500">Título: </dt><dd className="inline">{title}</dd></div> : null}
               {workspaceName ? <div><dt className="inline text-slate-500">Espacio: </dt><dd className="inline">{workspaceName}</dd></div> : null}
               {collectionName ? <div><dt className="inline text-slate-500">Colección: </dt><dd className="inline">{collectionName}</dd></div> : null}
-              <div><dt className="inline text-slate-500">Tu rol: </dt><dd className="inline">{role}</dd></div>
+              <div><dt className="inline text-slate-500">Tu rol: </dt><dd className="inline">{roleLabel(role)}</dd></div>
               <div><dt className="inline text-slate-500">Versión de contenido: </dt><dd className="inline">{contentEpoch}</dd></div>
               <div><dt className="inline text-slate-500">ID: </dt><dd className="inline break-all">{documentId}</dd></div>
             </dl>
@@ -563,20 +627,41 @@ export default function DocumentTools({
           <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().redo().run()} disabled={!editor?.can().redo()}>Rehacer</button>
           <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().selectAll().run()}>Seleccionar todo</button>
           <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().unsetAllMarks().clearNodes().run()}>Limpiar formato</button>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => { const q = window.prompt('Buscar en el documento:'); if (q) (window as unknown as { find?: (s: string) => boolean }).find?.(q); }}>Buscar</button>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => {
-            const q = window.prompt('Buscar:'); if (!q) return;
-            const r = window.prompt('Reemplazar por:', ''); if (r === null) return;
-            const text = editor?.getText() ?? '';
-            if (!text.includes(q)) { window.alert('No se encontró el texto.'); return; }
-            const html = editor?.getHTML() ?? '';
-            editor?.commands.setContent(html.split(q).join(r));
-          }}>Reemplazar</button>
           <button type="button" className="btn-ghost btn-sm" onClick={async () => {
-            try { const txt = await navigator.clipboard.readText(); if (txt) editor?.chain().focus().insertContent(txt).run(); }
-            catch { window.alert('No se pudo leer el portapapeles. Usa Ctrl+Shift+V.'); }
+            try {
+              const txt = await navigator.clipboard.readText();
+              if (txt) editor?.chain().focus().insertContent(txt).run();
+            } catch {
+              showToast('No se pudo leer el portapapeles. Usa Ctrl+Shift+V.', 'error');
+            }
           }}>Pegar sin formato</button>
         </div>
+        <div className="mt-4 grid gap-2 rounded-xl border border-slate-800 bg-slate-950/40 p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
+          <label className="text-xs text-slate-400">
+            Buscar en el documento
+            <input
+              aria-label="Buscar en el documento"
+              value={findQuery}
+              onChange={(event) => setFindQuery(event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); findInDocument(); } }}
+              className="input-base mt-1 py-2 text-sm"
+              placeholder="Texto a buscar"
+            />
+          </label>
+          <label className="text-xs text-slate-400">
+            Reemplazar por
+            <input
+              aria-label="Reemplazar por"
+              value={replaceQuery}
+              onChange={(event) => setReplaceQuery(event.target.value)}
+              className="input-base mt-1 py-2 text-sm"
+              placeholder="Nuevo texto"
+            />
+          </label>
+          <button type="button" className="btn-secondary btn-sm self-end" onClick={findInDocument}>Buscar</button>
+          <button type="button" className="btn-ghost btn-sm self-end" onClick={replaceAllInDocument}>Reemplazar todo</button>
+        </div>
+        {findMessage ? <p role="status" className="mt-2 text-xs text-slate-300">{findMessage}</p> : null}
         <p className="mt-3 text-xs text-slate-400">Atajos: Ctrl+Z deshacer, Ctrl+Y rehacer, Ctrl+A seleccionar todo, Ctrl+F buscar, Ctrl+H reemplazar (navegador), Ctrl+Shift+V pegar sin formato.</p>
       </section>
 
@@ -638,9 +723,9 @@ export default function DocumentTools({
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
             <h3 className="text-sm font-semibold">Enlace y rol</h3>
-            <p className="mt-2 text-sm text-slate-400">Tu rol actual: <span className="text-slate-200">{role}</span></p>
+            <p className="mt-2 text-sm text-slate-400">Tu rol actual: <span className="text-slate-200">{roleLabel(role)}</span></p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="btn-secondary btn-sm" onClick={() => void copyDocumentLink()}>Copiar enlace</button>
+              <button type="button" className="btn-secondary btn-sm" onClick={() => void copyDocumentLink()}>Copiar enlace (con acceso)</button>
               {onOpenWorkspace ? <button type="button" className="btn-ghost btn-sm" onClick={onOpenWorkspace}>Ir al espacio para invitar</button> : null}
             </div>
           </div>
@@ -651,7 +736,7 @@ export default function DocumentTools({
               {members.length ? members.map((m) => (
                 <li key={m.id} className="flex items-center justify-between gap-2 rounded border border-slate-800 px-2 py-1">
                   <span className="truncate">{m.name || m.email || m.id}</span>
-                  <span className="text-xs text-slate-400">{m.role || 'miembro'}</span>
+                  <span className="text-xs text-slate-400">{roleLabel(m.role) || 'Miembro'}</span>
                 </li>
               )) : <li className="text-slate-400">{workspaceId ? 'No se pudieron cargar o no hay miembros visibles.' : 'Abre el espacio para ver colaboradores.'}</li>}
             </ul>
@@ -709,8 +794,8 @@ export default function DocumentTools({
         <div className="mt-4 space-y-2">
           {activity.length ? activity.slice(0, 12).map((item) => (
             <div key={item.id} className="rounded-lg border border-slate-800 px-3 py-2 text-sm">
-              <p className="text-slate-200">{item.verb}</p>
-              <p className="text-xs text-slate-400">{item.actor?.name || item.actor?.email || 'Sistema'}{item.created_at ? ` · ${new Date(item.created_at).toLocaleString()}` : ''}</p>
+              <p className="text-slate-200">{activityVerbLabel(item.verb, item.label)}</p>
+              <p className="text-xs text-slate-400">{item.actor?.name || item.actor?.email || 'Sistema'}{(item.createdAt || item.created_at) ? ` · ${new Date(item.createdAt || item.created_at || '').toLocaleString()}` : ''}</p>
             </div>
           )) : <p className="text-sm text-slate-400">{workspaceId ? 'No hay actividad reciente para mostrar.' : 'Abre el espacio para ver la actividad.'}</p>}
         </div>
@@ -720,7 +805,7 @@ export default function DocumentTools({
       <section className={tab === 'help' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Ayuda</h2>
         <ul className="mt-3 space-y-2 text-sm text-slate-300">
-          <li><strong>Ctrl+K</strong>: abrir búsqueda rápida (en el espacio).</li>
+          <li><strong>Ctrl+K</strong>: abrir la paleta de comandos y atajos.</li>
           <li><strong>Ctrl+Z / Ctrl+Y</strong>: deshacer / rehacer.</li>
           <li><strong>Ctrl+A</strong>: seleccionar todo.</li>
           <li><strong>Ctrl+F</strong>: buscar en la página/documento.</li>
@@ -731,7 +816,7 @@ export default function DocumentTools({
 
             <section className={tab === 'settings' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Ajustes</h2>
-        <p className="mt-1 text-sm text-slate-400">Personalizá el aspecto. Los cambios se guardan en este navegador.</p>
+        <p className="mt-1 text-sm text-slate-400">Personaliza el aspecto. Los cambios se guardan en este navegador.</p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <ThemePicker />
         </div>
@@ -916,7 +1001,7 @@ export default function DocumentTools({
                   {role === 'owner' ? (
                     <button
                       type="button"
-                      onClick={() => void restore(snapshot)}
+                      onClick={() => setPendingRestore(snapshot)}
                       className="text-xs text-amber-300"
                     >
                       Restaurar
@@ -951,6 +1036,18 @@ export default function DocumentTools({
       {status ? <p role="status" className="lg:col-span-2 text-sm text-slate-300">{status}</p> : null}
       </section>
       ) : null}
+      <ConfirmDialog
+        open={Boolean(pendingRestore)}
+        title="¿Restaurar esta versión?"
+        message={pendingRestore ? `Se restaurará «${pendingRestore.label || `Revisión ${pendingRestore.revision}`}». Esta acción reemplaza el contenido actual del documento.` : ''}
+        confirmLabel="Restaurar versión"
+        onCancel={() => setPendingRestore(null)}
+        onConfirm={() => {
+          const snapshot = pendingRestore;
+          setPendingRestore(null);
+          if (snapshot) void restore(snapshot);
+        }}
+      />
     </div>
   );
 }

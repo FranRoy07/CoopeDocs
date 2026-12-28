@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { apiRequest } from '../../lib/api';
+import AppShell from '../../components/AppShell';
 import {
   designConfigSchema,
   effectiveConfig,
@@ -217,12 +218,9 @@ export default function CollectionDesigner({
   };
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-6xl px-6 py-8">
+    <AppShell onHome={onClose} maxWidth="6xl" subtitle="Diseñador de colección">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <button type="button" onClick={onClose} className="btn-ghost btn-sm">
-            ← Volver
-          </button>
           <div>
             <h1 className="text-2xl font-semibold">Diseñador: {collection.name}</h1>
             <p className="text-sm text-slate-400">
@@ -253,7 +251,7 @@ export default function CollectionDesigner({
 
       {!editable ? (
         <p className="mb-4 rounded-xl border border-amber-400/30 p-3 text-sm text-amber-200">
-          Solo el propietario del workspace puede publicar cambios de diseño.
+          Solo la persona propietaria del espacio puede publicar cambios de diseño.
         </p>
       ) : null}
 
@@ -372,6 +370,6 @@ export default function CollectionDesigner({
           ) : null}
         </section>
       </div>
-    </main>
+    </AppShell>
   );
 }

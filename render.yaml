@@ -1,3 +1,4 @@
+# Nota Fase B: el frontend se publica como sitio estático con proxy /api hacia coopedocs-api (o VITE_API_URL) y COLLAB_PUBLIC_URL apuntando al WebSocket público.
 services:
   - type: web
     name: coopedocs-api
@@ -28,6 +29,34 @@ services:
         sync: false
       - key: INTERNAL_SERVICE_SECRET
         generateValue: true
+      - key: COLLAB_PUBLIC_URL
+        sync: false
+      - key: COLLAB_INTERNAL_URL
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: AWS_ENDPOINT_URL_S3
+        sync: false
+      - key: AWS_REGION
+        value: us-east-2
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: EMAIL_BACKEND
+        value: django.core.mail.backends.smtp.EmailBackend
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: EMAIL_USE_TLS
+        value: "true"
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
 
   - type: web
     name: coopedocs-collaboration

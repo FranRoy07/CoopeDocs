@@ -1,6 +1,6 @@
 # Coope Docs — Arquitectura (estado actual)
 
-> Actualizado: 2026-12-26. Este documento resume la arquitectura **actual implementada**. La especificación funcional completa está en `ERS-CoopeDocs.md`.
+> Actualizado: 2026-12-28 (Fase 1). Este documento resume la arquitectura **actual implementada**. La especificación funcional completa está en `ERS-CoopeDocs.md`.
 
 ## 1. Visión general
 

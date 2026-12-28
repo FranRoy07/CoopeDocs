@@ -23,6 +23,7 @@ from apps.documents.v1 import (
 )
 from apps.documents.views import (
     AssetConfirmView,
+    AssetContentView,
     AssetReadUrlView,
     CollabTokenView,
     CollectionDesignResetView,
@@ -109,6 +110,11 @@ urlpatterns = [
         "documents/<uuid:document_id>/cover/",
         CoverReadView.as_view(),
         name="document-cover",
+    ),
+    path(
+        "assets/<uuid:asset_id>/content/",
+        AssetContentView.as_view(),
+        name="asset-content",
     ),
     path(
         "assets/<uuid:asset_id>/confirm/",

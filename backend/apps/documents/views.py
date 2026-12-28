@@ -11,6 +11,7 @@ from config.exceptions import Conflict
 from config.pagination import StandardResultsSetPagination
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Q
+from django.http import Http404, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -455,13 +456,31 @@ class CollectionDesignResetView(APIView):
         return Response(CollectionSerializer(collection).data)
 
 
+def _storage_settings() -> dict:
+    """Configuración S3 canónica con compatibilidad para nombres históricos S3_*."""
+    return {
+        "endpoint_url": os.getenv("AWS_ENDPOINT_URL_S3") or os.getenv("S3_ENDPOINT_URL") or "",
+        "region": os.getenv("AWS_REGION") or os.getenv("S3_REGION") or "us-east-2",
+        "access_key_id": os.getenv("AWS_ACCESS_KEY_ID") or os.getenv("S3_ACCESS_KEY_ID") or "",
+        "secret_access_key": os.getenv("AWS_SECRET_ACCESS_KEY")
+        or os.getenv("S3_SECRET_ACCESS_KEY")
+        or "",
+        "bucket": os.getenv("S3_BUCKET") or "coopedocs-covers",
+    }
+
+
+def _storage_configured() -> bool:
+    return bool(_storage_settings()["endpoint_url"])
+
+
 def _storage_client():
+    storage = _storage_settings()
     return boto3.client(
         "s3",
-        endpoint_url=os.getenv("AWS_ENDPOINT_URL_S3"),
-        region_name=os.getenv("AWS_REGION", "us-east-2"),
-        aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-        aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
+        endpoint_url=storage["endpoint_url"] or None,
+        region_name=storage["region"],
+        aws_access_key_id=storage["access_key_id"] or None,
+        aws_secret_access_key=storage["secret_access_key"] or None,
         config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
     )
 
@@ -479,14 +498,14 @@ class CoverUploadView(APIView):
         serializer = CoverUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        bucket = os.getenv("S3_BUCKET", "coopedocs-covers")
+        bucket = _storage_settings()["bucket"]
         extension = {
             "image/jpeg": "jpg",
             "image/png": "png",
             "image/webp": "webp",
         }[data["mime_type"]]
         storage_key = f"documents/{document.id}/cover-{uuid.uuid4().hex}.{extension}"
-        if not os.getenv("AWS_ENDPOINT_URL_S3"):
+        if not _storage_configured():
             raise ValidationError(
                 {"storage": ["Neon Object Storage no está configurado en este entorno."]}
             )
@@ -525,42 +544,27 @@ class CoverReadView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=["assets"], responses={200: dict})
-    def post(self, request, document_id):
+    def _read(self, request, document_id):
         document = get_object_or_404(
             accessible_documents(request.user),
             id=document_id,
         )
-        asset = (
-            Document.objects.filter(
-                id=document_id,
-            )
-            .values_list("id", flat=True)
-            .first()
-        )
-        if asset is None:
-            raise PermissionDenied("No tienes acceso a este documento.")
         cover = document.assets.filter(status=AssetStatus.READY).order_by("-created_at").first()
         if cover is None:
-            return Response(
-                {"coverUrl": None},
-                status=200,
-            )
-        client = _storage_client()
-        url = client.generate_presigned_url(
-            "get_object",
-            Params={
-                "Bucket": os.getenv("S3_BUCKET", "coopedocs-covers"),
-                "Key": cover.storage_key,
-            },
-            ExpiresIn=900,
-        )
+            return Response({"coverUrl": None}, status=200)
         return Response(
             {
-                "coverUrl": url,
+                "coverUrl": f"/api/v1/assets/{cover.id}/content/",
+                "assetId": str(cover.id),
                 "altText": cover.alt_text,
-                "expiresIn": 900,
             }
         )
+
+    def get(self, request, document_id):
+        return self._read(request, document_id)
+
+    def post(self, request, document_id):
+        return self._read(request, document_id)
 
 
 class DocumentImageUploadView(APIView):
@@ -573,12 +577,12 @@ class DocumentImageUploadView(APIView):
         serializer = CoverUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        bucket = os.getenv("S3_BUCKET", "coopedocs-covers")
+        bucket = _storage_settings()["bucket"]
         extension = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[
             data["mime_type"]
         ]
         storage_key = f"documents/{document.id}/images/{uuid.uuid4().hex}.{extension}"
-        if not os.getenv("AWS_ENDPOINT_URL_S3"):
+        if not _storage_configured():
             raise ValidationError(
                 {"storage": ["Neon Object Storage no está configurado en este entorno."]}
             )
@@ -622,22 +626,48 @@ class AssetReadUrlView(APIView):
             id=asset_id,
             status=AssetStatus.READY,
         )
-        # acceso por documento
         get_object_or_404(accessible_documents(request.user), id=asset.document_id)
-        if not os.getenv("AWS_ENDPOINT_URL_S3"):
+        return Response(
+            {
+                "url": f"/api/v1/assets/{asset.id}/content/",
+                "altText": asset.alt_text,
+            }
+        )
+
+
+class AssetContentView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, asset_id):
+        asset = get_object_or_404(
+            Asset.objects.select_related("document"),
+            id=asset_id,
+            status=AssetStatus.READY,
+        )
+        get_object_or_404(accessible_documents(request.user), id=asset.document_id)
+        if not _storage_configured():
             raise ValidationError(
-                {"storage": ["Neon Object Storage no está configurado en este entorno."]}
+                {"storage": ["El almacenamiento de imágenes no está configurado."]}
             )
         client = _storage_client()
-        url = client.generate_presigned_url(
-            "get_object",
-            Params={
-                "Bucket": os.getenv("S3_BUCKET", "coopedocs-covers"),
-                "Key": asset.storage_key,
-            },
-            ExpiresIn=900,
+        try:
+            stored = client.get_object(
+                Bucket=_storage_settings()["bucket"],
+                Key=asset.storage_key,
+            )
+        except Exception as exc:
+            raise Http404("Archivo no disponible.") from exc
+        body = stored.get("Body")
+        if body is None:
+            raise Http404("Archivo no disponible.")
+        response = StreamingHttpResponse(
+            body.iter_chunks(chunk_size=64 * 1024),
+            content_type=asset.mime_type or "application/octet-stream",
         )
-        return Response({"url": url, "altText": asset.alt_text, "expiresIn": 900})
+        response["Content-Disposition"] = "inline"
+        response["Cache-Control"] = "private, max-age=300"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
 
 class AssetConfirmView(APIView):
@@ -647,14 +677,14 @@ class AssetConfirmView(APIView):
     def post(self, request, asset_id):
         asset = get_object_or_404(Asset, id=asset_id)
         require_editor(request.user, asset.workspace_id)
-        if not os.getenv("AWS_ENDPOINT_URL_S3"):
+        if not _storage_configured():
             raise ValidationError(
                 {"storage": ["Neon Object Storage no está configurado en este entorno."]}
             )
         client = _storage_client()
         try:
             metadata = client.head_object(
-                Bucket=os.getenv("S3_BUCKET", "coopedocs-covers"),
+                Bucket=_storage_settings()["bucket"],
                 Key=asset.storage_key,
             )
         except Exception as exc:

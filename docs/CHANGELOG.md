@@ -1,5 +1,24 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-12-28 - Fase 1: Confianza y consistencia
+
+### Corregido / Cambiado
+- **Imágenes cloud:** proxy autenticado `GET /api/v1/assets/<id>/content/`; las URLs guardadas en Yjs ya no expiran (se eliminan las URLs S3 firmadas de 900s).
+- **Portadas:** lectura `GET/POST /api/v1/documents/<id>/cover/` con URL proxy y vista previa en el editor.
+- **Importación invitado→cuenta:** envío de `plainText` extraído de Yjs y persistencia en la proyección; búsqueda y exportación incluyen el cuerpo.
+- **Correo:** cambio de correo y recuperación de contraseña dejan de silenciar fallos SMTP y responden 503 con mensaje claro.
+- **Configuración:** helpers S3 canónicos (`AWS_*` con alias `S3_*`), `.env.example` y `render.yaml` completos; comando `purge_expired` para papelera/actividad.
+- **UX:** ErrorBoundary global; buscador/reemplazo inline seguro en editor (sin prompts ni reemplazo sobre HTML crudo); toasts también en DocumentTools; ConfirmDialog/CommandPalette con focus trap; AppShell en AdminPanel, InvitationResponse y CollectionDesigner; roles/estados/verbos traducidos.
+- **Repo/CI:** `frontend/test-results/` ignorado y archivo `.last-run.json` destrackeado; CI ejecuta `pytest --ds=config.settings_e2e`; README/docs actualizados.
+
+### Validación
+- Backend: `ruff check`/`ruff format --check` OK; `pytest --ds=config.settings_e2e -q` => **132 passed**.
+- Frontend: `typecheck`, `lint`, `vitest` (**8 passed**), `build` OK.
+- Playwright E2E: **10/10 passed**.
+
+### Pendiente
+- Fase 2 (plantillas 2.0/editor), Fase 3 (llegada) y Fase B (deploy real).
+
 ## [Sin publicar] - 2026-12-28 - Plan UX/UI P0/P1/P2
 
 ### Añadido / Cambiado

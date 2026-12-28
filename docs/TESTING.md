@@ -1,13 +1,14 @@
 # Coope Docs — Pruebas
 
-## Estado actual (2026-12-26)
+## Estado actual (2026-12-28)
 
-- Backend (SQLite e2e): **suite completa en verde** (`pytest --ds=config.settings_e2e -q --tb=no`).
-- Frontend: **lint + typecheck + tests + build en verde**.
-- Colaboración: **tests en verde**.
-- Playwright E2E: **2/2 en verde** (`frontend`, Chromium).
+- Backend (SQLite e2e): **132 tests en verde** (`pytest --ds=config.settings_e2e -q`).
+- Frontend: **typecheck + lint + 8 tests (2 archivos) + build en verde**.
+- Colaboraci�n: tests en verde.
+- Playwright E2E: **10/10 en verde** (`frontend`, Chromium).
+- CI ejecuta tests backend (`pytest --ds=config.settings_e2e`), frontend y collaboration.
 
-> Nota: la configuración E2E actual levanta backend con `backend/run_e2e.bat`, que **elimina y recrea** `backend/e2e.sqlite3`.
+> Nota: la configuraci�n E2E levanta backend con `backend/run_e2e.bat`, que recrea `backend/e2e_test.sqlite3`.
 
 ## Comandos
 

@@ -16,13 +16,33 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-async function readGuestDocState(documentId: string): Promise<string> {
+function extractXmlText(node: Y.XmlFragment | Y.XmlElement): string {
+  const parts: string[] = [];
+  for (const child of node.toArray()) {
+    if (child instanceof Y.XmlText) {
+      parts.push(child.toString());
+    } else if (child instanceof Y.XmlElement) {
+      const inner = extractXmlText(child);
+      const blockNames = new Set(['paragraph', 'heading', 'listItem', 'blockquote', 'codeBlock', 'horizontalRule']);
+      parts.push(blockNames.has(child.nodeName) ? `${inner}\n` : inner);
+    }
+  }
+  return parts.join('');
+}
+
+async function readGuestDocState(documentId: string): Promise<{ yjsState: string; plainText: string }> {
   const ydoc = new Y.Doc();
   const persistence = new IndexeddbPersistence(`coopedocs.guest.${documentId}`, ydoc);
   try {
     await persistence.whenSynced;
     const update = Y.encodeStateAsUpdate(ydoc);
-    return bytesToBase64(update);
+    let plainText = '';
+    try {
+      plainText = extractXmlText(ydoc.getXmlFragment('body')).replace(/\n{3,}/g, '\n\n').trim();
+    } catch {
+      plainText = '';
+    }
+    return { yjsState: bytesToBase64(update), plainText };
   } finally {
     await persistence.destroy();
     ydoc.destroy();
@@ -53,7 +73,7 @@ export async function importGuestDocuments(
       continue;
     }
     try {
-      const yjsState = await readGuestDocState(document.id);
+      const { yjsState, plainText } = await readGuestDocState(document.id);
       const response = await fetch('/api/v1/documents/import/', {
         method: 'POST',
         credentials: 'include',
@@ -65,6 +85,7 @@ export async function importGuestDocuments(
         body: JSON.stringify({
           yjsState,
           title: document.title || 'Documento sin título',
+          plainText,
           collectionId: target.collectionId,
           workspaceId: target.workspaceId,
         }),

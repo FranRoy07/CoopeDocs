@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from 'react';
 import { apiRequest } from '../../lib/api';
+import AppShell from '../../components/AppShell';
 
 interface AdminUser { id: string; email: string; name: string; isActive: boolean; isStaff: boolean; dateJoined: string; }
 interface AdminLog { id: string; createdAt: string; user: string | null; userName: string | null; verb: string; targetType: string; targetId: string; workspaceId: string; success: boolean; }
@@ -65,12 +66,10 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-6xl px-4 py-6 sm:px-6">
-      <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
+    <AppShell onHome={onClose} maxWidth="6xl" subtitle="Administración" actions={<button type="button" onClick={onClose} className="btn-ghost btn-sm">Volver al panel</button>}>
       <div className="mb-6 flex items-center justify-between gap-4">
         <div>
-          <button type="button" onClick={onClose} className="btn-ghost btn-sm">← Volver al panel</button>
-          <h1 className="mt-2 text-2xl font-semibold">Panel de administración</h1>
+          <h1 className="text-2xl font-semibold">Panel de administración</h1>
         </div>
       </div>
       {msg ? <p role="status" className="mb-4 text-sm text-slate-300">{msg}</p> : null}
@@ -160,6 +159,6 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
           <button type="button" onClick={() => void loadHealth()} className="mt-4 rounded border border-slate-700 px-3 py-2 text-sm">Actualizar salud</button>
         </div>
       </section>
-    </main>
+    </AppShell>
   );
 }

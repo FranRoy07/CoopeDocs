@@ -10,7 +10,7 @@ interface AppShellProps {
   actions?: ReactNode;
   nav?: ReactNode;
   children: ReactNode;
-  maxWidth?: '3xl' | '5xl';
+  maxWidth?: '3xl' | '5xl' | '6xl';
   footer?: boolean;
 }
 
@@ -29,7 +29,7 @@ export default function AppShell({
     <div className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-100">
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
 
-      <div className={(maxWidth === '3xl' ? 'max-w-3xl' : 'max-w-5xl') + ' relative mx-auto flex min-h-screen w-full flex-col px-5 py-6 sm:px-6 sm:py-8'}>
+      <div className={(maxWidth === '3xl' ? 'max-w-3xl' : maxWidth === '6xl' ? 'max-w-6xl' : 'max-w-5xl') + ' relative mx-auto flex min-h-screen w-full flex-col px-5 py-6 sm:px-6 sm:py-8'}>
         <header className="no-print flex flex-wrap items-center justify-between gap-3">
           <button type="button" onClick={onHome} className="flex items-center gap-3 text-left" aria-label={homeLabel}>
             <BrandMark size={40} />

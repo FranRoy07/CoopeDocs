@@ -48,6 +48,7 @@ function DocumentEditor({
   const titleText = useMemo(() => ydoc.getText('title'), [ydoc]);
   const seededRef = useRef(false);
   const [moreToolsOpen, setMoreToolsOpen] = useState(false);
+  const { showToast } = useToast();
 
   useEffect(() => {
     if (!titleText.toString()) titleText.insert(0, title);
@@ -114,11 +115,11 @@ function DocumentEditor({
       const file = input.files?.[0];
       if (!file) return;
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-        window.alert('Formato no admitido. Usa JPG, PNG o WebP.');
+        showToast('Formato no admitido. Usa JPG, PNG o WebP.', 'error');
         return;
       }
       if (file.size > 2 * 1024 * 1024) {
-        window.alert('Imagen demasiado grande para modo invitado (máx 2 MB).');
+        showToast('Imagen demasiado grande para modo invitado (máx. 2 MB).', 'error');
         return;
       }
       const reader = new FileReader();

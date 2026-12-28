@@ -29,3 +29,5 @@ collaboration/coverage/
 *.tsbuildinfo
 npm-debug.log*
 .neon
+frontend/test-results/
+frontend/playwright-report/

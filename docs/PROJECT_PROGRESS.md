@@ -132,6 +132,17 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
 - **Validacion:** backend ruff/format OK + pytest **127 passed**; frontend typecheck/lint/test **8 passed** + build OK; Playwright E2E **10/10 passed** (incluye colaboracion real y nuevo flujo UX).
 - **Fase B (deploy/demo) sigue pendiente**, sin iniciar.
 
+## Fase 1 - Inmediata: Confianza y consistencia (2026-12-28, local)
+
+- **Imágenes cloud persistentes:** nuevo proxy autenticado `GET /api/v1/assets/<id>/content/`; `AssetReadUrlView` y portadas devuelven URLs estables (sin URLs S3 firmadas dentro de Yjs).
+- **Portadas visibles:** `GET/POST /api/v1/documents/<id>/cover/` devuelve URL proxy; el editor la carga y muestra.
+- **Importación completa:** el cliente extrae `plainText` del documento Yjs y el backend lo guarda en `DocumentProjection`; búsqueda/exportación ven el cuerpo importado.
+- **Configuración y correo:** helpers S3 canónicos con alias legacy, `.env.example` y `render.yaml` actualizados; cambio de correo/recuperación devuelven 503 si falla SMTP; comando `purge_expired` para papelera/actividad vencida.
+- **UX/estabilidad:** ErrorBoundary global, sin `alert/prompt/confirm` nativos; buscador/reemplazo inline seguro en edición; toasts en DocumentTools; ConfirmDialog con focus trap; AdminPanel/InvitationResponse/CollectionDesigner con AppShell; roles/estados/verbos traducidos.
+- **Repo/CI/docs:** `frontend/test-results` ignorado y destrackeado; CI ejecuta pytest backend; README/ARCHITECTURE/TESTING/SECURITY actualizados.
+- **Validación:** backend ruff/format OK + **132 tests**; frontend typecheck/lint/**8 tests**/build OK; Playwright E2E **10/10** OK.
+- **Fase B sigue pendiente** (no iniciada).
+
 ## Pendientes principales
 
 1. **Reejecutar Playwright E2E completo** (`mvp.spec.ts`/`fase2.spec.ts`) en entorno de pruebas; `fase2.spec.ts` colaboración real sigue flaky localmente.

@@ -2,9 +2,9 @@
 
 Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en colaboración real, persistencia en base de datos y trabajo offline.
 
-> **Estado actual (2026-12-26):** implementado localmente hasta **Etapa 17 (pulido UI/mobile)**, incluyendo ajustes de Etapas 11-14 (importación, búsqueda avanzada, exportación parcial, accesibilidad) y Etapa 16 (panel admin).  
-> **Validado localmente en esta sesión:** backend `pytest --ds=config.settings_e2e -q` en verde, frontend `lint + test + build` en verde, colaboración `test` en verde, Playwright E2E `2/2` en verde.  
-> **Pendiente:** exportación PDF/DOCX, validación PostgreSQL/Neon real de cambios recientes, ampliar E2E, deploy/demo y commit/push de cambios locales.
+> **Estado actual (2026-12-28):** Fase A y Fase 1 del plan maestro ejecutadas localmente (calidad, imágenes estables, portadas, importación, configuración, CI y consistencia visual).  
+> **Validado localmente:** backend `132 passed` + `ruff` OK; frontend `typecheck`, `lint`, `8 tests` y `build` OK; Playwright E2E `10/10` OK.  
+> **Pendiente:** Fase 2 (plantillas 2.0/editor), Fase 3 (llegada) y **Fase B** (despliegue/demo con Neon, storage, email real y monitoreo).
 
 ## Fuente de verdad documental
 
@@ -15,18 +15,18 @@ Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en col
 
 ## Qué incluye hoy (implementado)
 
-- **Cuentas y acceso:** registro, login, logout, sesión, CSRF.
+- **Cuentas y acceso:** registro, login, logout, sesión, CSRF, recuperación de contraseña, cambio de contraseña y cambio de correo con token.
 - **Workspaces y permisos:** workspaces, membresías, roles, invitaciones y control de acceso.
-- **Documentos y colecciones:** CRUD, colecciones, metadatos, plantillas (incluye recetas/wiki según implementación actual).
+- **Documentos y colecciones:** CRUD, colecciones, 16 plantillas con estructura inicial (receta con ingredientes/pasos, wiki con atributos/relaciones y 14 plantillas más), diseño de colección configurable.
 - **Editor local/cloud:** editor TipTap + Yjs, persistencia local (IndexedDB), modo invitado.
 - **Modo invitado + importación:** documentos locales invitado e importación a cuenta (flujo de registro/importación).
 - **Colaboración:** JWT de colaboración, sincronización realtime (Hocuspocus/Yjs), persistencia y restauración de estado.
 - **Comentarios e historial:** comentarios/hilos y snapshots/restauración (Etapa 7).
 - **Búsqueda avanzada:** filtros, resaltado, orden, paginación / cargar más.
 - **Papelera y actividad:** borrado lógico, restauración, purga, registro de actividad.
-- **Exportación (parcial):** Markdown/HTML/TXT/JSON. **PDF/DOCX pendiente**.
+- **Exportación:** Markdown/HTML/TXT/JSON/PDF/DOCX (texto/título) e impresión solo del documento.
 - **Panel de administración (staff):** gestión básica de usuarios, logs (con export CSV), config y health.
-- **UI/UX:** mejoras de accesibilidad (foco visible, skip links, landmarks/ARIA, alto contraste), responsividad y pulido visual (paleta gris + verde apagado, botones con estados).
+- **UI/UX:** AppShell compartido, 16 temas, accesibilidad base, responsividad, toasts/confirmaciones, perfil con avatar local e iniciales, dashboard por secciones y onboarding descartable.
 
 ## Estructura del repositorio
 
@@ -128,10 +128,11 @@ npx playwright test --reporter=list
 
 ## Notas y limitaciones actuales
 
-- **PDF/DOCX**: pendiente (exportación actual: MD/HTML/TXT/JSON).
-- **Neon/PostgreSQL real**: pendiente validar migraciones/cambios recientes en entorno Neon real.
-- **E2E**: cobertura básica (2 tests). Falta ampliar escenarios.
-- **Deploy/demo**: pendiente.
+- **Fase B (deploy/demo):** pendiente; requiere Neon real, storage S3/Neon Object Storage, SMTP real, Redis, proxy `/api` del frontend y `COLLAB_PUBLIC_URL`.
+- **Exportación PDF/DOCX:** incluye título y texto plano; la exportación rica con campos estructurados/imágenes está planificada en Fase 2.
+- **Imágenes cloud/portadas:** requieren storage configurado; las URLs de assets ya son estables vía proxy autenticado.
+- **E2E:** 10 escenarios Playwright en verde localmente; falta integrarlos como gate de CI en Fase B.
+- **Documentación:** `ERS-CoopeDocs.md` queda como especificación histórica local; el estado operativo está en `docs/PROJECT_PROGRESS.md`.
 - **Documentación**: esta etapa actualiza la documentación; seguir revisando coherencia al cerrar pendientes.
 
 ## Seguridad / operación (resumen)

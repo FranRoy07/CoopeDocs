@@ -5,6 +5,7 @@ import type { CollectionDesign, TemplateSpec } from '../designer/designerModel';
 import { apiRequest } from '../../lib/api';
 import { getPendingGuestDocuments } from '../../lib/importGuestDocuments';
 import { TEMPLATE_CARDS, recordRecentTemplate } from '../../lib/templateCatalog';
+import { invitationStatusLabel, roleLabel } from '../../lib/labels';
 import { goBackOr, navigateTo } from '../../lib/navigation';
 import {
   loadFavoriteDocumentIds,
@@ -1152,7 +1153,7 @@ export default function WorkspaceDashboard({
                   <h2 className="mt-1 text-2xl font-semibold">{workspace?.name ?? 'Tus documentos'}</h2>
                   <p className="mt-1 text-sm text-slate-400">Crea, abre y organiza los documentos del espacio seleccionado.</p>
                 </div>
-                {workspace ? <span className="rounded-full border border-slate-700 px-2 py-0.5 text-xs text-slate-400">Rol: {workspace.role}</span> : null}
+                {workspace ? <span className="rounded-full border border-slate-700 px-2 py-0.5 text-xs text-slate-400">Rol: {roleLabel(workspace.role)}</span> : null}
               </div>
               <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
                 <input
@@ -1402,7 +1403,7 @@ export default function WorkspaceDashboard({
                     <ul className="mt-4 space-y-2">
                       {invitations.map((invitation) => (
                         <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                          <span>{invitation.email} <span aria-hidden="true">·</span> {invitation.role} <span aria-hidden="true">·</span> {invitation.status}</span>
+                          <span>{invitation.email} <span aria-hidden="true">·</span> {roleLabel(invitation.role)} <span aria-hidden="true">·</span> {invitationStatusLabel(invitation.status)}</span>
                           {invitation.status === 'pending' ? (
                             <button type="button" onClick={() => setConfirmDialog({ title: '¿Revocar invitación?', message: `Se cancelará la invitación para ${invitation.email}.`, confirmLabel: 'Revocar', destructive: true, onConfirm: () => { setConfirmDialog(null); void revokeInvitation(invitation.id); } })} className="text-xs text-rose-300">Revocar</button>
                           ) : null}

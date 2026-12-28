@@ -61,6 +61,7 @@ export default function CloudEditor({
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   const [readOnly, setReadOnly] = useState(false);
   const [guidedMode, setGuidedMode] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [coverStatus, setCoverStatus] = useState('');
   const [role, setRole] = useState('viewer');
   const [contentEpoch, setContentEpoch] = useState(1);
@@ -359,7 +360,7 @@ export default function CloudEditor({
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+    <main id="main-content" tabIndex={-1} className={"mx-auto min-h-screen w-full px-4 py-6 sm:px-6 sm:py-8 " + (focusMode ? "max-w-4xl" : "max-w-5xl")}>
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
@@ -373,7 +374,9 @@ export default function CloudEditor({
             {workspaceName || 'Espacio'} <span aria-hidden="true">›</span> {collectionName || 'Colección'} <span aria-hidden="true">›</span> <span className="text-slate-200">{title || 'Sin título'}</span>
           </p>
         </div>
-        <span className="text-xs text-slate-400 sm:text-right" role="status" aria-live="polite">
+        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-0">
+          <button type="button" className="btn-ghost btn-sm" onClick={() => setFocusMode((v) => !v)}>{focusMode ? 'Salir de enfoque' : 'Modo enfoque'}</button>
+          <span className="text-xs text-slate-400 sm:text-right" role="status" aria-live="polite">
           {status === 'conflict'
             ? 'Restauración pendiente'
             : status === 'cloud'
@@ -384,6 +387,7 @@ export default function CloudEditor({
                 ? 'Error al guardar / conectar'
                 : 'Cargando…'}
         </span>
+        </div>
       </header>
       {status === 'conflict' ? (
         <section className="mb-5 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4">
@@ -459,20 +463,22 @@ export default function CloudEditor({
           )}
         </div>
       ) : null}
-      <DocumentTools
-        documentId={documentId}
-        currentUserId={currentUserId}
-        role={role}
-        contentEpoch={contentEpoch}
-        commentsRevision={commentsRevision}
-        title={title}
-        workspaceName={workspaceName}
-        collectionName={collectionName}
-        workspaceId={workspaceId}
-        editor={editor}
-        onRestore={setContentEpoch}
-        onOpenWorkspace={onClose}
-      />
+      {!focusMode ? (
+        <DocumentTools
+          documentId={documentId}
+          currentUserId={currentUserId}
+          role={role}
+          contentEpoch={contentEpoch}
+          commentsRevision={commentsRevision}
+          title={title}
+          workspaceName={workspaceName}
+          collectionName={collectionName}
+          workspaceId={workspaceId}
+          editor={editor}
+          onRestore={setContentEpoch}
+          onOpenWorkspace={onClose}
+        />
+      ) : null}
     </main>
   );
 }

@@ -667,24 +667,24 @@ class DocumentDuplicateView(APIView):
                     content_epoch=1,
                 )
             if source_projection is not None:
-                DocumentProjection.objects.create(
+                DocumentProjection.objects.update_or_create(
                     document=copy,
-                    data=source_projection.data,
-                    text=source_projection.text,
-                    revision=source_projection.revision,
-                    content_epoch=1,
+                    defaults={
+                        "data": source_projection.data,
+                        "plain_text": source_projection.plain_text,
+                        "categories": source_projection.categories,
+                        "source_revision": source_projection.source_revision,
+                    },
                 )
             record_activity(
-                workspace_id=document.workspace_id,
-                actor_id=request.user.id,
-                verb="document.duplicated",
+                workspace=document.workspace,
+                actor=request.user,
+                verb="document.created",
                 target_type="document",
                 target_id=copy.id,
-                metadata={
-                    "document_title": copy.title,
-                    "source_document_id": str(document.id),
-                    "source_title": document.title,
-                },
+                document_title=copy.title,
+                source_document_id=str(document.id),
+                source_title=document.title,
             )
         return Response(
             {

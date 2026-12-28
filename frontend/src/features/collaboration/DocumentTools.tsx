@@ -502,7 +502,7 @@ export default function DocumentTools({
           <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().unsetAllMarks().clearNodes().run()}>Limpiar formato</button>
           <button type="button" className="btn-ghost btn-sm" onClick={() => { const q = window.prompt('Buscar en el documento:'); if (q) (window as unknown as { find?: (s: string) => boolean }).find?.(q); }}>Buscar</button>
         </div>
-        <p className="mt-3 text-xs text-slate-400">Atajos: Ctrl+Z deshacer, Ctrl+Y rehacer, Ctrl+A seleccionar todo, Ctrl+F buscar en el navegador.</p>
+        <p className="mt-3 text-xs text-slate-400">Atajos: Ctrl+Z deshacer, Ctrl+Y rehacer, Ctrl+A seleccionar todo, Ctrl+F buscar, Ctrl+Shift+V pegar sin formato.</p>
       </section>
 
       <section className={tab === 'view' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>

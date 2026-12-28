@@ -14,11 +14,14 @@ import {
   updateGuestDocument,
   type GuestDocumentIndex,
 } from '../../lib/guestDocuments';
+import { getTemplateSeed } from '../../lib/templateSeed';
+import RecipeFields from '../templates/RecipeFields';
 import { TEMPLATE_CARDS } from '../../lib/templateCatalog';
 import ThemePicker from '../theme/ThemePicker';
 
 interface DocumentEditorProps {
   title: string;
+  templateKey?: string;
   onTitleObserved: (title: string) => void;
   onStatusChange: (status: 'local' | 'synced') => void;
   persistence: IndexeddbPersistence;
@@ -27,11 +30,13 @@ interface DocumentEditorProps {
 
 function DocumentEditor({
   title,
+  templateKey,
+  synced,
   onTitleObserved,
   onStatusChange,
   persistence,
   ydoc,
-}: DocumentEditorProps) {
+}: DocumentEditorProps & { synced: boolean }) {
   const titleText = useMemo(() => ydoc.getText('title'), [ydoc]);
   const body = useMemo(() => ydoc.getXmlFragment('body'), [ydoc]);
 
@@ -74,6 +79,45 @@ function DocumentEditor({
   useEffect(() => {
     void body.length;
   }, [body]);
+
+  useEffect(() => {
+    if (!editor || !synced) return;
+    const seed = getTemplateSeed(templateKey);
+    const isEmpty = editor.isEmpty && editor.getText().trim().length === 0;
+    const fields = ydoc.getMap<unknown>('fields');
+    const ingredients = ydoc.getMap<Y.Map<unknown>>('ingredients');
+    const steps = ydoc.getMap<Y.Map<unknown>>('steps');
+    const categories = ydoc.getMap<boolean>('categories');
+    const hasStructured = fields.size > 0 || ingredients.size > 0 || steps.size > 0 || categories.size > 0;
+    if (!isEmpty || hasStructured || templateKey === 'free' || !templateKey) return;
+    editor.commands.setContent(seed.bodyHtml);
+    if (seed.fields) {
+      Object.entries(seed.fields).forEach(([k, v]) => fields.set(k, v as never));
+    }
+    if (seed.categories) {
+      seed.categories.forEach((c) => categories.set(c, true));
+    }
+    if (seed.ingredients) {
+      seed.ingredients.forEach((ing, i) => {
+        const m = new Y.Map<unknown>();
+        m.set('order', String(i));
+        m.set('amount', ing.amount ?? 0);
+        m.set('unit', ing.unit ?? '');
+        m.set('name', ing.name);
+        m.set('note', ing.note ?? '');
+        ingredients.set(`ing-${i}`, m);
+      });
+    }
+    if (seed.steps) {
+      seed.steps.forEach((st, i) => {
+        const m = new Y.Map<unknown>();
+        m.set('order', String(i));
+        m.set('body', st.body);
+        m.set('duration', st.duration ?? 0);
+        steps.set(`step-${i}`, m);
+      });
+    }
+  }, [editor, templateKey, ydoc, synced]);
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/60">
@@ -149,13 +193,22 @@ export default function GuestEditor({
         className="mb-4 w-full border-0 bg-transparent text-4xl font-semibold outline-none"
       />
       {synced ? (
-        <DocumentEditor
-          title={title}
-          onTitleObserved={handleTitleObserved}
-          onStatusChange={() => setSynced(true)}
-          persistence={persistence}
-          ydoc={ydoc}
-        />
+        <>
+          <DocumentEditor
+            title={title}
+            templateKey={document.templateKey}
+            synced={synced}
+            onTitleObserved={handleTitleObserved}
+            onStatusChange={() => setSynced(true)}
+            persistence={persistence}
+            ydoc={ydoc}
+          />
+          {document.templateKey === 'cooking' ? (
+            <div className="mt-6">
+              <RecipeFields ydoc={ydoc} readOnly={false} />
+            </div>
+          ) : null}
+        </>
       ) : (
         <div className="rounded-2xl border border-slate-800 p-8 text-slate-400">
           Cargando IndexedDB...
@@ -179,7 +232,7 @@ export function GuestWorkspace({
 
   const createDocument = (templateKey = selectedTemplate) => {
     const card = TEMPLATE_CARDS.find((item) => item.key === templateKey);
-    const document = createGuestDocument(card?.sampleTitle ?? 'Documento sin título');
+    const document = createGuestDocument(card?.sampleTitle ?? 'Documento sin título', templateKey);
     setDocuments(listGuestDocuments());
     onOpen(document);
   };

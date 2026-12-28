@@ -7,6 +7,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useRef, useState } from 'react';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
+import { getTemplateSeed } from '../../lib/templateSeed';
 import DocumentTools from './DocumentTools';
 import RecipeFields from '../templates/RecipeFields';
 import WikiFields from '../templates/WikiFields';
@@ -62,6 +63,7 @@ export default function CloudEditor({
   const [readOnly, setReadOnly] = useState(false);
   const [guidedMode, setGuidedMode] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const seededRef = useRef(false);
   const [coverStatus, setCoverStatus] = useState('');
   const [role, setRole] = useState('viewer');
   const [contentEpoch, setContentEpoch] = useState(1);
@@ -351,6 +353,46 @@ export default function CloudEditor({
       );
     }
   };
+
+  useEffect(() => {
+    if (!editor || status !== 'cloud' || seededRef.current) return;
+    const seed = getTemplateSeed(templateKey);
+    const isEmpty = editor.isEmpty && editor.getText().trim().length === 0;
+    const fields = ydoc.getMap<unknown>('fields');
+    const ingredients = ydoc.getMap<Y.Map<unknown>>('ingredients');
+    const steps = ydoc.getMap<Y.Map<unknown>>('steps');
+    const categories = ydoc.getMap<boolean>('categories');
+    const hasStructured = fields.size > 0 || ingredients.size > 0 || steps.size > 0 || categories.size > 0;
+    if (!isEmpty || hasStructured || !templateKey || templateKey === 'free') return;
+    seededRef.current = true;
+    editor.commands.setContent(seed.bodyHtml);
+    if (seed.fields) {
+      Object.entries(seed.fields).forEach(([k, v]) => { if (fields.get(k) === undefined) fields.set(k, v as never); });
+    }
+    if (seed.categories) {
+      seed.categories.forEach((c: string) => { if (!categories.has(c)) categories.set(c, true); });
+    }
+    if (seed.ingredients && ingredients.size === 0) {
+      seed.ingredients.forEach((ing: { name: string; amount?: number; unit?: string; note?: string }, i: number) => {
+        const m = new Y.Map<unknown>();
+        m.set('order', String(i));
+        m.set('amount', ing.amount ?? 0);
+        m.set('unit', ing.unit ?? '');
+        m.set('name', ing.name);
+        m.set('note', ing.note ?? '');
+        ingredients.set(`ing-${i}`, m);
+      });
+    }
+    if (seed.steps && steps.size === 0) {
+      seed.steps.forEach((st: { body: string; duration?: number }, i: number) => {
+        const m = new Y.Map<unknown>();
+        m.set('order', String(i));
+        m.set('body', st.body);
+        m.set('duration', st.duration ?? 0);
+        steps.set(`step-${i}`, m);
+      });
+    }
+  }, [editor, status, templateKey, ydoc]);
 
   const discardLocalChanges = async () => {
     const persistence = persistenceRef.current;

@@ -3,6 +3,7 @@ export interface GuestDocumentIndex {
   title: string;
   updatedAt: string;
   imported?: boolean;
+  templateKey?: string;
 }
 
 const GUEST_INDEX_KEY = 'coopedocs.guest.documents.v1';
@@ -29,7 +30,7 @@ export function saveGuestDocumentIndex(documents: GuestDocumentIndex[]): void {
   localStorage.setItem(GUEST_INDEX_KEY, JSON.stringify(documents));
 }
 
-export function createGuestDocument(title = 'Documento sin título'): GuestDocumentIndex {
+export function createGuestDocument(title = 'Documento sin título', templateKey = 'free'): GuestDocumentIndex {
   const id =
     typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
@@ -40,6 +41,7 @@ export function createGuestDocument(title = 'Documento sin título'): GuestDocum
     id,
     title,
     updatedAt: new Date().toISOString(),
+    templateKey,
   };
   saveGuestDocumentIndex([document, ...listGuestDocuments()]);
   return document;

@@ -3,10 +3,15 @@ import uuid
 from config.authentication import enforce_csrf
 from config.collaboration import notify_collaboration
 from config.throttling import AuthRateThrottle
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.core import signing
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import send_mail
+from django.core.validators import validate_email
 from django.db import transaction
 from django.middleware.csrf import get_token, rotate_token
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import AuthenticationFailed, ValidationError
@@ -14,6 +19,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import User
 from apps.accounts.serializers import (
     AuthResponseSerializer,
     CsrfTokenSerializer,
@@ -106,7 +112,7 @@ class RegisterView(APIView):
                 (
                     f"Hola {user.name or user.email},\n\n"
                     "Tu cuenta en CoopeDocs fue creada correctamente.\n\n"
-                    "Ya podés empezar a crear y colaborar en tus documentos."
+                    "Ya puedes empezar a crear y colaborar en tus documentos."
                 ),
                 getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@coopedocs.local"),
                 [user.email],
@@ -219,6 +225,110 @@ class MeView(APIView):
         return Response({"user": UserSerializer(request.user).data})
 
 
+class PasswordChangeView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [AuthRateThrottle]
+
+    @extend_schema(tags=["auth"], request=None, responses={200: dict})
+    def post(self, request):
+        enforce_csrf(request)
+        current_password = str(request.data.get("current_password") or "")
+        new_password = str(request.data.get("new_password") or "")
+        user = request.user
+        if not user.check_password(current_password):
+            raise ValidationError({"current_password": ["La contraseña actual no es correcta."]})
+        try:
+            validate_account_password(
+                new_password,
+                name=user.name or "",
+                email=user.email or "",
+                user=user,
+            )
+        except DjangoValidationError as exc:
+            raise ValidationError({"new_password": list(exc.messages)}) from exc
+        if current_password == new_password:
+            raise ValidationError({"new_password": ["La nueva contraseña debe ser diferente."]})
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+        update_session_auth_hash(request, user)
+        return Response({"ok": True, "message": "Contraseña actualizada."})
+
+
+class EmailChangeRequestView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [AuthRateThrottle]
+
+    @extend_schema(tags=["auth"], request=None, responses={200: dict})
+    def post(self, request):
+        enforce_csrf(request)
+        new_email = str(request.data.get("new_email") or "").strip().lower()
+        password = str(request.data.get("password") or "")
+        user = request.user
+        if not user.check_password(password):
+            raise ValidationError({"password": ["La contraseña actual no es correcta."]})
+        try:
+            validate_email(new_email)
+        except DjangoValidationError as exc:
+            raise ValidationError({"new_email": ["Ingresa un correo válido."]}) from exc
+        if new_email == (user.email or "").lower():
+            raise ValidationError({"new_email": ["El nuevo correo debe ser diferente al actual."]})
+        if User.objects.filter(email__iexact=new_email).exclude(pk=user.pk).exists():
+            raise ValidationError({"new_email": ["Ya existe una cuenta con este correo."]})
+        token = signing.dumps(
+            {"uid": str(user.pk), "email": new_email},
+            salt="coopedocs-email-change",
+            compress=True,
+        )
+        from django.conf import settings
+
+        frontend = getattr(settings, "FRONTEND_URL", "http://localhost:5173").rstrip("/")
+        link = f"{frontend}/confirm-email/{token}/"
+        send_mail(
+            "Confirma tu nuevo correo - CoopeDocs",
+            "Para confirmar el cambio de correo en CoopeDocs abre este enlace:\n\n"
+            f"{link}\n\nEl enlace vence en 24 horas. Si no pediste esto, ignora este correo.",
+            getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@coopedocs.local"),
+            [new_email],
+            fail_silently=True,
+        )
+        return Response(
+            {
+                "ok": True,
+                "message": "Te enviamos un enlace de confirmación al nuevo correo.",
+            }
+        )
+
+
+class EmailChangeConfirmView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [AuthRateThrottle]
+
+    @extend_schema(tags=["auth"], request=None, responses={200: UserResponseSerializer})
+    def post(self, request):
+        enforce_csrf(request)
+        token = str(request.data.get("token") or "")
+        try:
+            payload = signing.loads(
+                token,
+                salt="coopedocs-email-change",
+                max_age=60 * 60 * 24,
+            )
+        except signing.BadSignature:
+            raise ValidationError({"token": ["El enlace es inválido o venció."]}) from None
+        user_id = payload.get("uid")
+        new_email = str(payload.get("email") or "").strip().lower()
+        if not user_id or not new_email:
+            raise ValidationError({"token": ["El enlace es inválido o venció."]})
+        user = User.objects.filter(pk=user_id, is_active=True).first()
+        if user is None:
+            raise ValidationError({"token": ["El enlace es inválido o venció."]})
+        if User.objects.filter(email__iexact=new_email).exclude(pk=user.pk).exists():
+            raise ValidationError({"email": ["Ya existe una cuenta con este correo."]})
+        user.email = new_email
+        user.save(update_fields=["email"])
+        return Response({"user": UserSerializer(user).data})
+
+
 class PasswordResetRequestView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [AuthRateThrottle]
@@ -232,8 +342,6 @@ class PasswordResetRequestView(APIView):
         from django.contrib.auth import get_user_model
         from django.contrib.auth.tokens import PasswordResetTokenGenerator
         from django.core.mail import send_mail
-        from django.utils.encoding import force_bytes
-        from django.utils.http import urlsafe_base64_encode
 
         User = get_user_model()
         user = User.objects.filter(email__iexact=email, is_active=True).first()
@@ -265,8 +373,6 @@ class PasswordResetConfirmView(APIView):
         password = request.data.get("password") or ""
         from django.contrib.auth import get_user_model
         from django.contrib.auth.tokens import PasswordResetTokenGenerator
-        from django.utils.encoding import force_str
-        from django.utils.http import urlsafe_base64_decode
 
         User = get_user_model()
         try:

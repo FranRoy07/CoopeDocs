@@ -22,8 +22,12 @@ import {
 } from '../../lib/templateSeed';
 import RecipeFields from '../templates/RecipeFields';
 import WikiFields from '../templates/WikiFields';
-import { TEMPLATE_CARDS, WIKI_TEMPLATE_KEYS } from '../../lib/templateCatalog';
-import ThemePicker from '../theme/ThemePicker';
+import { TEMPLATE_CARDS, WIKI_TEMPLATE_KEYS, recordRecentTemplate } from '../../lib/templateCatalog';
+import AppShell from '../../components/AppShell';
+import TemplateGallery from '../../components/TemplateGallery';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import OnboardingTip from '../../components/OnboardingTip';
+import { useToast } from '../../components/ToastProvider';
 
 interface DocumentEditorProps {
   title: string;
@@ -43,6 +47,7 @@ function DocumentEditor({
 }: DocumentEditorProps & { synced: boolean }) {
   const titleText = useMemo(() => ydoc.getText('title'), [ydoc]);
   const seededRef = useRef(false);
+  const [moreToolsOpen, setMoreToolsOpen] = useState(false);
 
   useEffect(() => {
     if (!titleText.toString()) titleText.insert(0, title);
@@ -201,24 +206,40 @@ function DocumentEditor({
 
   return (
     <div className="space-y-4">
-      <div className="no-print flex flex-wrap gap-2 rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
-        <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().undo().run()}>Deshacer</button>
-        <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().redo().run()}>Rehacer</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBold().run()}>Negrita</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleItalic().run()}>Cursiva</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBulletList().run()}>Lista</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleOrderedList().run()}>Lista numerada</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().setHorizontalRule().run()}>Separador</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => void insertImageFile()}>Insertar imagen local</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={shrinkSelectedImage} title="Seleccioná una imagen y achicala">Achicar imagen</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={enlargeSelectedImage} title="Seleccioná una imagen y agrandala">Agrandar imagen</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={resetSelectedImageSize} title="Seleccioná una imagen para restaurar su tamaño">Tamaño original</button>
+      <div className="no-print rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Panel del documento</p>
+        <div className="flex flex-wrap gap-2" role="toolbar" aria-label="Herramientas del documento">
+          <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().undo().run()}>Deshacer</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().redo().run()}>Rehacer</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBold().run()}>Negrita</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleItalic().run()}>Cursiva</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => void insertImageFile()}>Insertar imagen local</button>
+          <button
+            type="button"
+            className="btn-ghost btn-sm"
+            aria-expanded={moreToolsOpen}
+            aria-controls="guest-more-tools"
+            onClick={() => setMoreToolsOpen((value) => !value)}
+          >
+            Más herramientas {moreToolsOpen ? '▾' : '▸'}
+          </button>
+        </div>
+        {moreToolsOpen ? (
+          <div id="guest-more-tools" className="mt-2 flex flex-wrap gap-2 border-t border-slate-800 pt-2">
+            <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBulletList().run()}>Lista</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleOrderedList().run()}>Lista numerada</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().setHorizontalRule().run()}>Separador</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={shrinkSelectedImage} title="Selecciona una imagen y achícala">Achicar imagen</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={enlargeSelectedImage} title="Selecciona una imagen y agrándala">Agrandar imagen</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={resetSelectedImageSize} title="Selecciona una imagen para restaurar su tamaño">Tamaño original</button>
+          </div>
+        ) : null}
       </div>
       <input
         aria-label="Título del documento"
         value={title}
         onChange={(event) => onTitleChange(event.target.value)}
-        className="mb-4 w-full border-0 bg-transparent text-4xl font-semibold outline-none"
+        className="w-full border-0 bg-transparent text-3xl font-semibold outline-none sm:text-4xl"
       />
       <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/60">
         <EditorContent
@@ -227,7 +248,7 @@ function DocumentEditor({
         />
       </div>
       <p className="no-print text-xs text-slate-400">
-        Modo invitado: podés editar, insertar imágenes locales y achicarlas desde la barra o arrastrando el control de la imagen. Para descargar/exportar, creá una cuenta.
+        Modo invitado: puedes editar e insertar imágenes locales. Selecciona una imagen para achicarla o agrandarla desde “Más herramientas” o arrastrando el control.
       </p>
     </div>
   );
@@ -236,9 +257,17 @@ function DocumentEditor({
 export default function GuestEditor({
   document,
   onClose,
+  onHome,
+  onCreateAccount,
+  onLogin,
+  onDocuments,
 }: {
   document: GuestDocumentIndex;
   onClose: () => void;
+  onHome: () => void;
+  onCreateAccount: () => void;
+  onLogin: () => void;
+  onDocuments: () => void;
 }) {
   const ydoc = useMemo(() => new Y.Doc(), []);
   const [persistence] = useState(
@@ -294,20 +323,33 @@ export default function GuestEditor({
   );
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-8">
-      <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
-      <header className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={onClose} className="btn-ghost btn-sm shrink-0">
-          ← Volver
-        </button>
-        <div className="flex flex-wrap items-center gap-2">
-          <ThemePicker compact />
+    <AppShell
+      onHome={onHome}
+      subtitle="Editor invitado"
+      badge="Modo invitado"
+      actions={(
+        <>
           <span role="status" aria-live="polite" className="text-xs text-slate-400 sm:text-right">
-            {synced ? 'Guardado en este dispositivo' : 'Cargando documento local...'}
+            {synced ? 'Guardado en este dispositivo' : 'Cargando documento local…'}
           </span>
+          <button type="button" onClick={onClose} className="btn-ghost btn-sm">Volver</button>
+          <button type="button" onClick={onDocuments} className="btn-secondary btn-sm">Mis documentos</button>
+          <button type="button" onClick={onLogin} className="btn-secondary btn-sm">Iniciar sesión</button>
+          <button type="button" onClick={onCreateAccount} className="btn-primary btn-sm">Crear cuenta</button>
+        </>
+      )}
+    >
+      <OnboardingTip id="guest-editor" title="Tu documento se guarda solo en este navegador">
+        <p>Puedes crear una cuenta cuando quieras para guardarlo en la nube, exportarlo y colaborar. Tus documentos locales se pueden importar después.</p>
+      </OnboardingTip>
+      <div className="no-print mt-4 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-300">
+        <span>¿Quieres guardar en la nube, exportar o compartir?</span>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-primary btn-sm" onClick={onCreateAccount}>Crear cuenta y guardar</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={onLogin}>Ya tengo cuenta</button>
         </div>
-      </header>
-      <div className="document-print-area">
+      </div>
+      <div className="document-print-area mt-4">
         {synced ? (
           <>
             <DocumentEditor
@@ -329,108 +371,143 @@ export default function GuestEditor({
           </>
         ) : (
           <div className="rounded-2xl border border-slate-800 p-8 text-slate-400">
-            Cargando IndexedDB...
+            Cargando documento local…
           </div>
         )}
       </div>
-    </main>
+    </AppShell>
   );
 }
 
 export function GuestWorkspace({
   onOpen,
   onClose,
+  onCreateAccount,
+  onLogin,
   initialTemplate = 'free',
 }: {
   onOpen: (document: GuestDocumentIndex) => void;
   onClose: () => void;
+  onCreateAccount: () => void;
+  onLogin: () => void;
   initialTemplate?: string;
 }) {
   const [documents, setDocuments] = useState(() => listGuestDocuments());
   const [selectedTemplate, setSelectedTemplate] = useState(initialTemplate);
+  const [pendingDelete, setPendingDelete] = useState<GuestDocumentIndex | null>(null);
+  const { showToast } = useToast();
 
   const createDocument = (templateKey = selectedTemplate) => {
     const card = TEMPLATE_CARDS.find((item) => item.key === templateKey);
     const document = createGuestDocument(card?.sampleTitle ?? 'Documento sin título', templateKey);
+    recordRecentTemplate(templateKey);
     setDocuments(listGuestDocuments());
     onOpen(document);
   };
 
-  const deleteDocument = (id: string) => {
-    removeGuestDocument(id);
+  const deleteDocument = (document: GuestDocumentIndex) => {
+    removeGuestDocument(document.id);
     setDocuments(listGuestDocuments());
+    setPendingDelete(null);
+    showToast('Documento local eliminado.', 'success');
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-10">
-      <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={onClose} className="btn-ghost btn-sm">← Volver al inicio</button>
-        <ThemePicker compact />
-      </div>
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-[#b7cbbd]">Modo invitado</p>
-          <h1 className="mt-2 text-3xl font-semibold">¿Para qué es tu documento?</h1>
-          <p className="mt-2 text-sm text-slate-400">Elige una plantilla o empieza en blanco. Se guarda solo en este navegador.</p>
-        </div>
-        <button type="button" onClick={() => createDocument('free')} className="btn-primary self-start">Empezar en blanco</button>
-      </div>
-
-      <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {TEMPLATE_CARDS.map((card) => (
-          <button
-            key={card.key}
-            type="button"
-            onClick={() => { setSelectedTemplate(card.key); createDocument(card.key); }}
-            className={`rounded-2xl border p-4 text-left transition hover:border-[#6f8f77] ${selectedTemplate === card.key ? 'border-[#6f8f77] bg-slate-900' : 'border-slate-800 bg-slate-900/60'}`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <span className="grid size-10 place-items-center rounded-xl bg-slate-800 text-xl" aria-hidden="true">{card.icon}</span>
-              <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">{card.category}</span>
-            </div>
-            <h3 className="mt-3 font-semibold text-slate-100">{card.name}</h3>
-            <p className="mt-1 text-sm leading-6 text-slate-400">{card.description}</p>
-          </button>
-        ))}
-      </div>
-
-      <p className="mb-6 text-sm text-amber-200/90">
-        Estos documentos viven solo en este navegador. Si borras los datos del navegador, se perderán.
-      </p>
-      {documents.length === 0 ? (
-        <div className="rounded-2xl border border-slate-800 p-8 text-slate-400">
-          <p className="font-medium text-slate-200">Todavía no tienes documentos locales.</p>
-          <p className="mt-2 text-sm">Elige una plantilla arriba para crear el primero, o usa “En blanco”.</p>
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {documents.map((document) => (
-            <article
-              key={document.id}
-              className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5"
-            >
-              <button
-                type="button"
-                onClick={() => onOpen(document)}
-                className="block w-full text-left"
-              >
-                <h2 className="font-semibold">{document.title}</h2>
-                <p className="mt-2 text-xs text-slate-400">
-                  Solo local · {new Date(document.updatedAt).toLocaleString()}
-                </p>
-              </button>
-              <button
-                type="button"
-                onClick={() => deleteDocument(document.id)}
-                className="mt-4 text-xs text-rose-300"
-              >
-                Eliminar
-              </button>
-            </article>
-          ))}
-        </div>
+    <AppShell
+      onHome={onClose}
+      subtitle="Sin cuenta"
+      badge="Modo invitado"
+      actions={(
+        <>
+          <button type="button" onClick={onClose} className="btn-ghost btn-sm">Inicio</button>
+          <button type="button" onClick={onLogin} className="btn-secondary btn-sm">Iniciar sesión</button>
+          <button type="button" onClick={onCreateAccount} className="btn-primary btn-sm">Crear cuenta</button>
+        </>
       )}
-    </main>
+    >
+      <div className="space-y-6">
+        <OnboardingTip id="guest-workspace" title="Trabaja sin cuenta y decide después">
+          <p>Lo que crees aquí se guarda solo en este navegador. Si quieres continuar en otro dispositivo, exportar o compartir, crea una cuenta e importa tus documentos.</p>
+        </OnboardingTip>
+
+        <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b7cbbd]">Modo invitado</p>
+              <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">¿Para qué es tu documento?</h1>
+              <p className="mt-2 text-sm text-slate-400">Elige una plantilla o empieza en blanco. Se guarda solo en este navegador.</p>
+            </div>
+            <button type="button" onClick={() => createDocument('free')} className="btn-primary self-start">Empezar en blanco</button>
+          </div>
+          <p className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
+            Estos documentos viven solo en este navegador. Si borras los datos del navegador, se perderán.
+          </p>
+        </section>
+
+        <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
+          <h2 className="text-lg font-semibold">Plantillas</h2>
+          <p className="mt-1 text-sm text-slate-400">Elige un punto de partida. La plantilla abre con su estructura lista para completar.</p>
+          <div className="mt-4">
+            <TemplateGallery onSelect={(key) => { setSelectedTemplate(key); createDocument(key); }} />
+          </div>
+        </section>
+
+        <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold">Mis documentos locales</h2>
+              <p className="mt-1 text-sm text-slate-400">Documentos guardados en este navegador.</p>
+            </div>
+            <span className="text-xs text-slate-400">{documents.length} documento(s)</span>
+          </div>
+          {documents.length === 0 ? (
+            <div className="mt-4 rounded-2xl border border-slate-800 p-6 text-slate-400">
+              <p className="font-medium text-slate-200">Todavía no tienes documentos locales.</p>
+              <p className="mt-2 text-sm">Elige una plantilla arriba para crear el primero, o usa “En blanco”.</p>
+            </div>
+          ) : (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {documents.map((document) => (
+                <article key={document.id} className="rounded-2xl border border-slate-800 bg-slate-950/50 p-4">
+                  <button type="button" onClick={() => onOpen(document)} className="block w-full text-left">
+                    <h3 className="font-semibold">{document.title}</h3>
+                    <p className="mt-2 text-xs text-slate-400">
+                      Solo local <span aria-hidden="true">·</span> {new Date(document.updatedAt).toLocaleString()}
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingDelete(document)}
+                    className="mt-3 text-xs text-rose-300"
+                  >
+                    Eliminar
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-800 bg-slate-900/60 p-5">
+          <div>
+            <h2 className="font-semibold">¿Quieres guardar en la nube y colaborar?</h2>
+            <p className="mt-1 text-sm text-slate-400">Crea una cuenta y te ayudamos a importar tus documentos locales.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-primary btn-sm" onClick={onCreateAccount}>Crear cuenta</button>
+            <button type="button" className="btn-secondary btn-sm" onClick={onLogin}>Iniciar sesión</button>
+          </div>
+        </section>
+      </div>
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="¿Eliminar este documento local?"
+        message={pendingDelete ? `Se eliminará "${pendingDelete.title}" de este navegador. Esta acción no se puede deshacer.` : ''}
+        confirmLabel="Eliminar"
+        destructive
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => { if (pendingDelete) deleteDocument(pendingDelete); }}
+      />
+    </AppShell>
   );
 }

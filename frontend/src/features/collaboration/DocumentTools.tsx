@@ -124,6 +124,7 @@ export default function DocumentTools({
   const [loading, setLoading] = useState(true);
   const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'docx'>('md');
   const [tab, setTab] = useState<'comments' | 'history' | 'export' | 'edit' | 'view' | 'insert' | 'share' | 'relations' | 'activity' | 'help' | 'settings'>(() => (layout === 'panel' ? 'edit' : 'comments'));
+  const [moreOpen, setMoreOpen] = useState(false);
   const canComment = role === 'owner' || role === 'editor' || role === 'commenter';
 
   const exportDocument = () => {
@@ -414,29 +415,54 @@ export default function DocumentTools({
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Panel del documento</p>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Panel del documento">
-          {(([
-            ...(layout === 'panel' ? [] : [['comments', `Comentarios (${threads.length})`], ['history', `Historial (${snapshots.length})`]]),
+          {([
             ['export', 'Archivo'],
             ['edit', 'Editar'],
             ['view', 'Ver'],
             ['insert', 'Insertar'],
             ['share', 'Compartir'],
-            ['relations', 'Relaciones'],
-            ['activity', 'Actividad'],
-            ['help', 'Ayuda'],
-            ['settings', 'Ajustes'],
-          ] as Array<[string, string]>)).map(([id, label]) => (
+          ] as Array<[string, string]>).map(([id, label]) => (
             <button
               key={id}
               type="button"
               role="tab"
               aria-selected={tab === id}
-              onClick={() => setTab(id as typeof tab)}
+              onClick={() => { setTab(id as typeof tab); setMoreOpen(false); }}
               className={`rounded-lg border px-3 py-2 text-sm transition ${tab === id ? 'border-[#6f8f77] bg-[#5f7f67]/15 text-[#d7e5da]' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
             >
               {label}
             </button>
           ))}
+          <button
+            type="button"
+            className={`rounded-lg border px-3 py-2 text-sm transition ${moreOpen || ['relations', 'activity', 'help', 'settings'].includes(tab) ? 'border-[#6f8f77] bg-[#5f7f67]/15 text-[#d7e5da]' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+            aria-expanded={moreOpen}
+            aria-controls="document-tools-more"
+            onClick={() => setMoreOpen((value) => !value)}
+          >
+            Más{['relations', 'activity', 'help', 'settings'].includes(tab) ? ` · ${({ relations: 'Relaciones', activity: 'Actividad', help: 'Ayuda', settings: 'Ajustes' } as Record<string, string>)[tab]}` : ''} {moreOpen ? '▾' : '▸'}
+          </button>
+          {moreOpen ? (
+            <div id="document-tools-more" className="flex w-full flex-wrap gap-2 border-t border-slate-800 pt-2">
+              {([
+                ['relations', 'Relaciones'],
+                ['activity', 'Actividad'],
+                ['help', 'Ayuda'],
+                ['settings', 'Ajustes'],
+              ] as Array<[string, string]>).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  onClick={() => { setTab(id as typeof tab); setMoreOpen(false); }}
+                  className={`rounded-lg border px-3 py-2 text-sm transition ${tab === id ? 'border-[#6f8f77] bg-[#5f7f67]/15 text-[#d7e5da]' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -603,7 +629,7 @@ export default function DocumentTools({
           <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleOrderedList().run()}>Lista numerada</button>
           <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBlockquote().run()}>Cita</button>
         </div>
-        <p className="mt-3 text-xs text-slate-400">Seleccioná una imagen del documento para achicarla o agrandarla. La subida de archivos al almacenamiento se puede conectar cuando el entorno tenga storage configurado.</p>
+        <p className="mt-3 text-xs text-slate-400">Selecciona una imagen del documento para achicarla o agrandarla. La subida de archivos al almacenamiento estará disponible cuando el servidor tenga almacenamiento configurado.</p>
       </section>
 
       <section className={tab === 'share' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
@@ -721,7 +747,7 @@ export default function DocumentTools({
             saveThemePrefs(next); applyThemePrefs(next);
           }}>Contraste normal</button>
         </div>
-        <p className="mt-3 text-xs text-slate-400">Tip: también podés cambiar el color personalizado desde el selector de tema.</p>
+        <p className="mt-3 text-xs text-slate-400">Tip: también puedes cambiar el color personalizado desde el selector de tema.</p>
       </section>
 
       </>) : null}

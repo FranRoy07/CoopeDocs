@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { ToastProvider } from './components/ToastProvider';
+import OfflineBanner from './components/OfflineBanner';
 import { registerSW } from 'virtual:pwa-register';
 import { applyThemePrefs, loadThemePrefs } from './lib/themes';
 import './styles/index.css';
@@ -15,7 +17,10 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <ToastProvider>
+      <App />
+      <OfflineBanner />
+    </ToastProvider>
   </StrictMode>,
 );
 

@@ -327,3 +327,17 @@ button[class*="border-slate-6"]:hover:not(:disabled) {
 
 .guided-reading { font-size: 1.1rem; line-height: 1.9; }
 .guided-reading li, .guided-reading p { margin-bottom: 0.75rem; }
+
+/* P1: objetivos táctiles cómodos en pantallas táctiles */
+@media (pointer: coarse) {
+  .btn-sm, .btn-xs { min-height: 44px; }
+  .theme-swatch { min-height: 44px; }
+}
+
+/* P2: foco visible en campos y controles */
+:root[data-theme] select:focus-visible,
+:root[data-theme] input:focus-visible,
+:root[data-theme] textarea:focus-visible {
+  outline: 3px solid var(--app-accent);
+  outline-offset: 1px;
+}

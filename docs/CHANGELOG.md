@@ -1,5 +1,31 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-12-28 - Plan UX/UI P0/P1/P2
+
+### Añadido / Cambiado
+- **AppShell + diseno consistente:** landing, invitado, login/registro, recuperar contrasena y panel comparten cabecera, tema y botones; workspace invitado rediseñado; footer tecnico reemplazado por texto util.
+- **Plantillas:** buscador, filtro por categoria, seccion de recientes y "Ver todas las plantillas" (menos scroll en movil); landing/invitado/panel reutilizan la galeria.
+- **Invitado -> cuenta:** CTA "Crear cuenta y guardar" en editor/workspace; registro entra directo al espacio (importacion local queda accesible desde el aviso del inicio).
+- **Dashboard:** secciones Inicio, Documentos, Espacios, Actividad y Mi perfil; Inicio enfocado en crear/abrir; busqueda avanzada con busquedas guardadas; documentos recientes; favoritos.
+- **Editor:** panel con pestanas principales (Archivo/Editar/Ver/Insertar/Compartir) + menu "Mas" (Relaciones/Actividad/Ayuda/Ajustes); comentarios/historial debajo del documento; conflicto explicado sin jerga tecnica.
+- **Perfil:** cambio de contrasena (actual + nueva) y cambio de correo con enlace de confirmacion por token; avatar recortado cuadrado 256px con vista previa; regla de nombre visible.
+- **Feedback/accesibilidad:** toasts globales, dialogo de confirmacion para papelera/eliminacion/revocacion, tips de onboarding descartables; `aria-current` en navegacion, focus trap y `aria-modal` en selector de tema, foco visible en campos y objetivos tactiles >=44px; banner global sin conexion.
+- **Productividad:** paleta de comandos/atajos con Ctrl+K (navegar secciones y abrir documentos) y boton visible "Atajos"; recientes/favoritos/busquedas guardadas en localStorage.
+- **E2E:** corregido flujo de colaboracion real (apertura directa del documento), busqueda en ruta Documentos y agregado test de nuevo flujo UX.
+
+### Backend
+- `POST /api/v1/auth/password-change/` (valida contrasena actual y reglas, conserva sesion).
+- `POST /api/v1/auth/email-change/` + `POST /api/v1/auth/email-change/confirm/` (token firmado con vencimiento 24h, correo al nuevo destino).
+- Textos de plantillas/correo unificados a espanol neutral.
+
+### Validacion
+- Backend: ruff check/format OK; `pytest --ds=config.settings_e2e -q --tb=short` => **127 passed**.
+- Frontend: `npm run typecheck`, `npm run lint`, `npm test -- --run` (**2 archivos / 8 tests**), `npm run build` OK.
+- Playwright E2E: **10/10 passed** (incluye colaboracion real y nuevo flujo UX).
+
+### Pendiente
+- Fase B (deploy/demo) sigue pendiente: storage S3/Neon para subidas reales y email real configurado.
+
 ## [Sin publicar] - 2026-12-28 - Fase A (continuacion pre-Fase-5, UX 11 puntos)
 
 ### Añadido / Cambiado

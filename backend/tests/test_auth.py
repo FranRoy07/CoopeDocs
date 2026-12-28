@@ -382,3 +382,98 @@ def test_avatar_is_stored_as_local_data_url_and_rejects_external_url(csrf_client
     )
     assert cleared.status_code == 200
     assert cleared.json()["user"]["avatar_url"] == ""
+
+
+def test_password_change_requires_current_password_and_updates_login(csrf_client, fetch_csrf):
+    csrf_token = fetch_csrf(csrf_client)
+    register = csrf_client.post(
+        "/api/v1/auth/register/",
+        {"email": "change-pass@example.com", "password": PASSWORD, "name": "Cambio"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert register.status_code == 201
+    csrf_token = register.json()["csrf_token"]
+
+    wrong = csrf_client.post(
+        "/api/v1/auth/password-change/",
+        {"current_password": "Incorrecta#123", "new_password": "NuevaClave#2026"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert wrong.status_code == 400
+    assert "current_password" in wrong.json()["error"]["fields"]
+
+    similar = csrf_client.post(
+        "/api/v1/auth/password-change/",
+        {"current_password": PASSWORD, "new_password": "cambio2026"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert similar.status_code == 400
+
+    changed = csrf_client.post(
+        "/api/v1/auth/password-change/",
+        {"current_password": PASSWORD, "new_password": "NuevaClave#2026"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert changed.status_code == 200
+    user = User.objects.get(email="change-pass@example.com")
+    assert user.check_password("NuevaClave#2026")
+    assert csrf_client.get("/api/v1/auth/me/").status_code == 200
+
+
+def test_email_change_sends_token_and_confirms_new_address(
+    csrf_client, fetch_csrf, settings, mailoutbox
+):
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    csrf_token = fetch_csrf(csrf_client)
+    register = csrf_client.post(
+        "/api/v1/auth/register/",
+        {"email": "old-email@example.com", "password": PASSWORD, "name": "Correo"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert register.status_code == 201
+    csrf_token = register.json()["csrf_token"]
+
+    wrong_password = csrf_client.post(
+        "/api/v1/auth/email-change/",
+        {"new_email": "new-email@example.com", "password": "Incorrecta#123"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert wrong_password.status_code == 400
+    assert "password" in wrong_password.json()["error"]["fields"]
+
+    requested = csrf_client.post(
+        "/api/v1/auth/email-change/",
+        {"new_email": "new-email@example.com", "password": PASSWORD},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert requested.status_code == 200
+    assert mailoutbox
+    body = mailoutbox[-1].body
+    assert "/confirm-email/" in body
+    token = body.split("/confirm-email/", 1)[1].split("/", 1)[0]
+
+    invalid = csrf_client.post(
+        "/api/v1/auth/email-change/confirm/",
+        {"token": "token-invalido"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert invalid.status_code == 400
+
+    confirmed = csrf_client.post(
+        "/api/v1/auth/email-change/confirm/",
+        {"token": token},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert confirmed.status_code == 200
+    assert confirmed.json()["user"]["email"] == "new-email@example.com"
+    assert User.objects.filter(email="new-email@example.com").exists()
+    assert not User.objects.filter(email="old-email@example.com").exists()

@@ -1,0 +1,108 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+
+export interface CommandAction {
+  id: string;
+  label: string;
+  hint?: string;
+  keywords?: string;
+  onSelect: () => void;
+}
+
+interface CommandPaletteProps {
+  open: boolean;
+  onClose: () => void;
+  actions: CommandAction[];
+}
+
+export default function CommandPalette({ open, onClose, actions }: CommandPaletteProps) {
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const filtered = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    if (!term) return actions;
+    return actions.filter((action) =>
+      `${action.label} ${action.hint ?? ''} ${action.keywords ?? ''}`.toLowerCase().includes(term),
+    );
+  }, [actions, query]);
+
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  if (!open) return null;
+
+  const safeIndex = filtered.length === 0 ? -1 : Math.min(activeIndex, filtered.length - 1);
+  const choose = (action: CommandAction | undefined) => {
+    if (!action) return;
+    onClose();
+    action.onSelect();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[95] flex items-start justify-center bg-black/60 p-4 pt-[10vh]"
+      role="presentation"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Paleta de comandos"
+        className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+      >
+        <input
+          ref={inputRef}
+          aria-label="Buscar acciones"
+          value={query}
+          onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              setActiveIndex((current) => Math.min(Math.max(0, current) + 1, Math.max(0, filtered.length - 1)));
+            }
+            if (event.key === 'ArrowUp') {
+              event.preventDefault();
+              setActiveIndex((current) => Math.max(0, current - 1));
+            }
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              choose(filtered[safeIndex]);
+            }
+          }}
+          placeholder="Escribe una acción o documento…"
+          className="w-full border-b border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none"
+        />
+        <ul role="listbox" aria-label="Resultados de acciones" className="max-h-80 overflow-auto p-2">
+          {filtered.map((action, index) => (
+            <li key={action.id} role="option" aria-selected={index === safeIndex}>
+              <button
+                type="button"
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => choose(action)}
+                className={
+                  'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm ' +
+                  (index === activeIndex ? 'bg-[var(--app-accent-strong)] text-white' : 'text-slate-200 hover:bg-slate-800')
+                }
+              >
+                <span>{action.label}</span>
+                {action.hint ? <span className="text-xs opacity-70">{action.hint}</span> : null}
+              </button>
+            </li>
+          ))}
+          {filtered.length === 0 ? (
+            <li className="px-3 py-4 text-sm text-slate-400">No hay acciones que coincidan.</li>
+          ) : null}
+        </ul>
+        <div className="flex items-center justify-between border-t border-slate-800 px-4 py-2 text-[11px] text-slate-400">
+          <span>↑↓ navegar · Enter abrir · Esc cerrar</span>
+          <span>Ctrl/Cmd + K</span>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -74,7 +74,6 @@ export default function CloudEditor({
   const [coverStatus, setCoverStatus] = useState('');
   const [role, setRole] = useState('viewer');
   const [contentEpoch, setContentEpoch] = useState(1);
-  const [staleEpoch, setStaleEpoch] = useState<number | null>(null);
   const [commentsRevision, setCommentsRevision] = useState(0);
   const [relationsRevision, setRelationsRevision] = useState(0);
   const [copyStatus, setCopyStatus] = useState('');
@@ -158,7 +157,6 @@ export default function CloudEditor({
           window.localStorage.getItem(`coopedocs.contentEpoch.${documentId}`),
         );
         if (Number.isInteger(storedEpoch) && storedEpoch > 0 && storedEpoch < tokenBody.contentEpoch) {
-          setStaleEpoch(tokenBody.contentEpoch);
           setStatus('conflict');
           return;
         }
@@ -219,7 +217,6 @@ export default function CloudEditor({
                 restoreCopyState.current = Y.encodeStateAsUpdate(ydoc);
               }
               if (message.type === 'restored' && typeof message.epoch === 'number') {
-                setStaleEpoch(message.epoch);
                 setStatus('conflict');
                 hocuspocus?.destroy();
               }
@@ -487,8 +484,8 @@ export default function CloudEditor({
         <section className="no-print mb-5 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4">
           <h2 className="font-semibold text-amber-100">El documento fue restaurado</h2>
           <p className="mt-2 text-sm text-amber-100/80">
-            Esta copia local pertenece a una versión anterior y no se sincronizará para
-            evitar recuperar contenido eliminado. Epoch actual: {staleEpoch ?? contentEpoch}.
+            Esta copia local pertenece a una versión anterior del documento y no se sincronizará automáticamente
+            para no recuperar contenido eliminado. Puedes guardarla como copia nueva o descartar los cambios locales y recargar.
           </p>
           <div className="mt-3 flex flex-wrap gap-3">
             {(role === 'owner' || role === 'editor') ? (

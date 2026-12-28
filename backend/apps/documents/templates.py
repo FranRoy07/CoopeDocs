@@ -288,7 +288,7 @@ TEMPLATES = {
     "reading-journal": {
         "key": "reading-journal",
         "name": "Diario de lectura",
-        "description": "Registra libros, ideas y citas que querés recordar.",
+        "description": "Registra libros, ideas y citas que quieres recordar.",
         "icon": "📚",
         "category": "Estudio",
         "version": 1,

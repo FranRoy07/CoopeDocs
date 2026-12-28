@@ -159,6 +159,9 @@ test('búsqueda avanzada: contenido, resaltado, filtro y paginación', async ({ 
   }
 
   await page.reload();
+  await expect(page.getByRole('button', { name: 'Documentos', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Documentos', exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/documentos$/);
   const query = page.getByPlaceholder('Buscar por título o contenido');
   await query.fill('levadura madre');
   await page.getByRole('button', { name: 'Buscar' }).click();
@@ -311,10 +314,8 @@ test('colaboración real entre dos personas: edición, offline, reconexión, rev
   });
   expect(add.status(), await add.text()).toBe(201);
 
-  await page.reload();
-  await memberPage.reload();
-  await page.getByRole('button', { name: 'Abrir' }).first().click();
-  await memberPage.getByRole('button', { name: 'Abrir' }).first().click();
+  await page.goto(`/app/doc/${doc.id}`);
+  await memberPage.goto(`/app/doc/${doc.id}`);
   await expect(page.getByText('Guardado en la nube')).toBeVisible();
   await expect(memberPage.getByText('Guardado en la nube')).toBeVisible();
 

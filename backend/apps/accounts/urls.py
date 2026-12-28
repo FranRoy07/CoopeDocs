@@ -2,9 +2,12 @@ from django.urls import path
 
 from apps.accounts.views import (
     CsrfTokenView,
+    EmailChangeConfirmView,
+    EmailChangeRequestView,
     LoginView,
     LogoutView,
     MeView,
+    PasswordChangeView,
     PasswordResetConfirmView,
     PasswordResetRequestView,
     RegisterView,
@@ -16,6 +19,13 @@ urlpatterns = [
     path("login/", LoginView.as_view(), name="auth-login"),
     path("logout/", LogoutView.as_view(), name="auth-logout"),
     path("me/", MeView.as_view(), name="auth-me"),
+    path("password-change/", PasswordChangeView.as_view(), name="auth-password-change"),
+    path("email-change/", EmailChangeRequestView.as_view(), name="auth-email-change"),
+    path(
+        "email-change/confirm/",
+        EmailChangeConfirmView.as_view(),
+        name="auth-email-change-confirm",
+    ),
     path("password-reset/", PasswordResetRequestView.as_view(), name="auth-password-reset"),
     path(
         "password-reset/confirm/",

@@ -12,6 +12,8 @@ export default function ThemePicker({ compact = false }: { compact?: boolean }) 
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState<ThemePrefs>(() => loadThemePrefs());
   const ref = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     applyThemePrefs(prefs);
@@ -24,11 +26,35 @@ export default function ThemePicker({ compact = false }: { compact?: boolean }) 
       if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+        return;
+      }
+      if (event.key === 'Tab' && panelRef.current) {
+        const focusable = panelRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0]!;
+        const last = focusable[focusable.length - 1]!;
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     };
+    const timer = window.setTimeout(() => {
+      const first = panelRef.current?.querySelector<HTMLElement>('button, [href], input, select, textarea');
+      first?.focus();
+    }, 0);
     window.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey);
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener('mousedown', onDown);
       window.removeEventListener('keydown', onKey);
     };
@@ -39,10 +65,12 @@ export default function ThemePicker({ compact = false }: { compact?: boolean }) 
   return (
     <div className="relative" ref={ref}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="dialog"
+        aria-controls="theme-panel-dialog"
         className={compact ? 'btn-ghost btn-xs' : 'rounded-full border border-slate-500 bg-slate-900 px-3 py-1 text-xs font-medium text-slate-100'}
         title="Cambiar tema e interfaz"
       >
@@ -50,7 +78,10 @@ export default function ThemePicker({ compact = false }: { compact?: boolean }) 
       </button>
       {open ? (
         <div
+          ref={panelRef}
+          id="theme-panel-dialog"
           role="dialog"
+          aria-modal="true"
           aria-label="Personalizar apariencia"
           className="theme-panel absolute right-0 z-50 mt-2 w-[min(92vw,42rem)] rounded-2xl p-4"
         >

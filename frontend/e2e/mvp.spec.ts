@@ -13,7 +13,7 @@ test('loads API and guest local editor', async ({ page }) => {
 
   await expect(page.getByText('Coope Docs', { exact: true })).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Elegí una plantilla y Coope Docs te arma el espacio.' }),
+    page.getByRole('heading', { name: 'Elige una plantilla y Coope Docs te arma el espacio.' }),
   ).toBeVisible();
   await expect(page.getByText('API operativa')).toHaveCount(0);
 
@@ -149,4 +149,44 @@ test('registers, creates workspace and proves two isolated browser contexts', as
   expect(revoke.status()).toBe(204);
 
   await memberContext.close();
+});
+
+test('nuevo flujo UX: registro directo, panel agrupado y secciones', async ({ page }) => {
+  const suffix = Date.now();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await page.getByLabel('Nombre', { exact: true }).fill('UX Tester');
+  await page.getByLabel('Correo', { exact: true }).fill(`ux-${suffix}@example.com`);
+  await page.getByLabel('Contraseña', { exact: true }).fill('ClaveSegura#2026');
+  await page.getByRole('button', { name: 'Crear cuenta', exact: true }).last().click();
+
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole('heading', { name: '¿Qué quieres crear hoy?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Inicio', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('button', { name: 'Documentos', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: /Ver todas las plantillas/ }).click();
+  await page.getByRole('button', { name: /Presupuesto/ }).first().click();
+  await expect(page).toHaveURL(/\/app\/doc\//);
+  await expect(page.getByRole('heading', { name: 'Editar', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Ajustes' })).toHaveCount(0);
+  await page.getByRole('button', { name: /Más/ }).click();
+  await page.getByRole('tab', { name: 'Ajustes' }).click();
+  await expect(page.getByRole('heading', { name: 'Ajustes', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: /Volver/ }).click();
+  await expect(page).toHaveURL(/\/app$/);
+
+  await page.getByRole('button', { name: 'Documentos', exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/documentos$/);
+  await page.getByLabel('Buscar documentos').fill('zzzz-no-existe');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(page.getByText('No hay documentos disponibles.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Espacios', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Espacios', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Actividad', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Actividad reciente' })).toBeVisible();
+  await page.getByRole('button', { name: 'Mi perfil', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Cambiar contraseña' })).toBeVisible();
 });

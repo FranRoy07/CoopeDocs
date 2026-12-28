@@ -124,6 +124,14 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
 - Ajuste aplicado: en modo invitado el panel de herramientas quedó arriba del título; en cuenta el orden es Panel -> Título -> Documento -> Comentarios/Historial, con pestaña inicial Editar y sin pestañas duplicadas de comentarios/historial en el panel superior.
 - Fase B (deploy/demo) sigue pendiente y no se inició.
 
+## Plan UX/UI P0/P1/P2 ejecutado (2026-12-28)
+
+- **P0:** AppShell compartido (landing, invitado, cuenta, auth), CTA invitado->cuenta con importacion, registro con entrada automatica al espacio, unificacion de textos (neutral: Elige/Puedes/Tienes) y terminos (Espacio/Coleccion), dashboard separado en Inicio/Documentos/Espacios/Actividad/Mi perfil, panel del documento con principales + menu "Mas".
+- **P1:** catalogo de plantillas con busqueda/filtros/recientes/"Ver todas", toolbar invitado con "Mas herramientas" y objetivos tactiles, toasts + ConfirmDialog, onboarding tips descartables, `aria-current`, focus trap en selector de tema y foco visible.
+- **P2:** cambio de contrasena y de correo con token desde Mi perfil (backend + UI + ruta `/confirm-email/:token/`), recorte cuadrado/preview de avatar, paleta de comandos/atajos (Ctrl+K), documentos recientes, favoritos y busquedas guardadas, banner offline global, mensajes de conflicto simplificados y E2E actualizado/ampliado.
+- **Validacion:** backend ruff/format OK + pytest **127 passed**; frontend typecheck/lint/test **8 passed** + build OK; Playwright E2E **10/10 passed** (incluye colaboracion real y nuevo flujo UX).
+- **Fase B (deploy/demo) sigue pendiente**, sin iniciar.
+
 ## Pendientes principales
 
 1. **Reejecutar Playwright E2E completo** (`mvp.spec.ts`/`fase2.spec.ts`) en entorno de pruebas; `fase2.spec.ts` colaboración real sigue flaky localmente.

@@ -94,3 +94,11 @@
 
 - **Fase B (deploy/demo) queda pendiente**, como fue acordado. No se inicia en esta iteración.
 - Bloqueos conocidos para Fase B: storage S3/Neon Object Storage para subida real de imágenes y backend de email real para correos; además resolver E2E de colaboración real.
+
+## Estado de ejecución (2026-12-28)
+
+- **P0:** ejecutado (AppShell, CTA invitado->cuenta, registro directo, copy unificado, dashboard por secciones, panel con "Más").
+- **P1:** ejecutado (galería de plantillas con filtros/recientes, toolbar compacta, toasts/confirmaciones, onboarding tips, accesibilidad).
+- **P2:** ejecutado (cambio de contraseña/correo con token, recorte/preview avatar, paleta Ctrl+K, recientes/favoritos/búsquedas guardadas, banner offline, E2E corregido/ampliado).
+- **Validación:** backend 127 tests; frontend 8 tests + build; Playwright E2E 10/10.
+- **Fase B (deploy/demo):** pendiente, no iniciada.

@@ -30,7 +30,7 @@ describe('App', () => {
     render(<App />);
 
     expect(screen.getByText('Coope Docs')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Elegí una plantilla y Coope Docs te arma el espacio.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Elige una plantilla y Coope Docs te arma el espacio.' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Empezar en blanco' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Modo invitado' })).toBeInTheDocument();
   });

@@ -36,3 +36,31 @@ export const WIKI_TEMPLATE_KEYS = new Set([
   'budget',
   'habit-tracker',
 ]);
+
+export const TEMPLATE_CATEGORIES = Array.from(new Set(TEMPLATE_CARDS.map((card) => card.category)));
+
+const RECENT_TEMPLATES_KEY = 'coopedocs.recentTemplates';
+
+export function loadRecentTemplates(): string[] {
+  try {
+    const raw = window.localStorage.getItem(RECENT_TEMPLATES_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((key): key is string => typeof key === 'string' && TEMPLATE_CARDS.some((card) => card.key === key))
+      .slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+
+export function recordRecentTemplate(key: string): void {
+  if (!TEMPLATE_CARDS.some((card) => card.key === key)) return;
+  try {
+    const next = [key, ...loadRecentTemplates().filter((item) => item !== key)].slice(0, 6);
+    window.localStorage.setItem(RECENT_TEMPLATES_KEY, JSON.stringify(next));
+  } catch {
+    // almacenamiento no disponible
+  }
+}

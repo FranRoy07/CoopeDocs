@@ -53,7 +53,7 @@ export default function AppShell({
               </span>
             ) : null}
             {actions}
-            <ThemePicker compact />
+            <ThemePicker />
           </div>
         </header>
 

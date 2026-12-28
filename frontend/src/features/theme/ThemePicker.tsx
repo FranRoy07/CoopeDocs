@@ -8,7 +8,7 @@ import {
   type ThemePrefs,
 } from '../../lib/themes';
 
-export default function ThemePicker({ compact = false }: { compact?: boolean }) {
+export default function ThemePicker() {
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState<ThemePrefs>(() => loadThemePrefs());
   const ref = useRef<HTMLDivElement | null>(null);
@@ -71,7 +71,7 @@ export default function ThemePicker({ compact = false }: { compact?: boolean }) 
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls="theme-panel-dialog"
-        className={compact ? 'btn-ghost btn-xs' : 'rounded-full border border-slate-500 bg-slate-900 px-3 py-1 text-xs font-medium text-slate-100'}
+        className="btn-ghost btn-xs"
         title="Cambiar tema e interfaz"
       >
         🎨 Tema

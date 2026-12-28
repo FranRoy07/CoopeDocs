@@ -129,20 +129,56 @@ export default function RegisterImport({
     }
   };
 
+  const ensureWorkspaceAndCollection = async (): Promise<{ wsId: string; colId: string }> => {
+    const csrf = await fetchCsrf();
+    let wsId = selectedWorkspace;
+    if (createNew || !wsId) {
+      const res = await fetch('/api/v1/workspaces/', {
+        method: 'POST', credentials: 'include',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify({ name: workspaceName.trim() || 'Mi espacio' }),
+      });
+      if (!res.ok) throw new Error('No se pudo crear el espacio.');
+      const ws = (await res.json()) as Workspace;
+      wsId = ws.id;
+      setSelectedWorkspace(wsId);
+      setCreateNew(false);
+    } else {
+      const current = workspaces.find((w) => w.id === wsId);
+      if (current && workspaceName.trim() && workspaceName.trim() !== current.name) {
+        await fetch(`/api/v1/workspaces/${wsId}/`, {
+          method: 'PATCH', credentials: 'include',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+          body: JSON.stringify({ name: workspaceName.trim() }),
+        });
+      }
+    }
+    let colId = selectedCollection;
+    const colsRes = await fetch(`/api/v1/workspaces/${wsId}/collections/`, { credentials: 'include', headers: { Accept: 'application/json' } });
+    if (colsRes.ok) {
+      const cols = (await colsRes.json()) as Collection[];
+      const general = cols.find((c) => c.name === 'General') ?? cols[0];
+      colId = general?.id ?? colId;
+    }
+    if (!colId) throw new Error('No se encontró una carpeta para importar.');
+    setSelectedCollection(colId);
+    return { wsId, colId };
+  };
+
   const importSelected = async () => {
-    if (!selectedWorkspace || !selectedCollection) { setStatus('No hay un espacio/colección disponible para importar.'); return; }
     setImporting(true);
     setStatus('Importando documentos...');
     try {
+      const { wsId, colId } = await ensureWorkspaceAndCollection();
       const selected = guestDocuments.filter((item) => selectedIds.includes(item.id) && !item.imported);
-      const result = await importGuestDocuments(selected, { workspaceId: selectedWorkspace, collectionId: selectedCollection });
+      const result = await importGuestDocuments(selected, { workspaceId: wsId, collectionId: colId });
       const parts: string[] = [];
       if (result.imported) parts.push(`${result.imported} importado(s)`);
       if (result.skipped) parts.push(`${result.skipped} ya importado(s)`);
       if (result.failed) parts.push(`${result.failed} con error`);
       setStatus(parts.length ? `${parts.join(', ')}. Las copias locales se conservan.` : 'No se seleccionaron documentos.');
-    } catch {
-      setStatus('La importación se interrumpió; las copias locales se conservaron.');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'La importación se interrumpió; las copias locales se conservaron.');
     } finally {
       setImporting(false);
     }

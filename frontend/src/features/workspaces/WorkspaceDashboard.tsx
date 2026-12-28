@@ -468,14 +468,22 @@ export default function WorkspaceDashboard({
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
+          <button type="button" onClick={() => { setSection('home'); setActiveDocument(null); setShowAdmin(false); }} className="flex items-center gap-3 text-left" aria-label="Ir al inicio">
+            <div aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-[#5f966f] text-sm font-bold text-[#f3f7f4]">CD</div>
+            <div className="hidden sm:block">
+              <p className="font-semibold tracking-tight">CoopeDocs</p>
+              <p className="text-xs text-slate-400">Inicio</p>
+            </div>
+          </button>
+          <div className="hidden h-8 w-px bg-slate-800 sm:block" aria-hidden="true" />
           <img
             src={`https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(user.name || user.email)}&backgroundColor=5f966f&textColor=f3f7f4`}
             alt=""
-            className="size-10 rounded-xl border border-slate-700 bg-slate-800"
+            className="size-9 rounded-xl border border-slate-700 bg-slate-800"
           />
           <div>
             <p className="text-sm text-slate-400">Sesión iniciada</p>
-            <h1 className="text-2xl font-semibold">{user.name || user.email}</h1>
+            <h1 className="text-xl font-semibold">{user.name || user.email}</h1>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">

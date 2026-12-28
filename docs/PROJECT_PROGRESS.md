@@ -72,6 +72,16 @@ En Fase 3 se agregó el diferenciador visual/producto: temas personalizables y u
 | Admin / Seguridad Fase 2 | Implementado | CI remoto Fase 2 verde |
 | Deploy/demo | Pendiente | Fase 5 (última) |
 
+## Fase A — avance técnico (pre-deploy)
+
+- Verde más vívido aplicado (CSS + temas Grafito/Claro/Bosque).
+- Plantillas con estructura inicial por tipo (guest + cloud, solo docs vacíos; “En blanco” vacío).
+- Editar: Reemplazar simple + Pegar sin formato + Modo enfoque.
+- Compartir: lista de colaboradores/roles del espacio en documento.
+- Fix duplicado de documento + tests (`test_phase4.py`).
+- Validación: ruff OK, pytest 122 passed, frontend typecheck/lint/test OK.
+- Pendiente: QA manual usuario, E2E colaboración real flaky (causa probable: test abre doc equivocado tras seed de ejemplos), validaciones con storage/email real, QA móvil/accesibilidad.
+
 ## Fase 4 — avance implementado (base)
 
 1. Archivo: exportar/imprimir-PDF/duplicar/propiedades/abrir espacio.

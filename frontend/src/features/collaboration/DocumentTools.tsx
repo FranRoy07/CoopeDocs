@@ -116,6 +116,7 @@ export default function DocumentTools({
   const [status, setStatus] = useState('');
   const [relations, setRelations] = useState<{ outgoing: RelationEntry[]; incoming: RelationEntry[] }>({ outgoing: [], incoming: [] });
   const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const [members, setMembers] = useState<Array<{ id: string; name?: string; email?: string; role?: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'pdf' | 'docx'>('md');
   const [tab, setTab] = useState<'comments' | 'history' | 'export' | 'edit' | 'view' | 'insert' | 'share' | 'relations' | 'activity' | 'help' | 'settings'>('comments');
@@ -203,6 +204,22 @@ export default function DocumentTools({
         if (active) setActivity(data.results ?? []);
       } catch {
         if (active) setActivity([]);
+      }
+    })();
+    return () => { active = false; };
+  }, [tab, workspaceId]);
+
+  useEffect(() => {
+    if (tab !== 'share' || !workspaceId) return;
+    let active = true;
+    void (async () => {
+      try {
+        const data = await apiRequest<{ results?: Array<{ id: string; name?: string; email?: string; role?: string }>; members?: Array<{ id: string; name?: string; email?: string; role?: string }> } | Array<{ id: string; name?: string; email?: string; role?: string }>>(`/api/v1/workspaces/${workspaceId}/members/`);
+        if (!active) return;
+        const list = Array.isArray(data) ? data : (data.results ?? data.members ?? []);
+        setMembers(list);
+      } catch {
+        if (active) setMembers([]);
       }
     })();
     return () => { active = false; };
@@ -501,8 +518,20 @@ export default function DocumentTools({
           <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().selectAll().run()}>Seleccionar todo</button>
           <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().unsetAllMarks().clearNodes().run()}>Limpiar formato</button>
           <button type="button" className="btn-ghost btn-sm" onClick={() => { const q = window.prompt('Buscar en el documento:'); if (q) (window as unknown as { find?: (s: string) => boolean }).find?.(q); }}>Buscar</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => {
+            const q = window.prompt('Buscar:'); if (!q) return;
+            const r = window.prompt('Reemplazar por:', ''); if (r === null) return;
+            const text = editor?.getText() ?? '';
+            if (!text.includes(q)) { window.alert('No se encontró el texto.'); return; }
+            const html = editor?.getHTML() ?? '';
+            editor?.commands.setContent(html.split(q).join(r));
+          }}>Reemplazar</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={async () => {
+            try { const txt = await navigator.clipboard.readText(); if (txt) editor?.chain().focus().insertContent(txt).run(); }
+            catch { window.alert('No se pudo leer el portapapeles. Usa Ctrl+Shift+V.'); }
+          }}>Pegar sin formato</button>
         </div>
-        <p className="mt-3 text-xs text-slate-400">Atajos: Ctrl+Z deshacer, Ctrl+Y rehacer, Ctrl+A seleccionar todo, Ctrl+F buscar, Ctrl+Shift+V pegar sin formato.</p>
+        <p className="mt-3 text-xs text-slate-400">Atajos: Ctrl+Z deshacer, Ctrl+Y rehacer, Ctrl+A seleccionar todo, Ctrl+F buscar, Ctrl+H reemplazar (navegador), Ctrl+Shift+V pegar sin formato.</p>
       </section>
 
       <section className={tab === 'view' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
@@ -547,8 +576,16 @@ export default function DocumentTools({
             </div>
           </div>
           <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-            <h3 className="text-sm font-semibold">Estado de colaboración</h3>
-            <p className="mt-2 text-sm text-slate-400">La edición colaborativa funciona en tiempo real cuando hay conexión. Si pierdes conexión, los cambios quedan en este dispositivo y se sincronizan al volver.</p>
+            <h3 className="text-sm font-semibold">Colaboradores del espacio</h3>
+            <p className="mt-2 text-sm text-slate-400">Personas con acceso (según roles del espacio).</p>
+            <ul className="mt-3 space-y-1 text-sm text-slate-300">
+              {members.length ? members.map((m) => (
+                <li key={m.id} className="flex items-center justify-between gap-2 rounded border border-slate-800 px-2 py-1">
+                  <span className="truncate">{m.name || m.email || m.id}</span>
+                  <span className="text-xs text-slate-400">{m.role || 'miembro'}</span>
+                </li>
+              )) : <li className="text-slate-400">{workspaceId ? 'No se pudieron cargar o no hay miembros visibles.' : 'Abre el espacio para ver colaboradores.'}</li>}
+            </ul>
           </div>
         </div>
       </section>

@@ -1,5 +1,22 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-03-27 - Fase A (cierre local pre-deploy)
+
+### Añadido / Cambiado
+- **Verde más vívido:** acentos actualizados (Grafito/Claro/Bosque) para reducir tono grisáceo.
+- **Plantillas con estructura predeterminada:** cada plantilla crea documento con estructura inicial (receta, carta, reunión, apuntes, brief, wiki, guía de juego, viaje, diario de lectura, rutina, catálogo, cumpleaños). “En blanco” queda vacío. Seeding en guest y cloud (solo cuando el documento está vacío).
+- **Editar:** agregar Reemplazar (simple) y Pegar sin formato; modo enfoque en editor.
+- **Compartir:** muestra colaboradores/roles del espacio en el panel del documento.
+- **Fix:** corregido `POST /documents/{id}/duplicate/` (proyección/campos y firma de `record_activity`).
+- **Tests:** `backend/tests/test_phase4.py` (duplicado + password reset).
+
+### Validación
+- Backend: `ruff check .` OK, `ruff format --check .` OK, `pytest --ds=config.settings_e2e -q --tb=no` → **122 passed**.
+- Frontend: `typecheck` OK, `lint` OK, `test` 2 archivos/9 tests OK.
+
+### Nota pendiente
+- E2E `fase2.spec.ts` “colaboración real…” sigue fallando en local (intermitente). Causa probable identificada: el test abre el primer “Abrir” del dashboard y, tras el seed de ejemplos (Fase 3), puede abrir el doc equivocado; requiere ajuste robusto del test.
+
 ## [Sin publicar] - 2026-03-27 - Fase 4 base (funcionalidades diferenciales)
 
 ### Añadido

@@ -70,23 +70,7 @@ export default function CloudEditor({
   const [focusMode, setFocusMode] = useState(false);
   const seededRef = useRef(false);
   const hasSyncedRef = useRef(false);
-  const [panelPosition, setPanelPosition] = useState<'top' | 'bottom'>(() => {
-    try {
-      return window.localStorage.getItem('coopedocs.panelPosition') === 'bottom'
-        ? 'bottom'
-        : 'top';
-    } catch {
-      return 'top';
-    }
-  });
-  const updatePanelPosition = (next: 'top' | 'bottom') => {
-    setPanelPosition(next);
-    try {
-      window.localStorage.setItem('coopedocs.panelPosition', next);
-    } catch {
-      // El navegador puede bloquear localStorage en modo privado.
-    }
-  };
+  // Panel fijo arriba del título; comentarios debajo del documento.
   const [coverStatus, setCoverStatus] = useState('');
   const [role, setRole] = useState('viewer');
   const [contentEpoch, setContentEpoch] = useState(1);
@@ -457,8 +441,6 @@ export default function CloudEditor({
       editor={editor}
       onRestore={setContentEpoch}
       onOpenWorkspace={onClose}
-      panelPosition={panelPosition}
-      onPanelPositionChange={updatePanelPosition}
     />
   ) : null;
   const commentsPanel = !focusMode ? (
@@ -476,8 +458,6 @@ export default function CloudEditor({
       editor={editor}
       onRestore={setContentEpoch}
       onOpenWorkspace={onClose}
-      panelPosition={panelPosition}
-      onPanelPositionChange={updatePanelPosition}
     />
   ) : null;
 
@@ -536,8 +516,8 @@ export default function CloudEditor({
           Este documento está en solo lectura para tu rol o versión de esquema.
         </p>
       ) : null}
-      {panelPosition === 'top' ? toolsPanel : null}
-      <div className={panelPosition === 'top' ? 'mt-6' : ''}>
+      {toolsPanel}
+      <div className="mt-6">
         <div className="document-print-area">
           <div className="mb-4">
             {editingTitle ? (
@@ -603,7 +583,6 @@ export default function CloudEditor({
         </div>
         {commentsPanel}
       </div>
-      {panelPosition === 'bottom' ? toolsPanel : null}
     </main>
   );
 }

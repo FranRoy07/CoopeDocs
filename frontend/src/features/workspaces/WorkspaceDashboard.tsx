@@ -4,6 +4,7 @@ import CollectionDesigner from '../designer/CollectionDesigner';
 import type { CollectionDesign, TemplateSpec } from '../designer/designerModel';
 import { apiRequest } from '../../lib/api';
 import { getPendingGuestDocuments } from '../../lib/importGuestDocuments';
+import { TEMPLATE_CARDS } from '../../lib/templateCatalog';
 import AdminPanel from '../admin/AdminPanel';
 import ThemePicker from '../theme/ThemePicker';
 
@@ -136,6 +137,7 @@ export default function WorkspaceDashboard({
   const [loadingTrash, setLoadingTrash] = useState(false);
   const [loadingActivity, setLoadingActivity] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
+  const [section, setSection] = useState<'home' | 'profile'>('home');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -465,11 +467,20 @@ export default function WorkspaceDashboard({
     <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-8">
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-sm text-slate-400">Sesión iniciada</p>
-          <h1 className="text-2xl font-semibold">{user.name || user.email}</h1>
+        <div className="flex items-center gap-3">
+          <img
+            src={`https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(user.name || user.email)}&backgroundColor=5f966f&textColor=f3f7f4`}
+            alt=""
+            className="size-10 rounded-xl border border-slate-700 bg-slate-800"
+          />
+          <div>
+            <p className="text-sm text-slate-400">Sesión iniciada</p>
+            <h1 className="text-2xl font-semibold">{user.name || user.email}</h1>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={section === 'home' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setSection('home')}>Inicio</button>
+          <button type="button" className={section === 'profile' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setSection('profile')}>Mi perfil</button>
           <ThemePicker compact />
           {user.is_staff ? (
             <button type="button" onClick={() => setShowAdmin(true)} className="rounded-lg border border-[#6f8f77]/60 px-3 py-2 text-sm text-[#d7e5da]">
@@ -486,6 +497,50 @@ export default function WorkspaceDashboard({
         </div>
       </header>
 
+      {section === 'home' ? (
+        <section className="mt-8 space-y-6">
+          <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6">
+            <p className="text-sm text-slate-400">Inicio</p>
+            <h2 className="mt-1 text-2xl font-semibold">¿Qué querés crear hoy?</h2>
+            <p className="mt-2 text-sm text-slate-400">Elegí una plantilla y empezá a trabajar en tu espacio.</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <label className="text-sm text-slate-300">Espacio
+                <select aria-label="Workspace" value={workspaceId} onChange={(e) => { setWorkspaceId(e.target.value); setCollections([]); setDocuments([]); }} className="ml-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+                  {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                </select>
+              </label>
+              <label className="text-sm text-slate-300">Carpeta
+                <select aria-label="Colección" value={collectionId} onChange={(e) => setCollectionId(e.target.value)} className="ml-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+                  {collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {TEMPLATE_CARDS.map((card) => (
+                <button key={card.key} type="button" onClick={() => {
+                  if (!workspaceId || !collectionId) { setMessage('Selecciona un espacio y una carpeta.'); return; }
+                  void (async () => {
+                    try {
+                      const res = await apiRequest<{ id: string; title: string }>('/api/v1/documents/', { method: 'POST', body: JSON.stringify({ workspace: workspaceId, collection: collectionId, title: card.sampleTitle, item_type: collections.find((c)=>c.id===collectionId)?.template_key ?? card.key }) });
+                      await refreshWorkspaces();
+                      setSection('profile');
+                      setActiveDocument({ id: res.id, title: res.title || card.sampleTitle, templateKey: collections.find((c)=>c.id===collectionId)?.template_key ?? card.key, workspaceId, collectionId });
+                    } catch (err) { setMessage(err instanceof Error ? err.message : 'No se pudo crear el documento.'); }
+                  })();
+                }} className="group rounded-2xl border border-slate-800 bg-slate-950/50 p-4 text-left transition hover:border-[#6f8f77] hover:bg-slate-900">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="grid size-10 place-items-center rounded-xl bg-slate-800 text-xl" aria-hidden="true">{card.icon}</span>
+                    <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">{card.category}</span>
+                  </div>
+                  <h3 className="mt-3 font-semibold text-slate-100">{card.name}</h3>
+                  <p className="mt-1 text-sm leading-6 text-slate-400">{card.description}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : (
+      <>
       {pendingGuestDocs > 0 && onImportLocalDocs ? (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
           <span>Tienes {pendingGuestDocs} documento(s) local(es) pendientes de importar.</span>
@@ -573,7 +628,7 @@ export default function WorkspaceDashboard({
               onClick={() => void openDesigner()}
               className="rounded-lg border border-[#6f8f77]/60 px-3 py-2 text-sm text-[#d7e5da] disabled:opacity-40"
             >
-              Diseñar colección
+              Configurar colección (avanzado)
             </button>
           </div>
           <ul className="mt-5 divide-y divide-slate-800">
@@ -893,6 +948,8 @@ export default function WorkspaceDashboard({
           </ul>
         </section>
       ) : null}
+      </>
+      )}
       {message ? <p role="status" className="mt-5 text-sm text-slate-300">{message}</p> : null}
     </main>
   );

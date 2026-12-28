@@ -9,6 +9,7 @@ import InvitationResponse from './features/workspaces/InvitationResponse';
 import ThemePicker from './features/theme/ThemePicker';
 import type { GuestDocumentIndex } from './lib/guestDocuments';
 import { getPendingGuestDocuments } from './lib/importGuestDocuments';
+import { createGuestDocument } from './lib/guestDocuments';
 import { TEMPLATE_CARDS } from './lib/templateCatalog';
 
 type ApiStatus = 'loading' | 'ok' | 'error';
@@ -145,13 +146,24 @@ export default function App() {
     return () => controller.abort();
   }, [authRefresh]);
 
-  const view = STATUS_VIEW[status];
+  void status; void STATUS_VIEW;
   const invitationToken = window.location.pathname.match(
     /^\/invitations\/([^/]+)\/?$/,
   )?.[1];
   const resetMatch = window.location.pathname.match(/^\/reset-password\/([^/]+)\/([^/]+)\/?$/);
   const [newPassword, setNewPassword] = useState('');
   const [resetMsg, setResetMsg] = useState('');
+
+  useEffect(() => {
+    const onPop = () => {
+      const p = window.location.pathname;
+      if (p === '/login') { setLoginView(true); setRegisterView(false); setGuestView(false); }
+      else if (p === '/register') { setRegisterView(true); setLoginView(false); setGuestView(false); }
+      else if (p === '/' || p === '') { setLoginView(false); setRegisterView(false); setGuestView(false); setGuestDocument(null); }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const confirmReset = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -177,6 +189,7 @@ export default function App() {
     setStatus('loading');
     setRefreshKey((value) => value + 1);
   };
+  void retry;
 
   if (resetMatch) {
     return (
@@ -297,7 +310,7 @@ export default function App() {
 
       <div className="relative mx-auto flex min-h-screen w-full max-w-5xl flex-col px-6 py-8 sm:px-10">
         <header className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+          <button type="button" onClick={() => { window.history.pushState(null, '', '/'); setGuestView(false); setGuestDocument(null); setLoginView(false); setRegisterView(false); }} className="flex items-center gap-3 text-left" aria-label="Ir al inicio de Coope Docs">
             <div
               aria-hidden="true"
               className="grid size-10 place-items-center rounded-xl bg-[#5f7f67] text-sm font-bold text-[#f3f7f4]"
@@ -308,7 +321,7 @@ export default function App() {
               <p className="font-semibold tracking-tight">Coope Docs</p>
               <p className="text-xs text-slate-400">Documentos colaborativos</p>
             </div>
-          </div>
+          </button>
           <div className="flex flex-wrap items-center gap-2">
             {installPrompt ? (
               <button
@@ -329,14 +342,14 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setLoginView(true)}
+              onClick={() => { window.history.pushState(null, '', '/login'); setLoginView(true); }}
               className="rounded-full border border-[#6f8f77]/50 bg-[#5f7f67]/10 px-3 py-1 text-xs font-medium text-[#d7e5da]"
             >
               Iniciar sesión
             </button>
             <button
               type="button"
-              onClick={() => setRegisterView(true)}
+              onClick={() => { window.history.pushState(null, '', '/register'); setRegisterView(true); }}
               className="btn-primary btn-xs"
             >
               Crear cuenta
@@ -364,7 +377,7 @@ export default function App() {
               </div>
               <button
                 type="button"
-                onClick={() => { setGuestTemplate('free'); setGuestView(true); }}
+                onClick={() => setGuestDocument(createGuestDocument('Documento sin título', 'free'))}
                 className="btn-secondary btn-sm"
               >
                 Empezar en blanco
@@ -376,7 +389,7 @@ export default function App() {
                 <button
                   key={card.key}
                   type="button"
-                  onClick={() => { setGuestTemplate(card.key); setGuestView(true); }}
+                  onClick={() => setGuestDocument(createGuestDocument(card.sampleTitle, card.key))}
                   className="group rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-left transition hover:border-[#6f8f77] hover:bg-slate-900"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -389,49 +402,6 @@ export default function App() {
                 </button>
               ))}
             </div>
-          </section>
-
-          <section
-            aria-labelledby="system-status-title"
-            className="mt-10 grid gap-6 lg:grid-cols-[1.2fr_0.8fr]"
-          >
-            <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-6 shadow-2xl shadow-black/20">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <h2 id="system-status-title" className="text-lg font-semibold">Estado del sistema</h2>
-                  <p className="mt-1 text-sm text-slate-400">Comprobación en vivo del servicio de API.</p>
-                </div>
-                <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${view.badgeClass}`}>
-                  <span aria-hidden="true" className={`size-1.5 rounded-full ${view.dotClass}`} />
-                  {view.label}
-                </span>
-              </div>
-              <div className="mt-6 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-wider text-slate-400">API Django</p>
-                    <code className="mt-1 block text-sm text-slate-200">/api/v1/health/</code>
-                  </div>
-                  <button type="button" onClick={retry} disabled={status === 'loading'} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:border-slate-600 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
-                    Reintentar
-                  </button>
-                </div>
-                <p role="status" aria-live="polite" className="mt-4 text-sm text-slate-300">{view.message}</p>
-              </div>
-            </div>
-
-            <aside className="rounded-3xl border border-slate-800 bg-slate-900/40 p-6">
-              <h2 className="text-lg font-semibold">Ya disponible en esta versión</h2>
-              <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-300">
-                <li>Workspaces con roles e invitaciones.</li>
-                <li>Documentos, recetas y edición colaborativa.</li>
-                <li>Comentarios, versiones y restauración segura.</li>
-                <li>Temas visuales personalizables (el diferenciador de Coope Docs).</li>
-              </ul>
-              <p className="mt-5 border-t border-slate-800 pt-4 text-sm leading-6 text-slate-400">
-                Podés empezar en modo invitado. Al crear cuenta, tus documentos locales se pueden importar.
-              </p>
-            </aside>
           </section>
         </main>
 

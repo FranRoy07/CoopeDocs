@@ -203,7 +203,7 @@ export interface ThemePrefs {
 
 export const DEFAULT_PREFS: ThemePrefs = {
   theme: DEFAULT_THEME,
-  fontSize: 'md',
+  fontSize: 'lg',
   density: 'comfortable',
 };
 
@@ -220,8 +220,8 @@ export function loadThemePrefs(): ThemePrefs {
     }
     const parsed = JSON.parse(raw) as Partial<ThemePrefs>;
     const theme = THEMES.some((t) => t.id === parsed.theme) ? (parsed.theme as ThemeId) : DEFAULT_THEME;
-    const fontSize = ['sm', 'md', 'lg'].includes(parsed.fontSize as string) ? (parsed.fontSize as ThemePrefs['fontSize']) : 'md';
-    const density = ['comfortable', 'compact'].includes(parsed.density as string) ? (parsed.density as ThemePrefs['density']) : 'comfortable';
+    const fontSize = 'lg' as const;
+    const density = 'comfortable' as const;
     const accent = typeof parsed.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(parsed.accent) ? parsed.accent : undefined;
     return { theme, accent, fontSize, density };
   } catch {

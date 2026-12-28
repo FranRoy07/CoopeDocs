@@ -72,6 +72,17 @@ En Fase 3 se agregó el diferenciador visual/producto: temas personalizables y u
 | Admin / Seguridad Fase 2 | Implementado | CI remoto Fase 2 verde |
 | Deploy/demo | Pendiente | Fase 5 (última) |
 
+## Fase A — avance UX/pre-deploy (2026-12-28)
+
+- Logo clickeable a inicio; landing sin “estado del sistema”; plantilla sin sesión abre directo al editor.
+- Invitado: permite editar/insertar imagen, bloquea descarga/exportación.
+- Registro/login: reglas de contraseña + mostrar/ocultar; email de bienvenida en registro.
+- Onboarding simplificado (Mi espacio editable, General por defecto, importación opcional).
+- Inicio autenticado con avatar DiceBear + plantillas; gestión movida a “Mi perfil”.
+- “Diseñar colección” renombrado a “Configurar colección (avanzado)”.
+- Navegación básica por historial (login/registro/inicio).
+- Pendiente: perfil completo (cambio nombre 2 semanas, cambio email/pass por correo, avatar editable), ruteo completo, documentos sin colección (migración), QA/E2E.
+
 ## Fase A — avance técnico (pre-deploy)
 
 - Verde más vívido aplicado (CSS + temas Grafito/Claro/Bosque).

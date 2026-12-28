@@ -26,6 +26,7 @@ export default function LoginForm({
 }) {
   const [email, setEmail] = useState(invitationEmail ?? '');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState('');
   const [mode, setMode] = useState<'login' | 'reset'>('login');
 
@@ -83,7 +84,10 @@ export default function LoginForm({
         {mode === 'login' ? (
           <label className="block text-sm text-slate-300">
             Contraseña
-            <input aria-label="Contraseña" autoComplete="current-password" type="password" required value={password} onChange={(event) => setPassword(event.target.value)} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" />
+            <div className="mt-2 flex gap-2">
+              <input aria-label="Contraseña" autoComplete="current-password" type={showPassword ? 'text' : 'password'} required value={password} onChange={(event) => setPassword(event.target.value)} className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" />
+              <button type="button" className="btn-secondary" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showPassword ? 'Ocultar' : 'Ver'}</button>
+            </div>
           </label>
         ) : null}
         <button type="submit" className="btn-primary w-full">{mode === 'login' ? 'Entrar' : 'Enviar instrucciones'}</button>

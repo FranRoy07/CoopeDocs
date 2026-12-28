@@ -95,6 +95,23 @@ class RegisterView(APIView):
         _seed_examples_for_user(user)
         login(request, user)
         rotate_token(request)
+        try:
+            from django.conf import settings
+            from django.core.mail import send_mail
+
+            send_mail(
+                "Bienvenido/a a CoopeDocs",
+                (
+                    f"Hola {user.name or user.email},\n\n"
+                    "Tu cuenta en CoopeDocs fue creada correctamente.\n\n"
+                    "Ya podés empezar a crear y colaborar en tus documentos."
+                ),
+                getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@coopedocs.local"),
+                [user.email],
+                fail_silently=True,
+            )
+        except Exception:
+            pass
         return Response(
             {
                 "user": UserSerializer(user).data,

@@ -1,5 +1,25 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-12-28 - Fase A (UX previa a deploy)
+
+### Añadido / Cambiado
+- Logo/brand clickable al inicio.
+- Sin sesión: plantilla abre directo al editor (invitado), sin paso intermedio.
+- Estado del sistema ocultado en landing pública.
+- Tema: sin controles de tamaño/densidad; tamaño grande por defecto; “Color personalizado”.
+- Modo invitado: permite editar/insertar imagen (local/URL) pero no descargar/exportar.
+- Registro: reglas de contraseña visibles + mostrar/ocultar contraseña; email de bienvenida al registrarse.
+- Onboarding simplificado: “Mi espacio” editable, carpeta General por defecto, sin importar bloqueante; botón “Ingresar a mi espacio”; importación local opcional.
+- Inicio autenticado separado de perfil (avatar DiceBear, plantillas rápidas) + sección Mi perfil con gestión existente.
+- “Diseñar colección” renombrado a “Configurar colección (avanzado)”.
+- Navegación básica por historial (login/registro/inicio).
+
+### Pendiente
+- Perfil completo (cambiar nombre 1 vez/2 semanas, cambio email/contraseña por correo con token, avatar editable).
+- Ruteo completo/back-refresh para todas las vistas internas.
+- Documentos sin colección (requiere migración/modelo/API).
+- QA manual y E2E colaboración real (flaky).
+
 ## [Sin publicar] - 2026-03-27 - Fase A (cierre local pre-deploy)
 
 ### Añadido / Cambiado

@@ -84,37 +84,14 @@ export default function ThemePicker({ compact = false }: { compact?: boolean }) 
             ))}
           </div>
 
-          <div className="mt-4 grid gap-3 border-t border-slate-700 pt-4 sm:grid-cols-3">
-            <label className="text-xs text-slate-400">
-              Tamaño de letra
-              <select
-                className="input-base mt-1 !py-2 text-sm"
-                value={prefs.fontSize}
-                onChange={(e) => update({ fontSize: e.target.value as ThemePrefs['fontSize'] })}
-              >
-                <option value="sm">Pequeña</option>
-                <option value="md">Media</option>
-                <option value="lg">Grande</option>
-              </select>
-            </label>
-            <label className="text-xs text-slate-400">
-              Densidad
-              <select
-                className="input-base mt-1 !py-2 text-sm"
-                value={prefs.density}
-                onChange={(e) => update({ density: e.target.value as ThemePrefs['density'] })}
-              >
-                <option value="comfortable">Cómoda</option>
-                <option value="compact">Compacta</option>
-              </select>
-            </label>
-            <label className="text-xs text-slate-400">
-              Acento personalizado
-              <div className="mt-1 flex items-center gap-2">
+          <div className="mt-4 border-t border-slate-700 pt-4">
+            <label className="block text-xs text-slate-400">
+              Color personalizado
+              <div className="mt-2 flex flex-wrap items-center gap-2">
                 <input
                   type="color"
-                  aria-label="Color de acento"
-                  value={prefs.accent ?? THEMES.find((t) => t.id === prefs.theme)?.vars['--app-accent'] ?? '#7f9f87'}
+                  aria-label="Color personalizado"
+                  value={prefs.accent ?? THEMES.find((t) => t.id === prefs.theme)?.vars['--app-accent'] ?? '#72aa82'}
                   onChange={(e) => update({ accent: e.target.value })}
                   className="h-10 w-12 rounded border border-slate-700 bg-transparent p-1"
                 />

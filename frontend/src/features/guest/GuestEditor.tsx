@@ -64,7 +64,7 @@ function DocumentEditor({
       StarterKit.configure({
         undoRedo: false,
       }),
-      Image.configure({ inline: false, allowBase64: false }),
+      Image.configure({ inline: false, allowBase64: true }),
       Placeholder.configure({
         placeholder: 'Escribe aqu?...',
       }),
@@ -119,12 +119,44 @@ function DocumentEditor({
     }
   }, [editor, templateKey, ydoc, synced]);
 
+  const insertImageFile = async () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/jpeg,image/png,image/webp';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) { window.alert('Imagen demasiado grande para modo invitado (máx 2 MB).'); return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const src = typeof reader.result === 'string' ? reader.result : '';
+        if (src) editor?.chain().focus().setImage({ src, alt: file.name }).run();
+      };
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  };
+
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/60">
-      <EditorContent
-        editor={editor}
-        className="min-h-[420px] px-6 py-5 text-slate-100 [&_.tiptap]:min-h-[380px] [&_.tiptap]:outline-none [&_.tiptap_p.is-editor-empty:first-child::before]:pointer-events-none [&_.tiptap_p.is-editor-empty:first-child::before]:float-left [&_.tiptap_p.is-editor-empty:first-child::before]:h-0 [&_.tiptap_p.is-editor-empty:first-child::before]:text-slate-400 [&_.tiptap_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]"
-      />
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
+        <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().undo().run()}>Deshacer</button>
+        <button type="button" className="btn-secondary btn-sm" onClick={() => editor?.chain().focus().redo().run()}>Rehacer</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBold().run()}>Negrita</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleItalic().run()}>Cursiva</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBulletList().run()}>Lista</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleOrderedList().run()}>Lista numerada</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().setHorizontalRule().run()}>Separador</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => void insertImageFile()}>Insertar imagen</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => { const url = window.prompt('URL de imagen (https://...)'); if (url) editor?.chain().focus().setImage({ src: url }).run(); }}>Imagen por URL</button>
+      </div>
+      <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/60">
+        <EditorContent
+          editor={editor}
+          className="min-h-[420px] px-6 py-5 text-slate-100 [&_.tiptap]:min-h-[380px] [&_.tiptap]:outline-none [&_.tiptap_p.is-editor-empty:first-child::before]:pointer-events-none [&_.tiptap_p.is-editor-empty:first-child::before]:float-left [&_.tiptap_p.is-editor-empty:first-child::before]:h-0 [&_.tiptap_p.is-editor-empty:first-child::before]:text-slate-400 [&_.tiptap_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]"
+        />
+      </div>
+      <p className="text-xs text-slate-400">Modo invitado: podés editar e insertar contenido localmente. Para descargar/exportar, creá una cuenta.</p>
     </div>
   );
 }

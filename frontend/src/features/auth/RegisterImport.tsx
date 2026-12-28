@@ -1,22 +1,16 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { listGuestDocuments } from '../../lib/guestDocuments';
 import { getPendingGuestDocuments, importGuestDocuments } from '../../lib/importGuestDocuments';
 
-interface AuthUser {
-  id: string;
-  email: string;
-  name: string;
-}
+interface AuthUser { id: string; email: string; name: string; }
+interface Workspace { id: string; name: string; }
+interface Collection { id: string; name: string; }
 
-interface Workspace {
-  id: string;
-  name: string;
-}
-
-interface Collection {
-  id: string;
-  name: string;
+async function fetchCsrf(): Promise<string> {
+  const res = await fetch('/api/v1/auth/csrf/', { credentials: 'include', headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error('No se pudo validar la solicitud.');
+  return ((await res.json()) as { csrf_token: string }).csrf_token;
 }
 
 export default function RegisterImport({
@@ -29,96 +23,119 @@ export default function RegisterImport({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [status, setStatus] = useState(initialUser ? 'Selecciona dónde importar tus documentos locales.' : '');
+  const [showPassword, setShowPassword] = useState(false);
+  const [status, setStatus] = useState(initialUser ? 'Configura tu espacio para continuar.' : '');
   const [user, setUser] = useState<AuthUser | null>(initialUser);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [selectedWorkspace, setSelectedWorkspace] = useState('');
-  const [collections, setCollections] = useState<Collection[]>([]);
+  const [workspaceName, setWorkspaceName] = useState('Mi espacio');
+  const [createNew, setCreateNew] = useState(false);
+  const [, setCollections] = useState<Collection[]>([]);
   const [selectedCollection, setSelectedCollection] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const guestDocuments = listGuestDocuments();
+  const pendingCount = guestDocuments.filter((d) => !d.imported).length;
 
   useEffect(() => {
     if (!user) return;
     void (async () => {
       try {
-        const workspacesResponse = await fetch('/api/v1/workspaces/', {
-          credentials: 'include',
-          headers: { Accept: 'application/json' },
-        });
-        if (!workspacesResponse.ok) throw new Error('workspaces');
-        const workspaceBody = (await workspacesResponse.json()) as { results: Workspace[] };
-        setWorkspaces(workspaceBody.results);
-        setSelectedWorkspace(workspaceBody.results[0]?.id ?? '');
-        setSelectedIds(getPendingGuestDocuments().map((document) => document.id));
+        const res = await fetch('/api/v1/workspaces/', { credentials: 'include', headers: { Accept: 'application/json' } });
+        if (!res.ok) throw new Error('workspaces');
+        const body = (await res.json()) as { results: Workspace[] };
+        setWorkspaces(body.results);
+        const first = body.results[0];
+        setSelectedWorkspace(first?.id ?? '');
+        setWorkspaceName(first?.name ?? 'Mi espacio');
+        setCreateNew(body.results.length === 0);
+        setSelectedIds(getPendingGuestDocuments().map((d) => d.id));
       } catch {
-        setStatus('No se pudieron cargar los workspaces.');
+        setStatus('No se pudieron cargar tus espacios.');
       }
     })();
   }, [user]);
 
   useEffect(() => {
-    if (!user || !selectedWorkspace) return;
-    void fetch(`/api/v1/workspaces/${selectedWorkspace}/collections/`, {
-      credentials: 'include',
-      headers: { Accept: 'application/json' },
-    })
-      .then((response) => (response.ok ? response.json() : Promise.reject()))
+    if (!user || !selectedWorkspace || createNew) return;
+    void fetch(`/api/v1/workspaces/${selectedWorkspace}/collections/`, { credentials: 'include', headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((data: Collection[]) => {
         setCollections(data);
-        setSelectedCollection(data.find((item) => item.name === 'General')?.id ?? data[0]?.id ?? '');
+        setSelectedCollection(data.find((i) => i.name === 'General')?.id ?? data[0]?.id ?? '');
       })
-      .catch(() => setStatus('No se pudieron cargar las colecciones.'));
-  }, [selectedWorkspace, user]);
+      .catch(() => undefined);
+  }, [selectedWorkspace, user, createNew]);
 
   const register = async (event: React.FormEvent) => {
     event.preventDefault();
-    setStatus('Creando cuenta…');
+    setStatus('Creando cuenta...');
     try {
-      const csrfResponse = await fetch('/api/v1/auth/csrf/', {
-        credentials: 'include',
-        headers: { Accept: 'application/json' },
-      });
-      if (!csrfResponse.ok) throw new Error('csrf');
-      const csrfBody = (await csrfResponse.json()) as { csrf_token: string };
-
+      const csrf = await fetchCsrf();
       const response = await fetch('/api/v1/auth/register/', {
         method: 'POST',
         credentials: 'include',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          'X-CSRFToken': csrfBody.csrf_token,
-        },
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
         body: JSON.stringify({ email, password, name }),
       });
-      const body = (await response.json()) as
-        | { user: AuthUser }
-        | { error: { message: string } };
+      const body = (await response.json()) as { user: AuthUser } | { error: { message: string } };
       if (!response.ok || 'error' in body) {
         throw new Error('error' in body ? body.error.message : 'No se pudo crear la cuenta.');
       }
       setUser(body.user);
-      setStatus('Cuenta creada. Elige qué documentos locales importar.');
+      setStatus('Cuenta creada. Configura tu espacio para empezar.');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'No se pudo crear la cuenta.');
     }
   };
 
-  const importSelected = async () => {
-    if (!selectedWorkspace || !selectedCollection) {
-      setStatus('Selecciona un workspace y una colección.');
-      return;
+  const enterWorkspace = async () => {
+    setStatus('Preparando tu espacio...');
+    try {
+      const csrf = await fetchCsrf();
+      let wsId = selectedWorkspace;
+      if (createNew || !wsId) {
+        const res = await fetch('/api/v1/workspaces/', {
+          method: 'POST', credentials: 'include',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+          body: JSON.stringify({ name: workspaceName.trim() || 'Mi espacio' }),
+        });
+        if (!res.ok) throw new Error('No se pudo crear el espacio.');
+        const ws = (await res.json()) as Workspace;
+        wsId = ws.id;
+      } else {
+        const current = workspaces.find((w) => w.id === wsId);
+        if (current && workspaceName.trim() && workspaceName.trim() !== current.name) {
+          await fetch(`/api/v1/workspaces/${wsId}/`, {
+            method: 'PATCH', credentials: 'include',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+            body: JSON.stringify({ name: workspaceName.trim() }),
+          });
+        }
+      }
+      // ensure we have a collection for optional import
+      if (wsId) {
+        const colsRes = await fetch(`/api/v1/workspaces/${wsId}/collections/`, { credentials: 'include', headers: { Accept: 'application/json' } });
+        if (colsRes.ok) {
+          const cols = (await colsRes.json()) as Collection[];
+          const general = cols.find((c) => c.name === 'General') ?? cols[0];
+          if (general) setSelectedCollection(general.id);
+        }
+      }
+      onClose();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'No se pudo preparar el espacio.');
     }
+  };
+
+  const importSelected = async () => {
+    if (!selectedWorkspace || !selectedCollection) { setStatus('No hay un espacio/colección disponible para importar.'); return; }
     setImporting(true);
-    setStatus('Importando documentos…');
+    setStatus('Importando documentos...');
     try {
       const selected = guestDocuments.filter((item) => selectedIds.includes(item.id) && !item.imported);
-      const result = await importGuestDocuments(selected, {
-        workspaceId: selectedWorkspace,
-        collectionId: selectedCollection,
-      });
+      const result = await importGuestDocuments(selected, { workspaceId: selectedWorkspace, collectionId: selectedCollection });
       const parts: string[] = [];
       if (result.imported) parts.push(`${result.imported} importado(s)`);
       if (result.skipped) parts.push(`${result.skipped} ya importado(s)`);
@@ -131,118 +148,85 @@ export default function RegisterImport({
     }
   };
 
-  const pendingCount = guestDocuments.filter((d) => !d.imported).length;
-
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-3xl px-6 py-10">
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
-      <button type="button" onClick={onClose} className="text-sm text-slate-400">
-        Volver
-      </button>
-      <h1 className="mt-6 text-3xl font-semibold">{initialUser ? 'Importar documentos locales' : 'Crear cuenta'}</h1>
+      <button type="button" onClick={onClose} className="text-sm text-slate-400">Volver</button>
+      <h1 className="mt-6 text-3xl font-semibold">{user ? 'Tu espacio' : 'Crear cuenta'}</h1>
+
       {!user ? (
         <form onSubmit={register} className="mt-8 space-y-4">
-          <input
-            aria-label="Nombre"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Nombre"
-            className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3"
-          />
-          <input
-            aria-label="Correo"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="correo@ejemplo.com"
-            className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3"
-          />
-          <input
-            aria-label="Contraseña"
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Contraseña"
-            className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3"
-          />
-          <button
-            type="submit"
-            className="btn-primary w-full"
-          >
-            Crear cuenta
-          </button>
+          <label className="block text-sm text-slate-300">Nombre
+            <input aria-label="Nombre" value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3" />
+          </label>
+          <label className="block text-sm text-slate-300">Correo
+            <input aria-label="Correo" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="correo@ejemplo.com" className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3" />
+          </label>
+          <label className="block text-sm text-slate-300">Contraseña
+            <div className="mt-2 flex gap-2">
+              <input aria-label="Contraseña" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Contraseña" className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3" />
+              <button type="button" className="btn-secondary" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showPassword ? 'Ocultar' : 'Ver'}</button>
+            </div>
+          </label>
+          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3 text-xs text-slate-400">
+            <p className="font-medium text-slate-300">La contraseña debe:</p>
+            <ul className="mt-1 list-disc pl-5 space-y-1">
+              <li>Tener al menos 8 caracteres.</li>
+              <li>No ser demasiado común ni solo números.</li>
+              <li>No parecerse a tu nombre o correo.</li>
+            </ul>
+          </div>
+          <button type="submit" className="btn-primary w-full">Crear cuenta</button>
         </form>
       ) : (
         <section className="mt-8 space-y-5">
-          <p className="text-sm text-slate-400">
-            {pendingCount > 0
-              ? `Tienes ${pendingCount} documento(s) local(es) pendiente(s) de importar.`
-              : 'No hay documentos locales pendientes, pero puedes revisar la lista.'}
-          </p>
-          <div>
-            <label className="mb-2 block text-sm text-slate-400">Workspace</label>
-            <select
-              aria-label="Workspace destino"
-              value={selectedWorkspace}
-              onChange={(event) => setSelectedWorkspace(event.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3"
-            >
-              {workspaces.map((workspace) => (
-                <option key={workspace.id} value={workspace.id}>
-                  {workspace.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="mb-2 block text-sm text-slate-400">Colección</label>
-            <select
-              aria-label="Colección destino"
-              value={selectedCollection}
-              onChange={(event) => setSelectedCollection(event.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3"
-            >
-              {collections.map((collection) => (
-                <option key={collection.id} value={collection.id}>
-                  {collection.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <fieldset>
-            <legend className="mb-3 text-sm text-slate-400">Documentos locales para importar</legend>
-            {guestDocuments.length === 0 ? (
-              <p className="text-sm text-slate-400">No hay documentos locales.</p>
-            ) : null}
-            {guestDocuments.map((document) => (
-              <label key={document.id} className="flex items-center gap-3 py-2">
-                <input
-                  type="checkbox"
-                  checked={selectedIds.includes(document.id)}
-                  disabled={Boolean(document.imported)}
-                  onChange={(event) =>
-                    setSelectedIds((current) =>
-                      event.target.checked
-                        ? [...current, document.id]
-                        : current.filter((id) => id !== document.id),
-                    )
-                  }
-                />
-                <span>
-                  {document.title}
-                  {document.imported ? <span className="ml-2 text-xs text-[#b7cbbd]">(ya importado)</span> : null}
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <button
-            type="button"
-            disabled={importing}
-            onClick={() => void importSelected()}
-            className="btn-primary w-full disabled:opacity-45"
-          >
-            {importing ? 'Importando…' : 'Importar seleccionados'}
-          </button>
+          <p className="text-sm text-slate-400">Elegí un nombre para tu espacio. Podés cambiarlo después.</p>
+
+          {workspaces.length > 0 ? (
+            <label className="block text-sm text-slate-300">Espacio
+              <select aria-label="Espacio" value={createNew ? '__new__' : selectedWorkspace} onChange={(e) => {
+                const v = e.target.value;
+                if (v === '__new__') { setCreateNew(true); setWorkspaceName('Mi espacio'); return; }
+                setCreateNew(false); setSelectedWorkspace(v);
+                const ws = workspaces.find((w) => w.id === v);
+                if (ws) setWorkspaceName(ws.name);
+              }} className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3">
+                {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                <option value="__new__">+ Crear un espacio nuevo</option>
+              </select>
+            </label>
+          ) : null}
+
+          <label className="block text-sm text-slate-300">Nombre del espacio
+            <input aria-label="Nombre del espacio" value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} placeholder="Mi espacio" className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3" />
+          </label>
+
+          <p className="text-sm text-slate-400">Carpeta inicial: <span className="text-slate-200">General</span> (podés crear más carpetas después).</p>
+
+          <button type="button" onClick={() => void enterWorkspace()} className="btn-primary w-full">Ingresar a mi espacio</button>
+
+          {pendingCount > 0 ? (
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-4">
+              <button type="button" className="text-sm font-medium text-slate-200" onClick={() => setShowImport((v) => !v)}>
+                {showImport ? 'Ocultar' : 'Importar documentos locales (opcional)'} ({pendingCount})
+              </button>
+              {showImport ? (
+                <div className="mt-3 space-y-3">
+                  <p className="text-xs text-slate-400">Si querés, importalos ahora. Si no, podés hacerlo después.</p>
+                  {guestDocuments.map((document) => (
+                    <label key={document.id} className="flex items-center gap-3 py-1 text-sm">
+                      <input type="checkbox" checked={selectedIds.includes(document.id)} disabled={Boolean(document.imported)}
+                        onChange={(e) => setSelectedIds((current) => e.target.checked ? [...current, document.id] : current.filter((id) => id !== document.id))} />
+                      <span>{document.title}{document.imported ? <span className="ml-2 text-xs text-[#b7cbbd]">(ya importado)</span> : null}</span>
+                    </label>
+                  ))}
+                  <button type="button" disabled={importing} onClick={() => void importSelected()} className="btn-secondary btn-sm disabled:opacity-45">
+                    {importing ? 'Importando...' : 'Importar seleccionados'}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </section>
       )}
       {status ? <p role="status" className="mt-6 text-sm text-slate-300">{status}</p> : null}

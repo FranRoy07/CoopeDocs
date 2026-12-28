@@ -118,6 +118,12 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
 - **Validación:** backend `ruff` OK + `pytest --ds=config.settings_e2e -q --tb=short` = **125 passed**. Frontend `typecheck` OK + `lint` OK + `vitest --run` = **2 files / 8 tests passed**. Smoke Playwright manual local con evidencia de los flujos clave (landing/guest/login/registro/doc/panel/print/back-forward/perfil/colecciones/búsqueda).
 - **Servidores locales para QA:** backend `http://127.0.0.1:8000`, frontend `http://127.0.0.1:5173`, colaboración `ws://127.0.0.1:1234`.
 
+## Auditoría UX/UI (2026-12-28)
+
+- Auditoría completa de funcionamiento, diseño, textos y uso (usuario nuevo y recurrente) en `docs/UX_UI_AUDIT_PLAN.md`, con plan priorizado P0/P1/P2.
+- Ajuste aplicado: en modo invitado el panel de herramientas quedó arriba del título; en cuenta el orden es Panel -> Título -> Documento -> Comentarios/Historial, con pestaña inicial Editar y sin pestañas duplicadas de comentarios/historial en el panel superior.
+- Fase B (deploy/demo) sigue pendiente y no se inició.
+
 ## Pendientes principales
 
 1. **Reejecutar Playwright E2E completo** (`mvp.spec.ts`/`fase2.spec.ts`) en entorno de pruebas; `fase2.spec.ts` colaboración real sigue flaky localmente.

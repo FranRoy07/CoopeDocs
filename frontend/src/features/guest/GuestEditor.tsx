@@ -28,6 +28,7 @@ import ThemePicker from '../theme/ThemePicker';
 interface DocumentEditorProps {
   title: string;
   templateKey?: string;
+  onTitleChange: (title: string) => void;
   onTitleObserved: (title: string) => void;
   ydoc: Y.Doc;
 }
@@ -36,6 +37,7 @@ function DocumentEditor({
   title,
   templateKey,
   synced,
+  onTitleChange,
   onTitleObserved,
   ydoc,
 }: DocumentEditorProps & { synced: boolean }) {
@@ -212,6 +214,12 @@ function DocumentEditor({
         <button type="button" className="btn-ghost btn-sm" onClick={enlargeSelectedImage} title="Seleccioná una imagen y agrandala">Agrandar imagen</button>
         <button type="button" className="btn-ghost btn-sm" onClick={resetSelectedImageSize} title="Seleccioná una imagen para restaurar su tamaño">Tamaño original</button>
       </div>
+      <input
+        aria-label="Título del documento"
+        value={title}
+        onChange={(event) => onTitleChange(event.target.value)}
+        className="mb-4 w-full border-0 bg-transparent text-4xl font-semibold outline-none"
+      />
       <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/60">
         <EditorContent
           editor={editor}
@@ -300,18 +308,13 @@ export default function GuestEditor({
         </div>
       </header>
       <div className="document-print-area">
-        <input
-          aria-label="Título del documento"
-          value={title}
-          onChange={(event) => handleTitleChange(event.target.value)}
-          className="mb-4 w-full border-0 bg-transparent text-4xl font-semibold outline-none"
-        />
         {synced ? (
           <>
             <DocumentEditor
               title={title}
               templateKey={document.templateKey}
               synced={synced}
+              onTitleChange={handleTitleChange}
               onTitleObserved={handleTitleObserved}
               ydoc={ydoc}
             />

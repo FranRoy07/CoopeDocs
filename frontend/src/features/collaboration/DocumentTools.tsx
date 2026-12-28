@@ -123,7 +123,7 @@ export default function DocumentTools({
   const [members, setMembers] = useState<Array<{ id: string; name?: string; email?: string; role?: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'docx'>('md');
-  const [tab, setTab] = useState<'comments' | 'history' | 'export' | 'edit' | 'view' | 'insert' | 'share' | 'relations' | 'activity' | 'help' | 'settings'>('comments');
+  const [tab, setTab] = useState<'comments' | 'history' | 'export' | 'edit' | 'view' | 'insert' | 'share' | 'relations' | 'activity' | 'help' | 'settings'>(() => (layout === 'panel' ? 'edit' : 'comments'));
   const canComment = role === 'owner' || role === 'editor' || role === 'commenter';
 
   const exportDocument = () => {
@@ -414,9 +414,8 @@ export default function DocumentTools({
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Panel del documento</p>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Panel del documento">
-          {([
-            ['comments', `Comentarios (${threads.length})`],
-            ['history', `Historial (${snapshots.length})`],
+          {(([
+            ...(layout === 'panel' ? [] : [['comments', `Comentarios (${threads.length})`], ['history', `Historial (${snapshots.length})`]]),
             ['export', 'Archivo'],
             ['edit', 'Editar'],
             ['view', 'Ver'],
@@ -426,13 +425,13 @@ export default function DocumentTools({
             ['activity', 'Actividad'],
             ['help', 'Ayuda'],
             ['settings', 'Ajustes'],
-          ] as const).map(([id, label]) => (
+          ] as Array<[string, string]>)).map(([id, label]) => (
             <button
               key={id}
               type="button"
               role="tab"
               aria-selected={tab === id}
-              onClick={() => setTab(id)}
+              onClick={() => setTab(id as typeof tab)}
               className={`rounded-lg border px-3 py-2 text-sm transition ${tab === id ? 'border-[#6f8f77] bg-[#5f7f67]/15 text-[#d7e5da]' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
             >
               {label}

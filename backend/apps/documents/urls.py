@@ -2,6 +2,7 @@ from django.urls import path
 
 from apps.documents.document_import import DocumentImportView
 from apps.documents.export import DocumentExportView
+from apps.documents.file_import import DocumentFileParseView
 from apps.documents.organization_views import (
     DocumentPermissionDeleteView,
     DocumentPermissionsView,
@@ -9,6 +10,11 @@ from apps.documents.organization_views import (
     DocumentTrashRestoreView,
     WorkspaceSearchView,
     WorkspaceTrashView,
+)
+from apps.documents.sharing import (
+    DocumentShareLinkRevokeView,
+    DocumentShareLinkView,
+    PublicDocumentShareView,
 )
 from apps.documents.v1 import (
     CommentDetailView,
@@ -180,6 +186,26 @@ urlpatterns = [
         "documents/import/",
         DocumentImportView.as_view(),
         name="document-import",
+    ),
+    path(
+        "documents/parse-file/",
+        DocumentFileParseView.as_view(),
+        name="document-parse-file",
+    ),
+    path(
+        "documents/<uuid:document_id>/share-links/",
+        DocumentShareLinkView.as_view(),
+        name="document-share-links",
+    ),
+    path(
+        "documents/<uuid:document_id>/share-links/<uuid:link_id>/",
+        DocumentShareLinkRevokeView.as_view(),
+        name="document-share-link-revoke",
+    ),
+    path(
+        "public/share/<str:token>/",
+        PublicDocumentShareView.as_view(),
+        name="public-document-share",
     ),
     path(
         "documents/<uuid:document_id>/permissions/",

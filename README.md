@@ -2,9 +2,9 @@
 
 Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en colaboración real, persistencia en base de datos y trabajo offline.
 
-> **Estado actual (2026-12-28):** Fases 1 y 2 del plan maestro ejecutadas localmente (confianza + plantillas 2.0/editor).  
-> **Validado localmente:** backend `136 passed` + `ruff` OK; frontend `typecheck`, `lint`, `10 tests` y `build` OK; Playwright E2E `11/11` OK.  
-> **Pendiente:** Fase 3 (llegada: enlaces públicos, PWA, SEO, importación de archivos) y **Fase B** (despliegue/demo con Neon, storage, email real y monitoreo).
+> **Estado actual (2026-12-28):** Fases 1, 2 y 3 del plan maestro ejecutadas localmente (confianza, plantillas 2.0/editor y crecimiento).  
+> **Validado localmente:** backend `139 passed` + `ruff` OK; frontend `typecheck`, `lint`, `10 tests` y `build` OK; Playwright E2E `13/13` OK.  
+> **Pendiente:** Fase B (despliegue/demo con Neon, storage, email real y monitoreo) y los pendientes parciales de Fase 3 listados en `docs/PROJECT_PROGRESS.md`.
 
 ## Fuente de verdad documental
 
@@ -16,7 +16,7 @@ Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en col
 ## Qué incluye hoy (implementado)
 
 - **Cuentas y acceso:** registro, login, logout, sesión, CSRF, recuperación de contraseña, cambio de contraseña y cambio de correo con token.
-- **Workspaces y permisos:** workspaces, membresías, roles, invitaciones y control de acceso.
+- **Workspaces y permisos:** workspaces, membresías, roles, invitaciones por correo y por enlace, gestión de miembros y control de acceso.
 - **Documentos y colecciones:** CRUD, colecciones, 26 plantillas con estructura inicial y campos tipados (receta, wiki, presupuesto, inventario, tareas, acta, CV, etc.), vista previa, favoritas y plantillas guardadas por el usuario; diseño de colección configurable.
 - **Editor local/cloud:** editor TipTap + Yjs, persistencia local (IndexedDB), modo invitado.
 - **Modo invitado + importación:** documentos locales invitado e importación a cuenta (flujo de registro/importación).
@@ -24,7 +24,7 @@ Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en col
 - **Comentarios e historial:** comentarios/hilos y snapshots/restauración (Etapa 7).
 - **Búsqueda avanzada:** filtros, resaltado, orden, paginación / cargar más.
 - **Papelera y actividad:** borrado lógico, restauración, purga, registro de actividad.
-- **Exportación:** Markdown/HTML/TXT/JSON/PDF/DOCX/CSV con campos estructurados, tablas, ingredientes, pasos y relaciones; impresión solo del documento.
+- **Exportación:** Markdown/HTML/TXT/JSON/PDF/DOCX/CSV con campos estructurados, tablas, ingredientes, pasos y relaciones; impresión solo del documento; invitado puede exportar `.md`, `.html` y `.json`.
 - **Panel de administración (staff):** gestión básica de usuarios, logs (con export CSV), config y health.
 - **UI/UX:** AppShell compartido, 16 temas, accesibilidad base, responsividad, toasts/confirmaciones, perfil con avatar local e iniciales, dashboard por secciones y onboarding descartable.
 
@@ -126,12 +126,21 @@ npx playwright test --reporter=list
 ```
 > El config de Playwright levanta backend con `backend/run_e2e.bat` y frontend con Vite (y reinicia la DB e2e).
 
+## Llegada (Fase 3)
+
+- Enlaces públicos de solo lectura para documentos (revocables, 30 días) con página pública `/s/:token/`.
+- Invitaciones por enlace para espacios (`/invite/:token/`) y gestión de miembros/roles.
+- Importación de archivos MD, TXT, HTML y DOCX a documentos editables.
+- PWA con iconos 192/512/maskable, apple-touch-icon, shortcuts y metadatos OG/Twitter.
+- Páginas estáticas SEO por plantilla en `/plantillas/`, `robots.txt`, `sitemap.xml` y CTA `/?plantilla=<key>` que abre la plantilla como invitado.
+- Generación SEO en build (`SITE_URL` configurable para el dominio real en Fase B).
+
 ## Notas y limitaciones actuales
 
 - **Fase B (deploy/demo):** pendiente; requiere Neon real, storage S3/Neon Object Storage, SMTP real, Redis, proxy `/api` del frontend y `COLLAB_PUBLIC_URL`.
 - **Exportación PDF/DOCX:** incluye campos estructurados, tablas, ingredientes/pasos y relaciones; el cuerpo rico se exporta como texto con párrafos (imágenes embebidas no incluidas aún).
 - **Imágenes cloud/portadas:** requieren storage configurado; las URLs de assets ya son estables vía proxy autenticado.
-- **E2E:** 11 escenarios Playwright en verde localmente; falta integrarlos como gate de CI en Fase B.
+- **E2E:** 13 escenarios Playwright en verde localmente; falta integrarlos como gate de CI en Fase B.
 - **Documentación:** `ERS-CoopeDocs.md` queda como especificación histórica local; el estado operativo está en `docs/PROJECT_PROGRESS.md`.
 - **Documentación**: esta etapa actualiza la documentación; seguir revisando coherencia al cerrar pendientes.
 

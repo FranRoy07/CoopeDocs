@@ -80,3 +80,13 @@ CoopeDocs es una app web colaborativa con:
 - Editor: barra `EditorToolbar` con t�tulos, enlaces, listas, citas, c�digo y separador; guardado autom�stico de t�tulo con estado; compresi�n de im�genes/portadas en cliente.
 - Plantillas de usuario: guardado local en el navegador desde Archivo ? Guardar como plantilla, con preview, favoritas y recientes.
 - Validaci�n Fase 2: backend **136 tests**, frontend **10 tests**, Playwright E2E **11/11**.
+
+
+## 8. Llegada y crecimiento (Fase 3)
+
+- **Enlaces públicos:** `DocumentShareLink` (hash del token, vencimiento, revocación) + endpoints autenticados `/api/v1/documents/<id>/share-links/` y público `GET /api/v1/public/share/<token>/`; página `/s/:token/`.
+- **Invitaciones por enlace:** `WorkspaceInviteLink` (rol, vencimiento, revocación, contador de aceptaciones) + endpoints `/api/v1/workspaces/<id>/invite-links/` y `/api/v1/workspaces/invite-link/<token>/`; página `/invite/:token/`.
+- **Importación de archivos:** `POST /api/v1/documents/parse-file/` parsea MD/TXT/HTML/DOCX (con sanitización HTML) y el frontend convierte HTML a estado Yjs (`@tiptap/y-tiptap`) e importa por el flujo existente.
+- **Export invitado:** el editor local descarga `.md`, `.html` y `.json` desde IndexedDB/Yjs.
+- **PWA/SEO:** manifest con iconos/shortcuts, `scripts/generate-seo.mjs` genera páginas estáticas de plantillas, sitemap/robots y metadatos OG; build ejecuta la generación (usar `SITE_URL` real en Fase B).
+- **Validación Fase 3:** backend **139 tests**, frontend **10 tests**, Playwright E2E **13/13**.

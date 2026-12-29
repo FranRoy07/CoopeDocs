@@ -6,6 +6,8 @@ import RegisterImport from './features/auth/RegisterImport';
 import LoginForm from './features/auth/LoginForm';
 import WorkspaceDashboard from './features/workspaces/WorkspaceDashboard';
 import InvitationResponse from './features/workspaces/InvitationResponse';
+import InviteLinkResponse from './features/workspaces/InviteLinkResponse';
+import PublicSharePage from './features/share/PublicSharePage';
 import type { GuestDocumentIndex } from './lib/guestDocuments';
 import { getPendingGuestDocuments } from './lib/importGuestDocuments';
 import { createGuestDocument, listGuestDocuments } from './lib/guestDocuments';
@@ -138,7 +140,26 @@ export default function App() {
     return () => controller.abort();
   }, [authRefresh]);
 
+  useEffect(() => {
+    if (!authChecked || authUser) return;
+    if ((window.location.pathname || '/') !== '/') return;
+    const key = new URLSearchParams(window.location.search).get('plantilla');
+    if (!key) return;
+    const card = TEMPLATE_CARDS.find((item) => item.key === key);
+    if (!card) return;
+    const timer = window.setTimeout(() => {
+      const document = createGuestDocument(card.sampleTitle, card.key);
+      recordRecentTemplate(card.key);
+      window.history.replaceState(window.history.state, '', '/');
+      navigateTo(`/guest/doc/${document.id}`);
+      setPath(`/guest/doc/${document.id}`);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [authChecked, authUser]);
+
   const invitationToken = path.match(/^\/invitations\/([^/]+)\/?$/)?.[1];
+  const inviteLinkToken = path.match(/^\/invite\/([^/]+)\/?$/)?.[1];
+  const shareMatch = path.match(/^\/s\/([^/]+)\/?$/)?.[1];
   const resetMatch = path.match(/^\/reset-password\/([^/]+)\/([^/]+)\/?$/);
   const emailConfirmToken = path.match(/^\/confirm-email\/([^/]+)\/?$/)?.[1];
   const guestDocMatch = path.match(/^\/guest\/doc\/([^/]+)\/?$/);
@@ -230,6 +251,43 @@ export default function App() {
           </div>
         </section>
       </AppShell>
+    );
+  }
+
+  if (shareMatch) {
+    return <PublicSharePage token={shareMatch} />;
+  }
+
+  if (inviteLinkToken) {
+    if (!authChecked && !authUser) {
+      return (
+        <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-10">
+          <p className="text-sm text-slate-400">Comprobando sesión…</p>
+        </main>
+      );
+    }
+    if (!authUser) {
+      return (
+        <AppShell onHome={() => navigate('/')} maxWidth="3xl" subtitle="Invitación por enlace">
+          <p className="mb-4 text-sm text-slate-300">Inicia sesión o crea una cuenta para unirte al espacio.</p>
+          <LoginForm
+            onRegister={() => navigate('/register')}
+            onAuthenticated={(nextUser) => {
+              setAuthUser(nextUser);
+              navigate(`/invite/${inviteLinkToken}`, { replace: true });
+            }}
+          />
+        </AppShell>
+      );
+    }
+    return (
+      <InviteLinkResponse
+        token={inviteLinkToken}
+        onDone={() => {
+          setAuthRefresh((value) => value + 1);
+          navigate('/app', { replace: true });
+        }}
+      />
     );
   }
 

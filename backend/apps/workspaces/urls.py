@@ -6,6 +6,11 @@ from apps.workspaces.invitations import (
     WorkspaceInvitationListCreateView,
     WorkspaceInvitationRevokeView,
 )
+from apps.workspaces.invite_links import (
+    InviteLinkTokenView,
+    WorkspaceInviteLinkListCreateView,
+    WorkspaceInviteLinkRevokeView,
+)
 from apps.workspaces.views import (
     WorkspaceDetailView,
     WorkspaceListCreateView,
@@ -40,6 +45,21 @@ urlpatterns = [
         "invitation/<str:token>/",
         InvitationTokenView.as_view(),
         name="workspace-invitation-token",
+    ),
+    path(
+        "<uuid:workspace_id>/invite-links/",
+        WorkspaceInviteLinkListCreateView.as_view(),
+        name="workspace-invite-links",
+    ),
+    path(
+        "<uuid:workspace_id>/invite-links/<uuid:link_id>/",
+        WorkspaceInviteLinkRevokeView.as_view(),
+        name="workspace-invite-link-revoke",
+    ),
+    path(
+        "invite-link/<str:token>/",
+        InviteLinkTokenView.as_view(),
+        name="workspace-invite-link-token",
     ),
     path(
         "<uuid:workspace_id>/activity/",

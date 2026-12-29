@@ -1,5 +1,27 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-12-28 - Fase 3: Crecimiento (llegada)
+
+### Añadido / Cambiado
+- **Enlaces públicos de solo lectura** para documentos (`/s/:token/`) con creación/revocación, sanitización de datos públicos, vencimiento a 30 días y página pública imprimible.
+- **Invitaciones por enlace** para espacios (`/invite/:token/`), con rol, vencimiento, revocación y aceptación; gestión de miembros (cambiar rol/quitar) en Espacios.
+- **Importar archivos** MD/TXT/HTML/DOCX a documentos editables (parseo backend + conversión HTML→Yjs en frontend).
+- **Exportación local en invitado:** `.md`, `.html` y `.json` desde el editor sin cuenta.
+- **PWA:** iconos 192/512/maskable, apple-touch-icon, manifest con shortcuts/categorías y metadatos OG/Twitter; `og-image.png`.
+- **SEO:** páginas estáticas `/plantillas/` y 26 páginas por plantilla, `robots.txt`, `sitemap.xml`, JSON-LD y CTA `/?plantilla=<key>`; script de generación en build (`SITE_URL`).
+- **Tests:** backend de share links/invite links/parseo de archivos; E2E de importación + enlace público + enlace de invitación y export invitado.
+
+### Validación
+- Backend: ruff/format OK; `pytest --ds=config.settings_e2e -q` => **139 passed**.
+- Frontend: typecheck, lint, **10 tests** (3 archivos), build OK.
+- Playwright E2E: **13/13 passed**.
+
+### Pendiente / parcial (Fase 3)
+- Compartir colecciones completas, opciones de contraseña/expiración configurable y comentarios en enlaces públicos.
+- i18n ES/EN/PT, exportar/eliminar cuenta, eliminar colección vacía/mover documentos.
+- Notificaciones in-app, comentarios anclados/menciones, presencia real, analítica de embudo, `share_target`/file handlers PWA y auditoría axe automatizada.
+- Fase B (deploy real).
+
 ## [Sin publicar] - 2026-12-28 - Fase 2: Plantillas 2.0 y editor
 
 ### Añadido / Cambiado

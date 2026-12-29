@@ -62,7 +62,7 @@ export default function AppShell({
         {footer ? (
           <footer className="no-print flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-5 text-xs text-slate-400">
             <span>Coope Docs · Crea, guarda y comparte tus documentos</span>
-            <span>Modo local sin conexión disponible</span>
+            <span className="flex flex-wrap items-center gap-3"><a className="underline hover:text-slate-200" href="/plantillas/">Plantillas</a><span>Modo local sin conexión disponible</span></span>
           </footer>
         ) : null}
       </div>

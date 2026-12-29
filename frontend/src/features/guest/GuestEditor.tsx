@@ -31,6 +31,7 @@ import OnboardingTip from '../../components/OnboardingTip';
 import { useToast } from '../../components/ToastProvider';
 import EditorToolbar from '../../components/EditorToolbar';
 import { compressImageFile } from '../../lib/image';
+import { extractXmlText } from '../../lib/importGuestDocuments';
 
 interface DocumentEditorProps {
   title: string;
@@ -320,6 +321,64 @@ export default function GuestEditor({
     });
   };
 
+  const exportLocalDocument = (format: 'md' | 'html' | 'json') => {
+    const safeTitle = title || 'Documento sin título';
+    const bodyText = extractXmlText(ydoc.getXmlFragment('body')).replace(/\n{3,}/g, '\n\n').trim();
+    const fields = ydoc.getMap('fields').toJSON() as Record<string, unknown>;
+    const categories = Array.from(ydoc.getMap<boolean>('categories').keys()).filter((key) => ydoc.getMap<boolean>('categories').get(key));
+    const ingredients = Array.from(ydoc.getMap<Y.Map<unknown>>('ingredients').values()).map((item) => item.toJSON() as Record<string, unknown>);
+    const steps = Array.from(ydoc.getMap<Y.Map<unknown>>('steps').values()).map((item) => item.toJSON() as Record<string, unknown>);
+    const attributes = Array.from(ydoc.getMap<Y.Map<unknown>>('attributes').values()).map((item) => item.toJSON() as Record<string, unknown>);
+    let content: string;
+    let mime: string;
+    let extension: string;
+    if (format === 'json') {
+      content = JSON.stringify({ title: safeTitle, templateKey: document.templateKey, bodyText, fields, categories, ingredients, steps, attributes }, null, 2);
+      mime = 'application/json;charset=utf-8';
+      extension = 'json';
+    } else if (format === 'md') {
+      const lines = [`# ${safeTitle}`, ''];
+      const fieldLines = Object.entries(fields).filter(([key, value]) => key !== 'cover' && value !== '' && value !== null && value !== undefined)
+        .map(([key, value]) => `- **${key}:** ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`);
+      if (fieldLines.length) lines.push('## Datos', '', ...fieldLines, '');
+      if (categories.length) lines.push(`**Categorías:** ${categories.join(', ')}`, '');
+      if (ingredients.length) {
+        lines.push('## Ingredientes', '');
+        ingredients.forEach((item) => lines.push(`- ${String(item.name ?? '')} ${String(item.amount ?? '')} ${String(item.unit ?? '')}`.trim()));
+        lines.push('');
+      }
+      if (steps.length) {
+        lines.push('## Pasos', '');
+        steps.forEach((item, index) => lines.push(`${index + 1}. ${String(item.body ?? '')}`));
+        lines.push('');
+      }
+      if (attributes.length) {
+        lines.push('## Atributos', '');
+        attributes.forEach((item) => lines.push(`- **${String(item.key ?? '')}:** ${String(item.value ?? '')}`));
+        lines.push('');
+      }
+      if (bodyText) lines.push('## Contenido', '', bodyText, '');
+      content = lines.join('\n').trim() + '\n';
+      mime = 'text/markdown;charset=utf-8';
+      extension = 'md';
+    } else {
+      const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const fieldHtml = Object.entries(fields).filter(([key, value]) => key !== 'cover' && value !== '' && value !== null && value !== undefined)
+        .map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(typeof value === 'object' ? JSON.stringify(value) : String(value))}</dd>`).join('');
+      const bodyHtml = bodyText.split(/\n{2,}/).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('');
+      content = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(safeTitle)}</title><style>body{font-family:Georgia,serif;max-width:800px;margin:2rem auto;padding:0 1rem;line-height:1.6;color:#111}h1{font-size:2rem}dt{font-weight:700;margin-top:.5rem}dd{margin:0 0 .3rem}p{margin:0 0 .8rem;white-space:pre-wrap}</style></head><body><h1>${escapeHtml(safeTitle)}</h1>${fieldHtml ? `<dl>${fieldHtml}</dl>` : ''}${bodyHtml}</body></html>`;
+      mime = 'text/html;charset=utf-8';
+      extension = 'html';
+    }
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const anchor = window.document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${(safeTitle || 'documento').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'documento'}.${extension}`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
   const showRecipeFields = document.templateKey === 'cooking';
   const showWikiFields = Boolean(
     document.templateKey && WIKI_TEMPLATE_KEYS.has(document.templateKey),
@@ -349,7 +408,15 @@ export default function GuestEditor({
         <p>Puedes crear una cuenta cuando quieras para guardarlo en la nube, exportarlo y colaborar. Tus documentos locales se pueden importar después.</p>
       </OnboardingTip>
       <div className="no-print mt-4 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-300">
-        <span>¿Quieres guardar en la nube, exportar o compartir?</span>
+        <div>
+          <p>¿Quieres guardar en la nube, exportar o compartir?</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="text-xs text-slate-400">Descargar local:</span>
+            <button type="button" className="btn-ghost btn-xs" onClick={() => exportLocalDocument('md')}>Exportar .md</button>
+            <button type="button" className="btn-ghost btn-xs" onClick={() => exportLocalDocument('html')}>Exportar .html</button>
+            <button type="button" className="btn-ghost btn-xs" onClick={() => exportLocalDocument('json')}>Exportar .json</button>
+          </div>
+        </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-primary btn-sm" onClick={onCreateAccount}>Crear cuenta y guardar</button>
           <button type="button" className="btn-secondary btn-sm" onClick={onLogin}>Ya tengo cuenta</button>

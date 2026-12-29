@@ -16,7 +16,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function extractXmlText(node: Y.XmlFragment | Y.XmlElement): string {
+export function extractXmlText(node: Y.XmlFragment | Y.XmlElement): string {
   const parts: string[] = [];
   for (const child of node.toArray()) {
     if (child instanceof Y.XmlText) {

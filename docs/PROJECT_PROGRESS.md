@@ -2,10 +2,10 @@
 
 ## Última actualización
 
-- **Fecha:** 2026-03-27
-- **Estado general:** Fase 3 (navegación, diseño y personalización) ejecutada localmente y validada. Fases 1-2 cerradas previamente.
-- **Rama de trabajo local:** cambios de Fase 3 sin commit en esta sesión (pendiente revisión/commit cuando se indique).
-- **Despliegue:** no realizado.
+- **Fecha:** 2026-12-28
+- **Estado general:** Plan maestro UX/UI Fases 1, 2 y 3 (Confianza, Plantillas 2.0/editor y Crecimiento/llegada) ejecutadas localmente y validadas. Las secciones siguientes conservan el histórico de fases previas.
+- **Validación vigente:** backend 139 tests + ruff/format OK; frontend typecheck/lint/10 tests/build OK; Playwright E2E 13/13.
+- **Despliegue:** Fase B pendiente (no iniciada). Pendientes parciales de Fase 3 detallados en la sección "Fase 3 - Crecimiento: llegada".
 
 ## Reorganización de fases (acordada)
 
@@ -152,6 +152,18 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
 - **Editor:** `EditorToolbar` (títulos, enlaces, listas, citas, código, separador, negrita/cursiva/tachado, deshacer/rehacer) en cuenta e invitado; guardado automático de título con estado; compresión de imágenes/portadas en cliente; exportación CSV agregada.
 - **Exportación estructurada:** MD/HTML/TXT/JSON/PDF/DOCX/CSV con campos, tablas, ingredientes, pasos, atributos y relaciones; proyección ampliada para campos genéricos y búsqueda por sus valores.
 - **Validación:** backend ruff/format OK + **136 tests**; frontend typecheck/lint/**10 tests**/build OK; Playwright E2E **11/11** OK.
+- **Fase B sigue pendiente** (no iniciada).
+
+## Fase 3 - Crecimiento: llegada (2026-12-28, local)
+
+- **Enlaces públicos de documentos:** modelo `DocumentShareLink`, creación/revocación autenticada, endpoint público sanitizado y página `/s/:token/` con impresión; UI en panel Compartir.
+- **Invitaciones por enlace:** modelo `WorkspaceInviteLink`, crear/revocar/aceptar con rol y vencimiento; UI en Espacios, ruta `/invite/:token/` y gestión de miembros (cambio de rol/quitar).
+- **Importación de archivos:** endpoint `parse-file` para MD/TXT/HTML/DOCX (sanitización HTML, parser DOCX) + conversión HTML→Yjs en frontend + importación a documento editable desde Documentos.
+- **Export invitado:** `.md`, `.html` y `.json` desde editor local.
+- **PWA:** iconos 192/512/maskable + apple-touch, manifest con shortcuts/categorías, theme-color y metadatos OG/Twitter.
+- **SEO:** script `generate-seo.mjs` en build; páginas estáticas `/plantillas/` y 26 páginas por plantilla, `robots.txt`, `sitemap.xml`, JSON-LD y CTA `/?plantilla=<key>`; `SITE_URL` configurable para dominio real.
+- **Validación:** backend ruff/format + **139 tests**; frontend typecheck/lint/**10 tests**/build OK; Playwright E2E **13/13**.
+- **Pendientes parciales de Fase 3 (para retomar luego):** compartir colecciones, contraseña/expiración configurable y comentarios en enlaces públicos, i18n ES/EN/PT, exportar/eliminar cuenta desde perfil, eliminar colección vacía/mover documentos, notificaciones in-app y comentarios anclados/menciones, presencia real con avatares, analítica de embudo, share_target/file handlers PWA, auditoría axe automatizada.
 - **Fase B sigue pendiente** (no iniciada).
 
 ## Pendientes principales

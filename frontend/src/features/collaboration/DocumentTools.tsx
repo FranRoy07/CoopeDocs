@@ -132,6 +132,8 @@ export default function DocumentTools({
   const [tab, setTab] = useState<'comments' | 'history' | 'export' | 'edit' | 'view' | 'insert' | 'share' | 'relations' | 'activity' | 'help' | 'settings'>(() => (layout === 'panel' ? 'edit' : 'comments'));
   const [moreOpen, setMoreOpen] = useState(false);
   const [pendingRestore, setPendingRestore] = useState<Snapshot | null>(null);
+  const [shareLinks, setShareLinks] = useState<Array<{ id: string; createdAt: string; expiresAt: string | null; lastViewedAt: string | null }>>([]);
+  const [shareUrl, setShareUrl] = useState('');
   const [findQuery, setFindQuery] = useState('');
   const [replaceQuery, setReplaceQuery] = useState('');
   const [findMessage, setFindMessage] = useState('');
@@ -245,6 +247,58 @@ export default function DocumentTools({
     })();
     return () => { active = false; };
   }, [tab, workspaceId]);
+
+  useEffect(() => {
+    if (tab !== 'share' || (role !== 'owner' && role !== 'editor')) return;
+    let active = true;
+    void (async () => {
+      try {
+        const data = await apiRequest<{ results: Array<{ id: string; createdAt: string; expiresAt: string | null; lastViewedAt: string | null }> }>(
+          `/api/v1/documents/${documentId}/share-links/`,
+        );
+        if (active) setShareLinks(data.results ?? []);
+      } catch {
+        if (active) setShareLinks([]);
+      }
+    })();
+    return () => { active = false; };
+  }, [tab, documentId, role]);
+
+  const createShareLink = async () => {
+    try {
+      setStatusMessage('Creando enlace público…');
+      const result = await apiRequest<{ id: string; token: string; url: string; createdAt: string; expiresAt: string | null }>(
+        `/api/v1/documents/${documentId}/share-links/`,
+        { method: 'POST', body: JSON.stringify({ expires_in_days: 30 }) },
+      );
+      const absoluteUrl = `${window.location.origin}${result.url}`;
+      setShareUrl(absoluteUrl);
+      setShareLinks([{ id: result.id, createdAt: result.createdAt, expiresAt: result.expiresAt, lastViewedAt: null }]);
+      setStatusMessage('Enlace público creado. Cualquiera con el enlace puede leer el documento.', 'success');
+    } catch (error) {
+      setStatusMessage(error instanceof Error ? error.message : 'No se pudo crear el enlace público.');
+    }
+  };
+
+  const revokeShareLink = async (linkId: string) => {
+    try {
+      await apiRequest(`/api/v1/documents/${documentId}/share-links/${linkId}/`, { method: 'DELETE' });
+      setShareLinks((current) => current.filter((link) => link.id !== linkId));
+      setShareUrl('');
+      setStatusMessage('Enlace público revocado.', 'success');
+    } catch (error) {
+      setStatusMessage(error instanceof Error ? error.message : 'No se pudo revocar el enlace.');
+    }
+  };
+
+  const copyShareUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setStatusMessage('Enlace público copiado.', 'success');
+    } catch {
+      setStatusMessage('No se pudo copiar el enlace.');
+    }
+  };
 
   const duplicateDocument = async () => {
     try {
@@ -730,6 +784,53 @@ export default function DocumentTools({
         <h2 className="text-lg font-semibold">Compartir / Colaborar</h2>
         <p className="mt-1 text-sm text-slate-400">Comparte el acceso desde el espacio de trabajo. Los permisos se respetan por rol.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4 sm:col-span-2">
+            <h3 className="text-sm font-semibold">Enlace público de solo lectura</h3>
+            <p className="mt-2 text-sm text-slate-400">
+              Cualquier persona con el enlace puede ver este documento sin iniciar sesión. Vence a los 30 días y podés revocarlo cuando quieras.
+            </p>
+            {role === 'owner' || role === 'editor' ? (
+              <div className="mt-3 space-y-3">
+                {shareUrl ? (
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      readOnly
+                      aria-label="Enlace público"
+                      value={shareUrl}
+                      onFocus={(event) => event.currentTarget.select()}
+                      className="input-base min-w-0 flex-1 py-2 text-sm"
+                    />
+                    <button type="button" className="btn-primary btn-sm" onClick={() => void copyShareUrl()}>Copiar enlace</button>
+                  </div>
+                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  {shareLinks.length === 0 ? (
+                    <button type="button" className="btn-secondary btn-sm" onClick={() => void createShareLink()}>Crear enlace público</button>
+                  ) : (
+                    <>
+                      <span className="text-xs text-slate-400">
+                        Enlace activo desde {new Date(shareLinks[0]!.createdAt).toLocaleDateString()}
+                        {shareLinks[0]!.expiresAt ? ` · vence ${new Date(shareLinks[0]!.expiresAt).toLocaleDateString()}` : ''}
+                      </span>
+                      <button type="button" className="btn-secondary btn-sm" onClick={() => void createShareLink()}>Renovar enlace</button>
+                      <button
+                        type="button"
+                        className="text-xs text-rose-300"
+                        onClick={() => {
+                          const link = shareLinks[0];
+                          if (link) void revokeShareLink(link.id);
+                        }}
+                      >
+                        Revocar
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-slate-400">Solo propietarios y editores pueden crear enlaces públicos.</p>
+            )}
+          </div>
           <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
             <h3 className="text-sm font-semibold">Enlace y rol</h3>
             <p className="mt-2 text-sm text-slate-400">Tu rol actual: <span className="text-slate-200">{roleLabel(role)}</span></p>

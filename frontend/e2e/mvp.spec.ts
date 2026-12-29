@@ -8,6 +8,17 @@ async function csrfToken(page: import('@playwright/test').Page): Promise<string>
   return body.csrf_token;
 }
 
+async function registerViaApi(page: import('@playwright/test').Page, email: string, name = 'E2E') {
+  await page.goto('/');
+  const csrfResponse = await page.request.get('/api/v1/auth/csrf/');
+  const csrf = ((await csrfResponse.json()) as { csrf_token: string }).csrf_token;
+  const response = await page.request.post('/api/v1/auth/register/', {
+    data: { email, password: 'ClaveSegura#2026', name },
+    headers: { 'X-CSRFToken': csrf },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+}
+
 test('loads API and guest local editor', async ({ page }) => {
   await page.goto('/');
 
@@ -207,4 +218,67 @@ test('plantilla nueva en invitado muestra campos estructurados', async ({ page }
   await expect(page.getByText('Datos de la plantilla')).toBeVisible();
   await expect(page.getByLabel('Moneda')).toBeVisible();
   await expect(page.getByLabel('Ingresos totales')).toBeVisible();
+});
+
+test('importar archivo, enlace público y enlace de invitación', async ({ page, browser }) => {
+  const suffix = Date.now();
+  await registerViaApi(page, `growth-${suffix}@example.com`, 'Growth Tester');
+  await page.goto('/app/documentos');
+  await expect(page.getByRole('button', { name: 'Importar archivo' })).toBeVisible();
+  await expect(page.getByLabel('Colección', { exact: true }).locator('option')).not.toHaveCount(0);
+  await page.getByLabel('Importar archivo').setInputFiles({
+    name: 'notas-importadas.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Hola mundo importado desde archivo'),
+  });
+  await page.waitForURL(/\/app\/doc\//);
+  await expect(page.locator('.ProseMirror')).toContainText('Hola mundo importado desde archivo');
+
+  await page.getByRole('tab', { name: 'Compartir' }).click();
+  await page.getByRole('button', { name: 'Crear enlace público' }).click();
+  const shareInput = page.getByLabel('Enlace público');
+  await expect(shareInput).toBeVisible();
+  const shareUrl = await shareInput.inputValue();
+  expect(shareUrl).toContain('/s/');
+
+  const publicContext = await browser.newContext();
+  const publicPage = await publicContext.newPage();
+  await publicPage.goto(shareUrl);
+  await expect(publicPage.getByRole('heading', { name: 'notas-importadas' })).toBeVisible();
+  await expect(publicPage.getByText('Hola mundo importado desde archivo')).toBeVisible();
+  await expect(publicPage.getByText(/Solo lectura/)).toBeVisible();
+  await publicContext.close();
+
+  await page.getByRole('button', { name: 'Revocar' }).click();
+  await expect(page.getByRole('button', { name: 'Crear enlace público' })).toBeVisible();
+
+  await page.goto('/app/espacios');
+  await expect(page.getByRole('heading', { name: /Invitar a/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Crear enlace', exact: true }).click();
+  const inviteInput = page.getByLabel('Enlace de invitación', { exact: true });
+  await expect(inviteInput).toBeVisible();
+  const inviteUrl = await inviteInput.inputValue();
+  expect(inviteUrl).toContain('/invite/');
+
+  const inviteeContext = await browser.newContext();
+  const inviteePage = await inviteeContext.newPage();
+  await registerViaApi(inviteePage, `invitee-${suffix}@example.com`, 'Invitado Link');
+  await inviteePage.goto(inviteUrl);
+  await expect(inviteePage.getByRole('heading', { name: 'Invitación a un espacio' })).toBeVisible();
+  await inviteePage.getByRole('button', { name: 'Unirme al espacio' }).click();
+  await expect(inviteePage).toHaveURL(/\/app$/);
+  await inviteeContext.close();
+});
+
+test('invitado puede exportar su documento local', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /En blanco/ }).first().click();
+  await expect(page).toHaveURL(/\/guest\/doc\//);
+  await page.getByLabel('Título del documento').fill('Mi documento local');
+  await page.locator('.ProseMirror').click();
+  await page.keyboard.type('Contenido local exportable');
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar .md' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.md$/);
 });

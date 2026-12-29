@@ -6,6 +6,7 @@ import { apiRequest } from '../../lib/api';
 import { getPendingGuestDocuments } from '../../lib/importGuestDocuments';
 import { TEMPLATE_CARDS, recordRecentTemplate } from '../../lib/templateCatalog';
 import { invitationStatusLabel, roleLabel } from '../../lib/labels';
+import { importFileToCloud } from '../../lib/fileImport';
 import { goBackOr, navigateTo } from '../../lib/navigation';
 import {
   loadFavoriteDocumentIds,
@@ -231,6 +232,11 @@ export default function WorkspaceDashboard({
   const [newDocument, setNewDocument] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('commenter');
+  const [inviteLinkRole, setInviteLinkRole] = useState('editor');
+  const [inviteLinks, setInviteLinks] = useState<Array<{ id: string; role: string; createdAt: string; expiresAt: string | null; acceptedCount: number }>>([]);
+  const [inviteLinkUrl, setInviteLinkUrl] = useState('');
+  const [spaceMembers, setSpaceMembers] = useState<Array<{ user: { id: string; email: string; name?: string }; role: string }>>([]);
+  const [importingFile, setImportingFile] = useState(false);
   const [activeDocument, setActiveDocument] = useState<ActiveDocument | null>(null);
   const [designer, setDesigner] = useState<DesignerState | null>(null);
   const [collectionNames, setCollectionNames] = useState<Record<string, string>>({});
@@ -370,6 +376,32 @@ export default function WorkspaceDashboard({
   }, [workspaceId, workspaces, notify]);
 
   const workspace = workspaces.find((item) => item.id === workspaceId);
+
+  useEffect(() => {
+    if (!spacesRoute || !workspaceId || workspace?.role !== 'owner') return;
+    let active = true;
+    void (async () => {
+      try {
+        const [linksResponse, membersResponse] = await Promise.all([
+          apiRequest<{ results: Array<{ id: string; role: string; createdAt: string; expiresAt: string | null; acceptedCount: number }> }>(
+            `/api/v1/workspaces/${workspaceId}/invite-links/`,
+          ),
+          apiRequest<{ results: Array<{ user: { id: string; email: string; name?: string }; role: string }> }>(
+            `/api/v1/workspaces/${workspaceId}/members/`,
+          ),
+        ]);
+        if (!active) return;
+        setInviteLinks(linksResponse.results ?? []);
+        setSpaceMembers(membersResponse.results ?? []);
+      } catch {
+        if (active) {
+          setInviteLinks([]);
+          setSpaceMembers([]);
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, [spacesRoute, workspaceId, workspace?.role]);
 
   const openDocument = (document: { id: string; title: string; item_type: string; workspace: string; collection: string }) => {
     markRecentDocument(document.id);
@@ -944,6 +976,110 @@ export default function WorkspaceDashboard({
     })),
   ];
 
+  const importLocalFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (!workspaceId || !collectionId) {
+      notify('Selecciona un espacio y una colección.');
+      return;
+    }
+    setImportingFile(true);
+    try {
+      const imported = await importFileToCloud(file, { workspaceId, collectionId });
+      const record: DocumentRecord = {
+        id: imported.id,
+        workspace: workspaceId,
+        collection: collectionId,
+        item_type: 'free',
+        title: imported.title,
+      };
+      setDocuments((current) => [record, ...current]);
+      notify('Archivo importado.');
+      openDocument(record);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'No se pudo importar el archivo.');
+    } finally {
+      setImportingFile(false);
+    }
+  };
+
+  const createInviteLink = async () => {
+    if (!workspaceId) return;
+    try {
+      const result = await apiRequest<{ id: string; role: string; createdAt: string; expiresAt: string | null; acceptedCount: number; token: string; url: string }>(
+        `/api/v1/workspaces/${workspaceId}/invite-links/`,
+        { method: 'POST', body: JSON.stringify({ role: inviteLinkRole, expires_in_days: 7 }) },
+      );
+      const absoluteUrl = /^https?:/i.test(result.url)
+        ? result.url
+        : `${window.location.origin}/invite/${result.token}`;
+      setInviteLinkUrl(absoluteUrl);
+      setInviteLinks([{
+        id: result.id,
+        role: result.role,
+        createdAt: result.createdAt,
+        expiresAt: result.expiresAt,
+        acceptedCount: result.acceptedCount,
+      }]);
+      showToast('Enlace de invitación creado.', 'success');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'No se pudo crear el enlace de invitación.');
+    }
+  };
+
+  const revokeInviteLink = async (linkId: string) => {
+    try {
+      await apiRequest(`/api/v1/workspaces/${workspaceId}/invite-links/${linkId}/`, { method: 'DELETE' });
+      setInviteLinks((current) => current.filter((link) => link.id !== linkId));
+      setInviteLinkUrl('');
+      showToast('Enlace de invitación revocado.', 'success');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'No se pudo revocar el enlace.');
+    }
+  };
+
+  const copyInviteLink = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteLinkUrl);
+      showToast('Enlace de invitación copiado.', 'success');
+    } catch {
+      notify('No se pudo copiar el enlace.');
+    }
+  };
+
+  const updateMemberRole = async (userId: string, role: string) => {
+    try {
+      await apiRequest(`/api/v1/workspaces/${workspaceId}/members/${userId}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
+      });
+      setSpaceMembers((current) => current.map((member) => member.user.id === userId ? { ...member, role } : member));
+      showToast('Rol actualizado.', 'success');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'No se pudo actualizar el rol.');
+    }
+  };
+
+  const requestRemoveMember = (userId: string, label: string) => {
+    setConfirmDialog({
+      title: '¿Quitar miembro del espacio?',
+      message: `${label} perderá el acceso al espacio y sus documentos.`,
+      confirmLabel: 'Quitar miembro',
+      destructive: true,
+      onConfirm: () => {
+        setConfirmDialog(null);
+        void (async () => {
+          try {
+            await apiRequest(`/api/v1/workspaces/${workspaceId}/members/${userId}/`, { method: 'DELETE' });
+            setSpaceMembers((current) => current.filter((member) => member.user.id !== userId));
+            showToast('Miembro retirado.', 'success');
+          } catch (error) {
+            notify(error instanceof Error ? error.message : 'No se pudo quitar el miembro.');
+          }
+        })();
+      },
+    });
+  };
+
   const pendingGuestDocs = getPendingGuestDocuments().length;
 
   const recentDocuments = [
@@ -1184,6 +1320,21 @@ export default function WorkspaceDashboard({
                 >
                   ★ Solo favoritos ({favoriteDocIds.length})
                 </button>
+                <label className="btn-secondary btn-sm cursor-pointer">
+                  {importingFile ? 'Importando…' : 'Importar archivo'}
+                  <input
+                    type="file"
+                    accept=".md,.markdown,.txt,.html,.htm,.docx"
+                    className="sr-only"
+                    disabled={importingFile || !workspaceId || !collectionId}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = '';
+                      if (file) void importLocalFile(file);
+                    }}
+                  />
+                </label>
+                <span className="text-xs text-slate-400">MD, TXT, HTML o DOCX (máx. 2 MB)</span>
               </div>
               <ul className="mt-5 divide-y divide-slate-800">
                 {filteredDocuments.map((document) => (
@@ -1411,6 +1562,62 @@ export default function WorkspaceDashboard({
                       ))}
                       {invitations.length === 0 ? <li className="text-sm text-slate-400">Todavía no hay invitaciones enviadas.</li> : null}
                     </ul>
+
+                    <div className="mt-5 rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+                      <h3 className="text-sm font-semibold">Enlace de invitación</h3>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Comparte un enlace para que otras personas se unan al espacio sin enviar correo. Vence en 7 días.
+                      </p>
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <select aria-label="Rol del enlace de invitación" value={inviteLinkRole} onChange={(event) => setInviteLinkRole(event.target.value)} className="input-base w-auto py-2 text-sm">
+                          <option value="commenter">Comentarista</option>
+                          <option value="viewer">Lector</option>
+                          <option value="editor">Editor</option>
+                        </select>
+                        <button type="button" className="btn-primary btn-sm" onClick={() => void createInviteLink()}>
+                          {inviteLinks.length > 0 ? 'Renovar enlace' : 'Crear enlace'}
+                        </button>
+                      </div>
+                      {inviteLinkUrl ? (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <input aria-label="Enlace de invitación" readOnly value={inviteLinkUrl} onFocus={(event) => event.currentTarget.select()} className="input-base min-w-0 flex-1 py-2 text-sm" />
+                          <button type="button" className="btn-secondary btn-sm" onClick={() => void copyInviteLink()}>Copiar</button>
+                        </div>
+                      ) : null}
+                      {inviteLinks.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                          <span>Enlace activo ({roleLabel(inviteLinks[0]!.role)})</span>
+                          <button type="button" className="text-rose-300" onClick={() => { const link = inviteLinks[0]; if (link) void revokeInviteLink(link.id); }}>Revocar</button>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-5 rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+                      <h3 className="text-sm font-semibold">Miembros del espacio</h3>
+                      <ul className="mt-3 space-y-2">
+                        {spaceMembers.map((member) => {
+                          const label = member.user.name || member.user.email;
+                          return (
+                            <li key={member.user.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                              <span className="min-w-0 truncate">{label} <span className="text-xs text-slate-500">{member.user.email}</span></span>
+                              {member.role === 'owner' ? (
+                                <span className="text-xs text-slate-400">Propietario</span>
+                              ) : (
+                                <div className="flex items-center gap-2">
+                                  <select aria-label={`Rol de ${label}`} value={member.role} onChange={(event) => void updateMemberRole(member.user.id, event.target.value)} className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs">
+                                    <option value="commenter">Comentarista</option>
+                                    <option value="viewer">Lector</option>
+                                    <option value="editor">Editor</option>
+                                  </select>
+                                  <button type="button" className="text-xs text-rose-300" onClick={() => requestRemoveMember(member.user.id, label)}>Quitar</button>
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
+                        {spaceMembers.length === 0 ? <li className="text-sm text-slate-400">Cargando miembros…</li> : null}
+                      </ul>
+                    </div>
                   </>
                 ) : (
                   <p className="mt-3 text-sm text-slate-400">Solo la persona propietaria del espacio puede invitar a nuevos colaboradores.</p>

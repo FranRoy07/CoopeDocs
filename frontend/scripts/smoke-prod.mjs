@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 
-const BASE = 'https://coopedocs-frontend.onrender.com';
+const BASE = process.env.SMOKE_BASE || 'https://coopedocs.onrender.com';
 const PASSWORD = 'ClaveSegura#2026';
 const suffix = Date.now();
 const ownerEmail = `smoke-owner-${suffix}@example.com`;

@@ -108,6 +108,25 @@ export default function CloudEditor({
   const restoreCopyState = useRef<Uint8Array | null>(null);
   const providerRef = useRef<HocuspocusProvider | null>(null);
   const connectRef = useRef<(() => Promise<void>) | null>(null);
+  const shellRef = useRef<HTMLElement | null>(null);
+  const headerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    const shell = shellRef.current;
+    if (!header || !shell) return;
+    const updateHeight = () => {
+      shell.style.setProperty('--doc-header-height', `${Math.round(header.getBoundingClientRect().height)}px`);
+    };
+    updateHeight();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateHeight) : null;
+    observer?.observe(header);
+    window.addEventListener('resize', updateHeight);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateHeight);
+    };
+  }, []);
 
   const saveTitle = async (nextDraft: string = titleDraft, syncDraft = false) => {
     const next = nextDraft.trim() || 'Documento sin título';
@@ -679,9 +698,10 @@ export default function CloudEditor({
             : '';
 
   return (
-    <main id="main-content" tabIndex={-1} className="doc-shell">
+    <main ref={shellRef} id="main-content" tabIndex={-1} className="doc-shell">
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
-      <header className="doc-topbar no-print">
+      <div ref={headerRef} className="doc-header no-print">
+        <header className="doc-topbar">
         <div className="doc-topbar-left">
           <button type="button" onClick={onClose} className="doc-icon-btn" aria-label="Volver" title="Volver al espacio">
             <ArrowLeft />
@@ -718,15 +738,10 @@ export default function CloudEditor({
               placeholder="Documento sin título"
               title={canEditTitle ? 'Renombrar documento' : 'Título del documento'}
             />
-            <p className="doc-breadcrumb hidden lg:flex">
-              <span className="truncate">{workspaceName || 'Espacio'}</span>
-              <span aria-hidden="true">›</span>
-              <span className="truncate">{collectionName || 'Colección'}</span>
-              {titleStatus ? <span role="status" className="text-[var(--app-muted)]">{titleStatus}</span> : null}
-            </p>
           </div>
         </div>
         <div className="doc-topbar-right">
+          {titleStatus ? <span role="status" className="doc-title-status hidden xl:inline">{titleStatus}</span> : null}
           {collaborators.length > 0 ? (
             <div
               role="group"
@@ -796,7 +811,11 @@ export default function CloudEditor({
             <MenuIcon />
           </button>
         </div>
-      </header>
+        </header>
+        <div className="doc-toolbar-bar">
+          <EditorToolbar editor={editor} />
+        </div>
+      </div>
       {status === 'conflict' ? (
         <section className="no-print doc-banner border-amber-400/40 bg-amber-400/10 p-4">
           <h2 className="font-semibold text-amber-100">El documento fue restaurado</h2>
@@ -832,9 +851,6 @@ export default function CloudEditor({
       ) : null}
       <div className={`doc-body ${panelTab ? 'has-drawer' : ''} ${focusMode ? 'is-focus' : ''}`}>
         <div className="doc-canvas">
-          <div className="doc-toolbar-sticky no-print">
-            <EditorToolbar editor={editor} />
-          </div>
           <div className="document-print-area doc-print-area">
             <DocPaper editor={editor} className="doc-paper-main">
               <h1 className="doc-print-title">{titleValue || 'Documento sin título'}</h1>

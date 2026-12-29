@@ -6,6 +6,7 @@ import Image from '@tiptap/extension-image';
 import { NodeSelection } from '@tiptap/pm/state';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as Y from 'yjs';
 
 import {
@@ -51,6 +52,7 @@ interface DocumentEditorProps {
   templateKey?: string;
   onTitleObserved: (title: string) => void;
   ydoc: Y.Doc;
+  toolbarSlot: HTMLDivElement | null;
 }
 
 function DocumentEditor({
@@ -60,6 +62,7 @@ function DocumentEditor({
   synced,
   onTitleObserved,
   ydoc,
+  toolbarSlot,
 }: DocumentEditorProps & { synced: boolean }) {
   const titleText = useMemo(() => ydoc.getText('title'), [ydoc]);
   const seededRef = useRef(false);
@@ -247,25 +250,30 @@ function DocumentEditor({
 
   return (
     <div className="guest-document-editor">
-      <div className="doc-toolbar-sticky no-print">
-        <EditorToolbar editor={editor} toolbarLabel="Herramientas del documento" />
-        <div className="doc-toolbar-extra">
-          <button type="button" className="toolbar-btn" onClick={() => void insertImageFile()} title="Insertar imagen local">
-            <ImageIcon size={14} />
-            <span>Insertar imagen</span>
-          </button>
-          <span className="toolbar-sep" aria-hidden="true" />
-          <button type="button" className="toolbar-btn" onClick={shrinkSelectedImage} title="Selecciona una imagen y achícala" aria-label="Achicar imagen">
-            <MinusIcon />
-          </button>
-          <button type="button" className="toolbar-btn" onClick={enlargeSelectedImage} title="Selecciona una imagen y agrándala" aria-label="Agrandar imagen">
-            <PlusIcon />
-          </button>
-          <button type="button" className="toolbar-btn" onClick={resetSelectedImageSize} title="Selecciona una imagen para restaurar su tamaño">
-            Tamaño original
-          </button>
-        </div>
-      </div>
+      {toolbarSlot
+        ? createPortal(
+            <>
+              <EditorToolbar editor={editor} toolbarLabel="Herramientas del documento" />
+              <div className="doc-toolbar-extra">
+                <button type="button" className="toolbar-btn" onClick={() => void insertImageFile()} title="Insertar imagen local">
+                  <ImageIcon size={14} />
+                  <span>Insertar imagen</span>
+                </button>
+                <span className="toolbar-sep" aria-hidden="true" />
+                <button type="button" className="toolbar-btn" onClick={shrinkSelectedImage} title="Selecciona una imagen y achícala" aria-label="Achicar imagen">
+                  <MinusIcon />
+                </button>
+                <button type="button" className="toolbar-btn" onClick={enlargeSelectedImage} title="Selecciona una imagen y agrándala" aria-label="Agrandar imagen">
+                  <PlusIcon />
+                </button>
+                <button type="button" className="toolbar-btn" onClick={resetSelectedImageSize} title="Selecciona una imagen para restaurar su tamaño">
+                  Tamaño original
+                </button>
+              </div>
+            </>,
+            toolbarSlot,
+          )
+        : null}
       <DocPaper editor={editor} className="doc-paper-main guest-doc-paper">
         <h1 className="doc-print-title">{title || 'Documento sin título'}</h1>
         <EditorContent
@@ -311,10 +319,30 @@ export default function GuestEditor({
   const [pendingRestore, setPendingRestore] = useState<GuestVersion | null>(null);
   const [historyBusy, setHistoryBusy] = useState(false);
   const titleRef = useRef(title);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLDivElement | null>(null);
+  const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     titleRef.current = title;
   }, [title]);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    const shell = shellRef.current;
+    if (!header || !shell) return;
+    const updateHeight = () => {
+      shell.style.setProperty('--doc-header-height', `${Math.round(header.getBoundingClientRect().height)}px`);
+    };
+    updateHeight();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateHeight) : null;
+    observer?.observe(header);
+    window.addEventListener('resize', updateHeight);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateHeight);
+    };
+  }, []);
 
   const refreshVersions = async () => {
     try {
@@ -556,38 +584,34 @@ export default function GuestEditor({
   );
 
   return (
-    <div className="doc-shell guest-shell min-h-screen">
+    <div ref={shellRef} className="doc-shell guest-shell min-h-screen">
       <a className="skip-link" href="#main-content">{t('app.skip')}</a>
-      <header className="doc-topbar no-print">
-        <div className="doc-topbar-left">
-          <button type="button" onClick={onClose} className="doc-icon-btn" aria-label={t('guest.back')} title={t('guest.back')}>
-            <ArrowLeft />
-            <span className="hidden sm:inline">{t('guest.back')}</span>
-          </button>
-          <BrandMark size={26} />
-          <div className="doc-title-wrap">
-            <input
-              aria-label="Título del documento"
-              value={title}
-              onChange={(event) => handleTitleChange(event.target.value)}
-              className="doc-title-input"
-              placeholder="Documento sin título"
-            />
-            <p className="doc-breadcrumb hidden lg:flex">
-              <span className="doc-badge">{t('guest.mode')}</span>
-              <span className="truncate">{t('guest.editorSubtitle')}</span>
-            </p>
+      <div ref={headerRef} className="doc-header no-print">
+        <header className="doc-topbar">
+          <div className="doc-topbar-left">
+            <button type="button" onClick={onClose} className="doc-icon-btn" aria-label={t('guest.back')} title={t('guest.back')}>
+              <ArrowLeft />
+              <span className="hidden sm:inline">{t('guest.back')}</span>
+            </button>
+            <BrandMark size={26} />
+            <div className="doc-title-wrap">
+              <input
+                aria-label="Título del documento"
+                value={title}
+                onChange={(event) => handleTitleChange(event.target.value)}
+                className="doc-title-input"
+                placeholder="Documento sin título"
+              />
+            </div>
           </div>
-          <span className="hidden md:block">
-            <span role="status" aria-live="polite" className="doc-status">
+          <div className="doc-topbar-right">
+            <span role="status" aria-live="polite" className="doc-status hidden md:inline-flex">
               <span className="doc-status-dot" aria-hidden="true" />
               {synced ? t('guest.savedLocal') : t('guest.loadingLocal')}
             </span>
-          </span>
-        </div>
-        <div className="doc-topbar-right">
-          <span className="hidden sm:inline-flex"><LanguagePicker /></span>
-          <ThemePicker />
+            <span className="doc-badge hidden 2xl:inline-flex">{t('guest.mode')}</span>
+            <span className="hidden 2xl:inline-flex"><LanguagePicker /></span>
+            <ThemePicker />
           <button
             type="button"
             className={`doc-icon-btn ${historyOpen ? 'is-active' : ''}`}
@@ -627,15 +651,17 @@ export default function GuestEditor({
               </div>
             ) : null}
           </div>
-          <span className="hidden sm:inline-flex">
+          <span className="hidden 2xl:inline-flex">
             <button type="button" onClick={onDocuments} className="btn-ghost btn-xs">{t('guest.myDocs')}</button>
           </span>
-          <span className="hidden sm:inline-flex">
+          <span className="hidden lg:inline-flex">
             <button type="button" onClick={onLogin} className="btn-ghost btn-xs">{t('guest.login')}</button>
           </span>
           <button type="button" onClick={onCreateAccount} className="btn-primary btn-xs">{t('guest.register')}</button>
-        </div>
-      </header>
+          </div>
+        </header>
+        <div ref={setToolbarSlot} className="doc-toolbar-bar" />
+      </div>
       <main id="main-content" tabIndex={-1} className="doc-main guest-main">
         {synced ? (
           <div className="document-print-area doc-print-area">
@@ -646,6 +672,7 @@ export default function GuestEditor({
               synced={synced}
               onTitleObserved={handleTitleObserved}
               ydoc={ydoc}
+              toolbarSlot={toolbarSlot}
             />
             {showTemplateFields || showRecipeFields || showWikiFields ? (
               <div className="doc-fields">

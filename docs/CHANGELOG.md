@@ -5,6 +5,7 @@
 ### Añadido / Cambiado
 - **Hoja y paginación (editor):** hoja Carta de 816×1056 px para todas las plantillas; paginación visual con huecos entre hojas como widgets no editables de ProseMirror (ya no se puede escribir dentro de la separación); más aire entre toolbar/panel y documento; título editable estilo Google Docs en la barra superior (nube e invitado) y solo para impresión dentro de la hoja.
 - **Barras y panel:** modernización de barra superior, toolbar, rail lateral, drawer y navegación del dashboard con superficies vidriadas, pills activas, iconos y estados consistentes.
+- **Cabecera unificada (estilo Google Docs):** barra del documento (título, acciones, estado) y panel de herramientas se unificaron en una sola cabecera sticky (`doc-header`), eliminando el solapamiento al hacer scroll; `--doc-header-height` se mide con `ResizeObserver` para posicionar drawer/rail; el estado "Guardado en el dispositivo" quedó en la barra derecha alineado con el campo del título. En invitado la toolbar se renderiza con portal dentro de la cabecera.
 - **Invitado:** sección "Documentos recientes" en el inicio que reabre el documento local real (antes "Usadas recientemente" eran plantillas y creaba una hoja nueva); se renombró a "Plantillas usadas recientemente"; `updatedAt` se actualiza al editar; listado ordenado por edición reciente; refuerzo de persistencia con `key` por documento; corrección del guardado al salir y volver a entrar.
 - **Historial de versiones estilo Google Docs:** botón "Historial" en la barra superior del editor (nube e invitado).
   - Nube: línea de tiempo agrupada por día con autor, motivo, vista previa, comparación y restauración; versiones automáticas cada 50 revisiones o 5 minutos y manuales; autor registrado en automáticas; se mantiene el snapshot previo a restaurar.
@@ -16,7 +17,7 @@
 - Backend: ruff/format OK + **151 tests**.
 - Frontend: typecheck, lint, **10 tests** y build OK.
 - Colaboración: typecheck, lint, **7 tests** y build OK.
-- Playwright E2E: **27/27** (incluye `history.spec.ts`: guardado/reciente e historial invitado y nube; `pwa.spec.ts`: recarga offline de documento en la nube e invitado con service worker; `responsive.spec.ts` actualizado a la nueva paginación).
+- Playwright E2E: **28/28** (incluye la prueba de cabecera unificada en `responsive.spec.ts`, `history.spec.ts`: guardado/reciente e historial invitado y nube; `pwa.spec.ts`: recarga offline de documento en la nube e invitado con service worker; `responsive.spec.ts` actualizado a la nueva paginación).
 
 ## [Sin publicar] - 2026-12-29 - Entregas UX 1-3: móvil, editor Google Docs, URL y CSP
 

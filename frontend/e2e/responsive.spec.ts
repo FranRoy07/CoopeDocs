@@ -326,3 +326,52 @@ test('móvil y tablet: panel autenticado y páginas públicas sin desbordes', as
     await expectNoHorizontalOverflow(page, 'public collection 360');
   }
 });
+
+test('cabecera unificada del editor invitado: sin solapamiento al hacer scroll y estado alineado', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Empezar en blanco' }).click();
+  await expect(page).toHaveURL(/\/guest\/doc\//);
+  await page.getByLabel('Título del documento').fill('Cabecera unificada');
+  const editor = page.locator('.ProseMirror');
+  await editor.click();
+  await page.keyboard.type('Inicio del documento');
+  const readBoxes = () => page.evaluate(() => {
+    const rect = (selector: string) => {
+      const element = document.querySelector(selector);
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      return { top: box.top, bottom: box.bottom, height: box.height };
+    };
+    return {
+      header: rect('.doc-header'),
+      topbar: rect('.doc-header .doc-topbar'),
+      toolbar: rect('.doc-toolbar-bar'),
+      paper: rect('.doc-paper'),
+      title: rect('.doc-title-input'),
+      status: rect('.doc-status'),
+    };
+  });
+  const initial = await readBoxes();
+  expect(initial.paper!.top).toBeGreaterThanOrEqual(initial.header!.bottom + 8);
+  for (let index = 0; index < 45; index += 1) {
+    await page.keyboard.press('Enter');
+  }
+  await page.evaluate(() => window.scrollTo(0, 700));
+  await page.waitForTimeout(250);
+
+  const boxes = await readBoxes();
+  expect(boxes.header).not.toBeNull();
+  expect(boxes.topbar).not.toBeNull();
+  expect(boxes.toolbar).not.toBeNull();
+  expect(boxes.status).not.toBeNull();
+  expect(boxes.title).not.toBeNull();
+  // La cabecera queda fija arriba y contiene topbar + toolbar sin solaparse.
+  expect(Math.abs(boxes.header!.top)).toBeLessThanOrEqual(1);
+  expect(boxes.topbar!.bottom).toBeLessThanOrEqual(boxes.toolbar!.top + 1);
+  expect(boxes.toolbar!.bottom).toBeLessThanOrEqual(boxes.header!.bottom + 1);
+  // El estado "Guardado en el dispositivo" queda alineado con el título.
+  const titleCenter = boxes.title!.top + boxes.title!.height / 2;
+  const statusCenter = boxes.status!.top + boxes.status!.height / 2;
+  expect(Math.abs(titleCenter - statusCenter)).toBeLessThanOrEqual(4);
+});

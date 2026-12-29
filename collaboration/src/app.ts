@@ -585,6 +585,9 @@ export function createCollaborationServer(
                 candidate.userId === userId,
             ) as { allowed?: boolean; role?: string; readOnly?: boolean } | undefined;
             if (!access?.documentActive || !user?.allowed) {
+              connection.sendStateless(
+                JSON.stringify({ v: 1, type: 'access-revoked', userId }),
+              );
               connection.close();
               return;
             }
@@ -957,6 +960,9 @@ export function createCollaborationServer(
                   candidate.userId === userId,
               ) as { allowed?: boolean; role?: string; readOnly?: boolean } | undefined;
               if (!access?.documentActive || !user?.allowed) {
+                connection.sendStateless(
+                  JSON.stringify({ v: 1, type: 'access-revoked', userId }),
+                );
                 connection.close();
                 closed += 1;
               } else {
@@ -1006,6 +1012,9 @@ export function createCollaborationServer(
           for (const document of hocuspocus.documents.values()) {
             for (const connection of document.getConnections()) {
               if (connection.context.userId !== userId) continue;
+              connection.sendStateless(
+                JSON.stringify({ v: 1, type: 'access-revoked', userId }),
+              );
               connection.close();
               closed += 1;
             }

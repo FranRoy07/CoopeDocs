@@ -7,6 +7,7 @@
 - **Bug corregido (roles en vivo):** `role-changed` ahora se envía solo a las conexiones del usuario afectado (antes todos los clientes adoptaban el `readOnly` del usuario cambiado) y `CloudEditor` valida `userId`.
 - **Bug corregido (relojes Yjs en solo lectura):** los usuarios viewer/commenter ya no insertan el título ni ejecutan seeds localmente en el Y.Doc; antes quedaban clocks sin sincronizar y al promoverlos a editores sus cambios no se integraban.
 - **Mejora:** campana de notificaciones disponible en el editor colaborativo (`CloudEditor`).
+- **Mejora:** al retirar el acceso a un miembro con el documento abierto, el servidor envía `access-revoked` y `CloudEditor` muestra de inmediato “Ya no tienes acceso a este documento” (sin esperar recarga), deshabilita la edición y redirige si recarga.
 - **Documentación:** `docs/REHEARSAL_MULTIUSER_2026-12-29.md`.
 
 ### Validación

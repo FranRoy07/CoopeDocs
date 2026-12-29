@@ -73,11 +73,13 @@ export default function CloudEditor({
   const [ydoc] = useState(() => new Y.Doc());
   const { showToast } = useToast();
   const [status, setStatus] = useState<
-    'loading' | 'local' | 'cloud' | 'error' | 'conflict'
+    'loading' | 'local' | 'cloud' | 'error' | 'conflict' | 'revoked'
   >('loading');
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   const [collaborators, setCollaborators] = useState<Array<{ id: string; name: string; color: string; avatar?: string }>>([]);
   const [readOnly, setReadOnly] = useState(false);
+  const [accessRevoked, setAccessRevoked] = useState(false);
+  const revokedRef = useRef(false);
   const [guidedMode, setGuidedMode] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const seededRef = useRef(false);
@@ -208,6 +210,7 @@ export default function CloudEditor({
           document: ydoc,
           token: tokenBody.token,
           onSynced: () => {
+            if (revokedRef.current) return;
             hasSyncedRef.current = true;
             window.localStorage.setItem(
               `coopedocs.contentEpoch.${documentId}`,
@@ -216,6 +219,7 @@ export default function CloudEditor({
             setStatus('cloud');
           },
           onStatus: ({ status: providerStatus }) => {
+            if (revokedRef.current) return;
             if (providerStatus === 'connected') {
               setStatus((current) =>
                 current === 'cloud' || current === 'conflict' ? current : 'local',
@@ -225,8 +229,10 @@ export default function CloudEditor({
               setStatus((current) => (current === 'conflict' ? current : 'local'));
             }
           },
-          onAuthenticationFailed: () =>
-            setStatus((current) => (current === 'conflict' ? current : 'error')),
+          onAuthenticationFailed: () => {
+            if (revokedRef.current) return;
+            setStatus((current) => (current === 'conflict' ? current : 'error'));
+          },
           onStateless: ({ payload }) => {
             try {
               const message = JSON.parse(payload) as {
@@ -236,6 +242,19 @@ export default function CloudEditor({
                 revision?: number;
                 epoch?: number;
               };
+              if (
+                message.type === 'access-revoked' &&
+                (!message.userId || message.userId === currentUserId)
+              ) {
+                revokedRef.current = true;
+                setAccessRevoked(true);
+                setReadOnly(true);
+                setEditingTitle(false);
+                setStatus('revoked');
+                hocuspocus?.disconnect();
+                return;
+              }
+              if (revokedRef.current) return;
               if (
                 message.type === 'role-changed' &&
                 (!message.userId || message.userId === currentUserId)
@@ -602,6 +621,21 @@ export default function CloudEditor({
     />
   ) : null;
 
+  if (accessRevoked) {
+    return (
+      <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-center px-6 py-10">
+        <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
+        <section role="alert" className="rounded-3xl border border-rose-400/40 bg-rose-950/30 p-6 sm:p-8">
+          <h1 className="text-2xl font-semibold text-rose-100">Ya no tienes acceso a este documento</h1>
+          <p className="mt-3 text-sm text-rose-100/80">
+            Tu acceso al espacio fue retirado o el documento ya no está disponible. Los cambios locales no se sincronizarán.
+          </p>
+          <button type="button" onClick={onClose} className="btn-secondary mt-5">Volver al inicio</button>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main id="main-content" tabIndex={-1} className={"mx-auto min-h-screen w-full px-4 py-6 sm:px-6 sm:py-8 " + (focusMode ? "max-w-4xl" : "max-w-5xl")}>
       <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
@@ -633,7 +667,9 @@ export default function CloudEditor({
           />
           <button type="button" className="btn-ghost btn-sm" onClick={() => setFocusMode((v) => !v)}>{focusMode ? 'Salir de enfoque' : 'Modo enfoque'}</button>
           <span className="text-xs text-slate-400 sm:text-right" role="status" aria-live="polite">
-          {status === 'conflict'
+          {status === 'revoked'
+            ? 'Acceso retirado'
+            : status === 'conflict'
             ? 'Restauración pendiente'
             : status === 'cloud'
             ? 'Guardado en la nube'

@@ -163,13 +163,17 @@ test('ensayo multiusuario: 3 personas comparten, editan y comentan el mismo docu
     expect(markdown).toContain('saludo de Bruno');
     expect(markdown).toContain('Carla ahora edita');
 
-    // Ana quita a Carla: al recargar el documento ya no tiene acceso.
+    // Ana quita a Carla: sin recargar, Carla ve el aviso de acceso retirado; al volver/recargar ya no entra.
     await carlaRow.getByRole('button', { name: 'Quitar' }).click();
     await pageA.getByRole('dialog').getByRole('button', { name: 'Quitar miembro' }).click();
     await expect(pageA.getByRole('dialog')).not.toBeVisible();
+    await expect(pageC.getByRole('heading', { name: 'Ya no tienes acceso a este documento' })).toBeVisible({ timeout: 15_000 });
+    await expect(pageC.locator('.ProseMirror')).toHaveCount(0);
+    await pageC.getByRole('button', { name: 'Volver al inicio' }).click();
+    await expect(pageC).toHaveURL(/\/app$/, { timeout: 15_000 });
+    await expect(pageC.getByRole('heading', { name: 'Documentos recientes' })).toBeVisible({ timeout: 15_000 });
     await pageC.goto(docUrl);
     await expect(pageC).toHaveURL(/\/app$/, { timeout: 20_000 });
-    await expect(pageC.getByRole('heading', { name: 'Documentos recientes' })).toBeVisible({ timeout: 15_000 });
 
     // Bruno recarga el documento y conserva el contenido sincronizado.
     await pageB.reload();

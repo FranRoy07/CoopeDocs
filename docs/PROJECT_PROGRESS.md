@@ -184,6 +184,7 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
   1. El servidor de colaboración difundía `role-changed` a **todos** los clientes: al degradar a un usuario, los demás también pasaban a solo lectura en la UI. Ahora el aviso es dirigido solo a las conexiones del usuario afectado (y el cliente valida `userId`).
   2. Un usuario en solo lectura insertaba el título localmente en su Y.Doc antes de recibir el rechazo del servidor, desalineando los relojes de Yjs; al ascenderlo a editor sus cambios quedaban pendientes y no sincronizaban. Ahora los usuarios en solo lectura no mutan el Y.Doc local (título y seeds bloqueados) y el cambio de rol sincroniza correctamente.
   3. La campana de notificaciones no estaba disponible dentro del editor colaborativo; se agregó al encabezado de `CloudEditor`.
+  4. El miembro removido seguía viendo el editor local hasta recargar; ahora el servidor envía `access-revoked`, `CloudEditor` muestra la pantalla “Ya no tienes acceso a este documento” al instante y bloquea la edición.
 - **Resultado:** 2/2 tests nuevos en verde (incluidos en la suite E2E: **18/18**). Detalle en `docs/REHEARSAL_MULTIUSER_2026-12-29.md`.
 
 ## Pendientes principales

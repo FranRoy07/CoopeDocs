@@ -30,18 +30,21 @@ Objetivo: simular personas reales compartiendo un documento antes de Fase B. Se 
 
 ## Problemas encontrados y corregidos durante el ensayo
 
-1. **`role-changed` se difundía a todos los clientes.** Al promover/degradar a Carla, el servidor hacía `document.broadcastStateless(...)` y todos los clientes (incluidos Ana y Bruno) adoptaban el `readOnly` de Carla.  
+1. **`role-changed` se difundía a todos los clientes.** Al promover/degradar a Carla, el servidor hacía `document.broadcastStateless(...)` y todos los clientes (incluidos Ana y Bruno) adoptaban el `readOnly` de Carla.
    **Fix:** el aviso se envía con `connection.sendStateless(...)` solo a las conexiones del usuario afectado, incluye `userId`, y `CloudEditor` valida que coincida con el usuario actual. También se notifica en la revalidación periódica si cambia `readOnly`.
 
-2. **Un lector que luego es promovido no podía sincronizar.** Al abrir el documento, `CloudEditor` insertaba el título localmente en el Y.Doc aun para roles de solo lectura. El servidor rechazaba esos updates (por `readOnly`), dejando un hueco en los relojes de Yjs del cliente (clocks 0–23 locales); los updates posteriores de Carla (clock 24+) quedaban pendientes y nunca se integraban.  
+2. **Un lector que luego es promovido no podía sincronizar.** Al abrir el documento, `CloudEditor` insertaba el título localmente en el Y.Doc aun para roles de solo lectura. El servidor rechazaba esos updates (por `readOnly`), dejando un hueco en los relojes de Yjs del cliente (clocks 0–23 locales); los updates posteriores de Carla (clock 24+) quedaban pendientes y nunca se integraban.
    **Fix:** los usuarios en solo lectura no mutan el Y.Doc local: no insertan título y no ejecutan seeds de plantilla. Con eso, al ser promovidos, su primer update parte de un estado limpio y sincroniza (verificado en el ensayo).
 
-3. **Notificaciones inaccesibles desde el editor.** La campana existía solo en `WorkspaceDashboard`; Ana, mirando el documento, no podía ver la mención.  
+3. **Notificaciones inaccesibles desde el editor.** La campana existía solo en `WorkspaceDashboard`; Ana, mirando el documento, no podía ver la mención.
    **Fix:** se agregó `NotificationBell` al encabezado de `CloudEditor` (navega con recarga completa al abrir una notificación).
+
+4. **Miembro removido seguía viendo el editor hasta recargar.** Al quitar a Carla, el servidor cerraba la conexión pero su editor local seguía visible (podía escribir cambios que ya no se sincronizaban).
+   **Fix:** el servidor envía `access-revoked` (WebSocket stateless) antes de cerrar la conexión, en `access-changed`, revalidación periódica y cierre por usuario. `CloudEditor` muestra de inmediato la pantalla “Ya no tienes acceso a este documento”, deshabilita el editor y ofrece “Volver al inicio”; si recarga la URL también es redirigida a `/app`. Cubierto por el E2E multiusuario.
 
 ## Observaciones / mejoras futuras (no bloqueantes)
 
-- Al quitar a un miembro con el documento abierto, su editor local queda visible hasta que recargue o falle la reconexión (el servidor cierra la conexión y rechaza reconexiones). Opcional: enviar un aviso `access-revoked` antes de cerrar para mostrar de inmediato “sin acceso” y deshabilitar edición.
+- Al volver a abrir un documento tras perder acceso, la API devuelve 404 y la app redirige a `/app` con un toast genérico; se podría mostrar un mensaje específico “sin acceso”.
 - Los avisos `role-changed` se emiten al cambiar el rol; no se probó todavía el caso de dos pestañas del mismo usuario ni cambios simultáneos de rol.
 - El ensayo usó correos reales ficticios y contraseña de prueba en DB SQLite e2e; no se tocó ningún entorno externo.
 

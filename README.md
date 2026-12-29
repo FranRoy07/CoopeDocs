@@ -3,7 +3,7 @@
 Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en colaboración real, persistencia en base de datos y trabajo offline.
 
 > **Estado actual (2026-12-29):** Fases 1, 2 y 3 del plan maestro completadas y pendientes parciales de Fase 3 resueltos (enlaces con contraseña/comentarios, colecciones compartidas, exportar/eliminar cuenta, mover documentos/eliminar colecciones vacías, notificaciones, comentarios anclados/menciones, presencia, analítica de embudo, `share_target`/file handlers PWA, i18n base ES/EN/PT y auditoría axe).
-> **Validado localmente:** backend `151 passed` + `ruff` OK; frontend `typecheck`, `lint`, `10 tests` y `build` OK; collaboration `6 tests` + `build` OK; Playwright E2E `16/16` (incluye 2 pruebas axe) OK.
+> **Validado localmente:** backend `151 passed` + `ruff` OK; frontend `typecheck`, `lint`, `10 tests` y `build` OK; collaboration `6 tests` + `build` OK; Playwright E2E `18/18` (14 funcionales + 2 axe + 2 de ensayo multiusuario/offline) OK.
 > **Pendiente:** Fase B (despliegue/demo) y los puntos de la auditoría `docs/AUDIT_2026-12-29.md`.
 
 ## Fuente de verdad documental
@@ -146,7 +146,7 @@ npx playwright test --reporter=list
 - **Fase B (deploy/demo):** pendiente; requiere Neon real, storage S3/Neon Object Storage, SMTP real, Redis, proxy `/api` del frontend y `COLLAB_PUBLIC_URL`.
 - **Exportación PDF/DOCX:** incluye campos estructurados, tablas, ingredientes/pasos y relaciones; el cuerpo rico se exporta como texto con párrafos (imágenes embebidas no incluidas aún).
 - **Imágenes cloud/portadas:** requieren storage configurado; las URLs de assets ya son estables vía proxy autenticado.
-- **E2E:** 16 escenarios Playwright en verde localmente (14 funcionales + 2 de accesibilidad axe); falta integrarlos como gate de CI en Fase B.
+- **E2E:** 18 escenarios Playwright en verde localmente (14 funcionales + 2 de accesibilidad axe + 2 de ensayo multiusuario); falta integrarlos como gate de CI en Fase B.
 - **Documentación:** `ERS-CoopeDocs.md` queda como especificación histórica local; el estado operativo está en `docs/PROJECT_PROGRESS.md`.
 - **Documentación**: esta etapa actualiza la documentación; seguir revisando coherencia al cerrar pendientes.
 

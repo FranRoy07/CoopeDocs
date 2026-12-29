@@ -583,12 +583,24 @@ export function createCollaborationServer(
                 candidate !== null &&
                 'userId' in candidate &&
                 candidate.userId === userId,
-            ) as { allowed?: boolean; readOnly?: boolean } | undefined;
+            ) as { allowed?: boolean; role?: string; readOnly?: boolean } | undefined;
             if (!access?.documentActive || !user?.allowed) {
               connection.close();
               return;
             }
-            connection.readOnly = Boolean(user.readOnly);
+            const nextReadOnly = Boolean(user.readOnly);
+            if (connection.readOnly !== nextReadOnly) {
+              connection.readOnly = nextReadOnly;
+              connection.sendStateless(
+                JSON.stringify({
+                  v: 1,
+                  type: 'role-changed',
+                  role: user.role,
+                  readOnly: nextReadOnly,
+                  userId,
+                }),
+              );
+            }
           });
         }
       }
@@ -948,13 +960,15 @@ export function createCollaborationServer(
                 connection.close();
                 closed += 1;
               } else {
-                connection.readOnly = Boolean(user.readOnly);
-                document.broadcastStateless(
+                const nextReadOnly = Boolean(user.readOnly);
+                connection.readOnly = nextReadOnly;
+                connection.sendStateless(
                   JSON.stringify({
                     v: 1,
                     type: 'role-changed',
                     role: user.role,
-                    readOnly: Boolean(user.readOnly),
+                    readOnly: nextReadOnly,
+                    userId,
                   }),
                 );
               }

@@ -5,7 +5,7 @@
 - Backend (SQLite e2e): **151 tests en verde** (`pytest --ds=config.settings_e2e -q`).
 - Frontend: **typecheck + lint + 10 tests (3 archivos) + build en verde**.
 - Colaboraci�n: tests en verde.
-- Playwright E2E: **16/16 en verde** (14 funcionales + 2 axe accesibilidad) (`frontend`, Chromium).
+- Playwright E2E: **18/18 en verde** (14 funcionales + 2 axe accesibilidad + 2 ensayo multiusuario/offline) (`frontend`, Chromium).
 - CI ejecuta tests backend (`pytest --ds=config.settings_e2e`), frontend y collaboration.
 
 > Nota: la configuraci�n E2E levanta backend con `backend/run_e2e.bat`, que recrea `backend/e2e_test.sqlite3`.

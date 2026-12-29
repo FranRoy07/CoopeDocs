@@ -1,5 +1,18 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-12-29 - Ensayo multiusuario y correcciones de colaboración
+
+### Añadido / Cambiado
+- **Ensayo multiusuario E2E (`frontend/e2e/multiuser.spec.ts`):** 3 usuarios reales (dueña, editor, comentador) con invitación por enlace, presencia, edición simultánea, comentario anclado, mención con notificación, cambio de rol en vivo, retiro de miembro y persistencia; más prueba de edición offline y reconexión sincronizada.
+- **Bug corregido (roles en vivo):** `role-changed` ahora se envía solo a las conexiones del usuario afectado (antes todos los clientes adoptaban el `readOnly` del usuario cambiado) y `CloudEditor` valida `userId`.
+- **Bug corregido (relojes Yjs en solo lectura):** los usuarios viewer/commenter ya no insertan el título ni ejecutan seeds localmente en el Y.Doc; antes quedaban clocks sin sincronizar y al promoverlos a editores sus cambios no se integraban.
+- **Mejora:** campana de notificaciones disponible en el editor colaborativo (`CloudEditor`).
+- **Documentación:** `docs/REHEARSAL_MULTIUSER_2026-12-29.md`.
+
+### Validación
+- Playwright E2E: **18/18** (14 funcionales + 2 axe + 2 multiusuario).
+- Backend 151 tests, frontend 10 tests, collaboration 6 tests (sin regresiones).
+
 ## [Sin publicar] - 2026-12-29 - Pendientes Fase 3 + auditoría completa
 
 ### Añadido / Cambiado

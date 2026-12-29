@@ -4,7 +4,7 @@
 
 - **Fecha:** 2026-12-29
 - **Estado general:** Plan maestro UX/UI Fases 1, 2 y 3 (Confianza, Plantillas 2.0/editor y Crecimiento/llegada) ejecutadas localmente y validadas. Las secciones siguientes conservan el histórico de fases previas.
-- **Validación vigente:** backend 151 tests + ruff/format OK; frontend typecheck/lint/10 tests/build OK; collaboration 6 tests + build OK; Playwright E2E 16/16 (incluye axe). Auditoría: docs/AUDIT_2026-12-29.md.
+- **Validación vigente:** backend 151 tests + ruff/format OK; frontend typecheck/lint/10 tests/build OK; collaboration 6 tests + build OK; Playwright E2E 18/18 (incluye axe y ensayo multiusuario). Auditoría: docs/AUDIT_2026-12-29.md.
 - **Despliegue:** Fase B pendiente (no iniciada). Pendientes parciales resueltos en "Fase 3 - Pendientes resueltos y auditoría (2026-12-29, local)"; ver `docs/AUDIT_2026-12-29.md`.
 
 ## Reorganización de fases (acordada)
@@ -174,8 +174,17 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
 - **Crecimiento:** analítica de embudo anónima (`POST /api/v1/analytics/events/`, resumen en admin), PWA `share_target` (texto/URL) y `file_handlers` (`/open-file`), i18n base ES/EN/PT con selector de idioma (superficies principales; quedan textos secundarios del dashboard/editor en español).
 - **Accesibilidad:** pruebas axe automatizadas en landing, login, editor invitado, dashboard, documentos y perfil; corregidos contrastes de temas/botones/avatares, nombre accesible del editor y etiquetas.
 - **Auditoría y hardening:** `docs/AUDIT_2026-12-29.md` (base de datos SQLite y logs de test sacados del repo, borrado de workspace con documentos, portada vs imágenes inline, CSV formula injection, PyJWT actualizado, endpoints internos de colaboración con límite de tamaño y auth previa, usuario desactivado sin acceso colaborativo, cabeceras de seguridad configurables).
-- **Validación:** backend ruff/format + **151 tests**; frontend typecheck/lint/**10 tests**/build; collaboration typecheck/lint/**6 tests**/build; Playwright E2E **16/16**.
+- **Validación:** backend ruff/format + **151 tests**; frontend typecheck/lint/**10 tests**/build; collaboration typecheck/lint/**6 tests**/build; Playwright E2E **18/18** (incluye ensayo multiusuario).
 - **Fase B sigue pendiente** (no iniciada); ver recomendaciones en `docs/AUDIT_2026-12-29.md`.
+
+## Ensayo multiusuario (2026-12-29, local)
+
+- **Escenario 3 usuarios + offline** ejecutado con Playwright y servidores reales (Django + Hocuspocus + Vite): 3 contextos de navegador, invitación por enlace con roles editor/comentador, presencia (2 y 3 conectados), edición simultánea en tiempo real, comentario anclado con cita, comentario con mención `@correo` + notificación, cambio de rol en vivo (comentador→editor→lector), retiro de miembro y pérdida de acceso, persistencia en backend (export MD) y recarga; segundo test de edición offline y reconexión.
+- **Bugs reales encontrados y corregidos:**
+  1. El servidor de colaboración difundía `role-changed` a **todos** los clientes: al degradar a un usuario, los demás también pasaban a solo lectura en la UI. Ahora el aviso es dirigido solo a las conexiones del usuario afectado (y el cliente valida `userId`).
+  2. Un usuario en solo lectura insertaba el título localmente en su Y.Doc antes de recibir el rechazo del servidor, desalineando los relojes de Yjs; al ascenderlo a editor sus cambios quedaban pendientes y no sincronizaban. Ahora los usuarios en solo lectura no mutan el Y.Doc local (título y seeds bloqueados) y el cambio de rol sincroniza correctamente.
+  3. La campana de notificaciones no estaba disponible dentro del editor colaborativo; se agregó al encabezado de `CloudEditor`.
+- **Resultado:** 2/2 tests nuevos en verde (incluidos en la suite E2E: **18/18**). Detalle en `docs/REHEARSAL_MULTIUSER_2026-12-29.md`.
 
 ## Pendientes principales
 

@@ -23,6 +23,7 @@ import { saveCustomTemplate } from '../../lib/customTemplates';
 import type { TemplateFieldSpec } from '../../lib/templateCatalog';
 import WikiFields from '../templates/WikiFields';
 import Avatar from '../../components/Avatar';
+import NotificationBell from '../../components/NotificationBell';
 
 interface CloudToken {
   documentId: string;
@@ -197,7 +198,9 @@ export default function CloudEditor({
           return;
         }
         setReadOnly(tokenBody.readOnly);
-        ydoc.getText('title').insert(0, ydoc.getText('title').length === 0 ? title : '');
+        if (!tokenBody.readOnly) {
+          ydoc.getText('title').insert(0, ydoc.getText('title').length === 0 ? title : '');
+        }
 
         hocuspocus = new HocuspocusProvider({
           url: tokenBody.wsUrl,
@@ -229,10 +232,14 @@ export default function CloudEditor({
               const message = JSON.parse(payload) as {
                 type?: string;
                 readOnly?: boolean;
+                userId?: string;
                 revision?: number;
                 epoch?: number;
               };
-              if (message.type === 'role-changed') {
+              if (
+                message.type === 'role-changed' &&
+                (!message.userId || message.userId === currentUserId)
+              ) {
                 setReadOnly(Boolean(message.readOnly));
               }
               if (message.type === 'persisted') {
@@ -275,7 +282,7 @@ export default function CloudEditor({
       if (persistenceRef.current === persistence) persistenceRef.current = null;
       ydoc.destroy();
     };
-  }, [documentId, title, ydoc, initialState]);
+  }, [documentId, title, ydoc, initialState, currentUserId]);
 
   useEffect(() => {
     if (!provider) return;
@@ -530,7 +537,7 @@ export default function CloudEditor({
   };
 
   useEffect(() => {
-    if (!editor || seededRef.current) return;
+    if (!editor || seededRef.current || readOnly) return;
     if (status !== 'cloud' && !(status === 'local' && hasSyncedRef.current)) return;
     if (!templateKey || templateKey === 'free') {
       seededRef.current = true;
@@ -546,7 +553,7 @@ export default function CloudEditor({
     const seed = getTemplateSeed(templateKey);
     if (isEmptyBody) editor.commands.setContent(seed.bodyHtml);
     if (!hasStructured) applyTemplateSeedData(ydoc, templateKey);
-  }, [editor, status, templateKey, ydoc]);
+  }, [editor, readOnly, status, templateKey, ydoc]);
 
   const discardLocalChanges = async () => {
     const persistence = persistenceRef.current;
@@ -619,6 +626,11 @@ export default function CloudEditor({
               </span>
             </div>
           ) : null}
+          <NotificationBell
+            onNavigate={(url) => {
+              if (url && url !== window.location.pathname) window.location.assign(url);
+            }}
+          />
           <button type="button" className="btn-ghost btn-sm" onClick={() => setFocusMode((v) => !v)}>{focusMode ? 'Salir de enfoque' : 'Modo enfoque'}</button>
           <span className="text-xs text-slate-400 sm:text-right" role="status" aria-live="polite">
           {status === 'conflict'

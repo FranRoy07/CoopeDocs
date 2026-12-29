@@ -3,7 +3,7 @@
 Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en colaboración real, persistencia en base de datos y trabajo offline.
 
 > **Estado actual (2026-12-29):** Fases 1, 2, 3, **Fase B (deploy demo en Render)** y **Entregas UX 1-3** completadas. Demo: https://coopedocs.onrender.com (API: https://coopedocs-api.onrender.com · colaboración WSS: wss://coopedocs-collaboration.onrender.com, plan free).  
-> **Validado localmente:** backend `151 passed` + `ruff` OK; frontend `10 tests` + build; collaboration `7 tests` + build; Playwright E2E `28/28`. **Smoke productivo (dominio nuevo + CSP enforce):** registro, edición colaborativa WSS con 2 usuarios, notificaciones, enlace público con contraseña/comentarios, correo real Brevo y portada en Neon Object Storage OK.  
+> **Validado localmente:** backend `151 passed` + `ruff` OK; frontend `10 tests` + build; collaboration `7 tests` + build; Playwright E2E `31/31`. **Smoke productivo (dominio nuevo + CSP enforce):** registro, edición colaborativa WSS con 2 usuarios, notificaciones, enlace público con contraseña/comentarios, correo real Brevo y portada en Neon Object Storage OK.  
 > **Pendiente / próximo:** dominio propio, Redis/Upstash para cuando se escale a plan pago, exportar tamaños de fuente en HTML/PDF/DOCX y promoción de staff para `/app/admin`; ver `docs/DEPLOY_RENDER.md` y `docs/AUDIT_2026-12-29.md`.
 
 ## Fuente de verdad documental
@@ -29,6 +29,7 @@ Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en col
 - **Panel de administración (staff):** gestión básica de usuarios, logs (con export CSV), config y health.
 - **UI/UX:** AppShell compartido, 16 temas (selector adaptable con bottom sheet y scroll en móvil), accesibilidad, responsive auditado a 360/768 px, toasts/confirmaciones, perfil con avatar local e iniciales, dashboard por secciones y onboarding descartable.
 - **Cabecera unificada del editor:** barra del documento y toolbar comparten una única cabecera sticky (estilo Google Docs), sin solapamientos al hacer scroll; estado de guardado alineado con el título.
+- **Paginación en párrafos largos:** el texto continuo (sin Enter) se divide por líneas entre páginas mediante huecos inline no editables, manteniendo el contenido Yjs intacto; tipografía/contraste de los temas claros ajustado para legibilidad.
 
 ## Estructura del repositorio
 

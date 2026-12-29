@@ -372,12 +372,16 @@ export default function CloudEditor({
 
   useEffect(() => {
     if (!provider) return;
-    provider.setAwarenessField('user', {
-      id: currentUserId,
-      name: currentUserName,
-      color: '#2563EB',
-    });
-  }, [provider, currentUserId, currentUserName]);
+    const publishPresence = () => {
+      provider.setAwarenessField('user', {
+        id: currentUserId,
+        name: currentUserName,
+        color: '#2563EB',
+      });
+    };
+    publishPresence();
+    if (status === 'cloud') publishPresence();
+  }, [provider, status, currentUserId, currentUserName]);
 
   useEffect(() => {
     const awareness = provider?.awareness;
@@ -398,8 +402,12 @@ export default function CloudEditor({
     };
     updatePresence();
     awareness.on('change', updatePresence);
+    awareness.on('update', updatePresence);
+    const interval = window.setInterval(updatePresence, 1000);
     return () => {
+      window.clearInterval(interval);
       awareness.off('change', updatePresence);
+      awareness.off('update', updatePresence);
     };
   }, [provider]);
 

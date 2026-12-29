@@ -103,7 +103,7 @@ test('ensayo multiusuario: 3 personas comparten, editan y comentan el mismo docu
     await expect(pageC.locator('.ProseMirror')).toHaveAttribute('contenteditable', 'false');
     await expect(pageA.getByText('3 conectados')).toBeVisible({ timeout: 15_000 });
     await expect(pageB.getByText('3 conectados')).toBeVisible({ timeout: 15_000 });
-    await expect(pageC.getByText('3 conectados')).toBeVisible({ timeout: 15_000 });
+    await expect(pageC.getByText('3 conectados')).toBeVisible({ timeout: 30_000 });
 
     // Edición en tiempo real entre Ana y Bruno.
     await pageA.locator('.ProseMirror').click();

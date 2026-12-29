@@ -1,5 +1,16 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-12-29 - Paginación de párrafos largos y contraste de temas claros
+
+### Corregido
+- **Paginación de párrafos largos (sin Enter / pegado repetido):** antes solo se insertaban saltos entre bloques completos; un párrafo único enorme quedaba en Página 1. Ahora `DocPaper` mide líneas de cada bloque que cruza un límite de página e inserta huecos inline no editables de ProseMirror en el inicio de la línea que pasa a la página siguiente (varias páginas si hace falta), sin modificar el documento Yjs ni la exportación. Se mantiene la paginación por bloque para párrafos/listas normales y se optimizó la medición (solo mide líneas en bloques que cruzan una página). Tests nuevos en `pagination.spec.ts` (pegado/escritura repetida y párrafos con Enter).
+- **Legibilidad en temas claros (Menta, Rosa suave, Claro, Papel, Arena, Nórdico, Cielo):** se corrigió el mapeo de textos `#b7cbbd`/`#d7e5da` que usaba `--app-accent-soft` (contraste ~1.1:1); ahora usa una mezcla legible de acento y texto. Se oscurecieron mínimamente `--app-accent`, `--app-muted` y `--app-danger` de los temas claros; se añadieron overrides para textos de error/advertencia (`text-rose-*`, `text-amber-*`) y banners en fondos claros, preservando el texto claro en toasts/avisos de fondo oscuro. `applyThemePrefs` expone `data-color-scheme` para aplicar los overrides.
+- **Presencia colaborativa:** se reforzó la actualización de colaboradores (eventos `update`/`change` y refresco periódico) para evitar estados atrasados en conexiones tardías.
+
+### Validación
+- Playwright E2E: **31/31** (incluye `pagination.spec.ts` con 2 pruebas, `a11y.spec.ts` con temas claros y `responsive.spec.ts`).
+- Backend 151 tests + ruff/format; frontend typecheck/lint/10 tests/build; collaboration typecheck/lint/7 tests/build; smoke productivo completo OK tras deploy en https://coopedocs.onrender.com.
+
 ## [Sin publicar] - 2026-12-29 - Ajustes de editor, historial, invitado y PWA offline
 
 ### Añadido / Cambiado

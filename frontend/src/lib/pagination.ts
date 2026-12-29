@@ -11,6 +11,7 @@ export interface PageGap {
   page: number;
   extra: number;
   spacer: number;
+  kind: 'block' | 'inline';
 }
 
 interface PaginationState {
@@ -21,8 +22,8 @@ interface PaginationState {
 export const paginationPluginKey = new PluginKey<PaginationState>('docPagination');
 
 function createGapWidget(gap: PageGap): HTMLElement {
-  const element = document.createElement('div');
-  element.className = 'doc-page-gap no-print';
+  const element = document.createElement(gap.kind === 'inline' ? 'span' : 'div');
+  element.className = `doc-page-gap no-print${gap.kind === 'inline' ? ' doc-page-gap-inline' : ''}`;
   element.setAttribute('contenteditable', 'false');
   element.setAttribute('aria-hidden', 'true');
   element.style.setProperty('--gap-top', `${Math.max(0, Math.round(gap.spacer))}px`);
@@ -40,8 +41,8 @@ function buildDecorations(doc: Parameters<typeof DecorationSet.create>[0], gaps:
     gaps.map((gap) =>
       Decoration.widget(gap.pos, createGapWidget(gap), {
         side: -1,
-        block: true,
-        key: `doc-page-gap-${gap.pos}-${gap.page}-${Math.round(gap.extra)}`,
+        block: gap.kind === 'block',
+        key: `doc-page-gap-${gap.kind}-${gap.pos}-${gap.page}-${Math.round(gap.extra)}`,
         ignoreSelection: true,
       }),
     ),

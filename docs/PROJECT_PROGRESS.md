@@ -238,7 +238,7 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
 
 ## Ajustes de editor, historial, invitado y PWA offline (2026-12-29)
 
-- **Hoja y paginación:** todas las plantillas usan hoja Carta (816×1056 px). Los saltos de página se implementan con widgets de bloque no editables (`Pagination` + `DocPaper`), por lo que el caret no puede entrar en el hueco entre hojas; el badge muestra “Página X de Y”. Toolbar y hoja tienen separación de 24–26 px y el drawer respeta 72 px de aire lateral.
+- **Hoja y paginación:** todas las plantillas usan hoja Carta (816×1056 px). Los saltos de página se implementan con widgets no editables (`Pagination` + `DocPaper`): bloque entre párrafos y widgets inline al inicio de la línea cuando un párrafo largo cruza una hoja; el caret no puede entrar en el hueco y el badge muestra “Página X de Y”. Toolbar y hoja tienen separación de 24–26 px y el drawer respeta 72 px de aire lateral.
 - **Título estilo Google Docs:** input limpio en la barra superior para nube e invitado; el título dentro de la hoja queda solo para impresión/PDF.
 - **Guardado invitado:** corregido el flujo de “recientes” (antes eran plantillas y creaba un documento nuevo). El inicio muestra “Documentos recientes” reales con apertura por ID; plantillas recientes renombradas; `updatedAt` se actualiza al editar; se agregó `key` por documento y se reforzó la persistencia IndexedDB. Probado saliendo inmediatamente después de escribir y reabriendo.
 - **Historial de versiones:** botón “Historial” en la barra superior. En nube: timeline por día con autor, motivo, vista previa, comparar/restaurar; snapshots automáticos por revisión (50) o tiempo (5 min) y manuales. En invitado: historial local IndexedDB (inicial/automática/manual/pre-restauración) con vista previa y restauración.
@@ -247,3 +247,10 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
 - **Cabecera unificada del editor:** barra superior (título/acciones/estado) y toolbar comparten una única cabecera sticky en nube e invitado (toolbar por portal), sin solapamiento al hacer scroll; la altura se mide con `ResizeObserver` para reubicar drawer/rail; estado de guardado alineado con el título en la barra derecha.
 - **Validación:** backend 151 tests + ruff; frontend 10 tests + typecheck/lint/build; collaboration 7 tests + build; Playwright **28/28** (nuevas `history.spec.ts`, `pwa.spec.ts` y prueba de cabecera unificada en `responsive.spec.ts`). `npm run test:e2e` compila antes de Playwright.
 - **Pendiente:** exportar tamaños de fuente personalizados, Redis/Upstash para plan pago, dominio propio, staff `/app/admin`.
+
+## Fix paginación de párrafos largos y contraste de temas claros (2026-12-29)
+
+- **Paginación:** `DocPaper` mide líneas por bloque cuando cruza una página y coloca widgets inline no editables al inicio de la línea que pasa a la siguiente hoja; un párrafo único muy largo o pegado repetidamente ahora avanza a Página 2, 3, etc., sin tocar el documento Yjs. Se corrigió la normalización de coordenadas de línea (relativas a la hoja) y se optimizó la medición diferida.
+- **Temas claros:** textos de acento suave (`#b7cbbd`/`#d7e5da`) pasan a mezcla acento+texto; se oscurecieron levemente acento, muted y danger en los 7 temas claros; overrides de `text-rose-*`/`text-amber-*` y banners para fondos claros; `data-color-scheme` en `applyThemePrefs`; axe verificado en inicio/workspace/editor invitado con tema menta y rosa.
+- **Presencia:** refresco de colaboradores con eventos `update`/`change` + polling 1s; timeout de prueba multiusuario ampliado.
+- **Tests:** Playwright **31/31** (2 pruebas nuevas de paginación, 1 de temas claros). Backend 151, frontend 10, collaboration 7.

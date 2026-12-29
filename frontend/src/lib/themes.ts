@@ -49,8 +49,8 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#f4f7fb', '--app-surface': '#ffffff', '--app-surface-2': '#eef2f7',
       '--app-surface-3': '#f8fafc', '--app-border': '#d5dde7', '--app-border-strong': '#b8c6d8',
-      '--app-text': '#1f2937', '--app-muted': '#526274', '--app-accent': '#4f8a66',
-      '--app-accent-strong': '#3f7456', '--app-accent-soft': '#e7f1ea', '--app-danger': '#b85c5c',
+      '--app-text': '#1f2937', '--app-muted': '#415062', '--app-accent': '#3b7453',
+      '--app-accent-strong': '#3f7456', '--app-accent-soft': '#e7f1ea', '--app-danger': '#a84444',
       '--app-shadow': '0 1px 2px rgba(15,23,42,0.08)',
     },
   },
@@ -63,8 +63,8 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#f6f1e7', '--app-surface': '#fffaf1', '--app-surface-2': '#f3eadb',
       '--app-surface-3': '#fffdf8', '--app-border': '#e2d6c2', '--app-border-strong': '#ccb999',
-      '--app-text': '#3d3328', '--app-muted': '#6a5d4d', '--app-accent': '#a06a3a',
-      '--app-accent-strong': '#86562d', '--app-accent-soft': '#f3e5d5', '--app-danger': '#b85c5c',
+      '--app-text': '#3d3328', '--app-muted': '#55493c', '--app-accent': '#8a582d',
+      '--app-accent-strong': '#86562d', '--app-accent-soft': '#f3e5d5', '--app-danger': '#a84444',
       '--app-shadow': '0 1px 2px rgba(61,51,40,0.08)',
     },
   },
@@ -175,8 +175,8 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#edf7f2', '--app-surface': '#ffffff', '--app-surface-2': '#e3f0e9',
       '--app-surface-3': '#f7fcf9', '--app-border': '#bfd7ca', '--app-border-strong': '#8fb8a1',
-      '--app-text': '#1f3a2f', '--app-muted': '#4d6a5d', '--app-accent': '#2f8a68',
-      '--app-accent-strong': '#257457', '--app-accent-soft': '#ddf3ea', '--app-danger': '#c75f5f',
+      '--app-text': '#1f3a2f', '--app-muted': '#3b5549', '--app-accent': '#247558',
+      '--app-accent-strong': '#257457', '--app-accent-soft': '#ddf3ea', '--app-danger': '#a63f3f',
       '--app-shadow': '0 1px 2px rgba(31,58,47,0.08)',
     },
   },
@@ -189,8 +189,8 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#fbf1f4', '--app-surface': '#fffafb', '--app-surface-2': '#f7e7eb',
       '--app-surface-3': '#fff5f7', '--app-border': '#ead1d8', '--app-border-strong': '#d9b2bf',
-      '--app-text': '#4a2f38', '--app-muted': '#6f565f', '--app-accent': '#c85f7d',
-      '--app-accent-strong': '#ad4f6a', '--app-accent-soft': '#fde8ee', '--app-danger': '#c75f5f',
+      '--app-text': '#4a2f38', '--app-muted': '#57414a', '--app-accent': '#b04867',
+      '--app-accent-strong': '#ad4f6a', '--app-accent-soft': '#fde8ee', '--app-danger': '#a63f3f',
       '--app-shadow': '0 1px 2px rgba(74,47,56,0.08)',
     },
   },
@@ -203,8 +203,8 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#f7f4ee', '--app-surface': '#fffdf9', '--app-surface-2': '#f0e9df',
       '--app-surface-3': '#fbf8f2', '--app-border': '#ddd2c2', '--app-border-strong': '#c6b49a',
-      '--app-text': '#3a332a', '--app-muted': '#6a6154', '--app-accent': '#b07a4a',
-      '--app-accent-strong': '#96633a', '--app-accent-soft': '#f6eadf', '--app-danger': '#bf6464',
+      '--app-text': '#3a332a', '--app-muted': '#524b40', '--app-accent': '#8f5d33',
+      '--app-accent-strong': '#96633a', '--app-accent-soft': '#f6eadf', '--app-danger': '#a34242',
       '--app-shadow': '0 1px 2px rgba(58,51,42,0.08)',
     },
   },
@@ -217,8 +217,8 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#f2f5f8', '--app-surface': '#ffffff', '--app-surface-2': '#eaf0f5',
       '--app-surface-3': '#f8fafc', '--app-border': '#d2dce7', '--app-border-strong': '#afc2d6',
-      '--app-text': '#243242', '--app-muted': '#5a6b7d', '--app-accent': '#4a7fa8',
-      '--app-accent-strong': '#3a688c', '--app-accent-soft': '#e4eff7', '--app-danger': '#c45f5f',
+      '--app-text': '#243242', '--app-muted': '#435466', '--app-accent': '#3a6c93',
+      '--app-accent-strong': '#3a688c', '--app-accent-soft': '#e4eff7', '--app-danger': '#a34242',
       '--app-shadow': '0 1px 2px rgba(36,50,66,0.08)',
     },
   },
@@ -245,8 +245,8 @@ export const THEMES: ThemeDef[] = [
     vars: {
       '--app-bg': '#eef6fb', '--app-surface': '#ffffff', '--app-surface-2': '#e3eff7',
       '--app-surface-3': '#f7fbfe', '--app-border': '#c9dbe8', '--app-border-strong': '#9fc0d8',
-      '--app-text': '#1f3645', '--app-muted': '#567084', '--app-accent': '#3f8fb8',
-      '--app-accent-strong': '#32779b', '--app-accent-soft': '#e0f2fa', '--app-danger': '#c75f5f',
+      '--app-text': '#1f3645', '--app-muted': '#425d72', '--app-accent': '#286f96',
+      '--app-accent-strong': '#32779b', '--app-accent-soft': '#e0f2fa', '--app-danger': '#a63f3f',
       '--app-shadow': '0 1px 2px rgba(31,54,69,0.08)',
     },
   },
@@ -298,6 +298,7 @@ export function applyThemePrefs(prefs: ThemePrefs): void {
   if (!theme) return;
   const root = document.documentElement;
   root.dataset.theme = theme.id;
+  root.dataset.colorScheme = theme.colorScheme;
   root.style.colorScheme = theme.colorScheme;
   for (const [key, value] of Object.entries(theme.vars)) {
     root.style.setProperty(key, value);

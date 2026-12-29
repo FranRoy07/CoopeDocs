@@ -82,7 +82,7 @@ export default function NotificationBell({ onNavigate }: { onNavigate: (url: str
       >
         <span aria-hidden="true">🔔</span>
         {unread > 0 ? (
-          <span className="ml-1 rounded-full bg-[var(--app-accent)] px-1.5 py-0.5 text-[10px] font-semibold text-slate-950">
+          <span className="notif-badge ml-1 rounded-full bg-[var(--app-accent)] px-1.5 py-0.5 text-[10px] font-semibold text-slate-950">
             {unread > 99 ? '99+' : unread}
           </span>
         ) : null}

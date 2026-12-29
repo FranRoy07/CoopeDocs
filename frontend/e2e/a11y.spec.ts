@@ -52,3 +52,26 @@ test('panel autenticado sin violaciones graves de accesibilidad', async ({ page 
   await page.waitForSelector('text=Cambiar contraseña');
   await expectNoSeriousViolations(page, 'profile');
 });
+
+test('temas claros: contraste legible en inicio y editor invitado', async ({ page }) => {
+  test.setTimeout(90_000);
+  for (const theme of ['menta', 'rosa']) {
+    await page.goto('/');
+    await page.evaluate((id) => {
+      window.localStorage.setItem(
+        'coopedocs.themePrefs',
+        JSON.stringify({ theme: id, fontSize: 'lg', density: 'comfortable' }),
+      );
+    }, theme);
+    await page.reload();
+    await page.waitForTimeout(250);
+    await expectNoSeriousViolations(page, `landing ${theme}`);
+    await page.goto('/guest');
+    await page.waitForTimeout(200);
+    await expectNoSeriousViolations(page, `guest workspace ${theme}`);
+    await page.getByRole('button', { name: 'Empezar en blanco' }).click();
+    await page.waitForSelector('.ProseMirror');
+    await page.waitForTimeout(400);
+    await expectNoSeriousViolations(page, `guest editor ${theme}`);
+  }
+});

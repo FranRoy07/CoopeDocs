@@ -143,7 +143,7 @@ npx playwright test --reporter=list
 
 ## Notas y limitaciones actuales
 
-- **Fase B (deploy/demo):** pendiente; requiere Neon real, storage S3/Neon Object Storage, SMTP real, Redis, proxy `/api` del frontend y `COLLAB_PUBLIC_URL`.
+- **Fase B (deploy/demo en Render):** Blueprint listo en `render.yaml` y guía en [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md); falta cargar secretos de producción y ejecutar el deploy (requiere `RENDER_API_KEY`).
 - **Exportación PDF/DOCX:** incluye campos estructurados, tablas, ingredientes/pasos y relaciones; el cuerpo rico se exporta como texto con párrafos (imágenes embebidas no incluidas aún).
 - **Imágenes cloud/portadas:** requieren storage configurado; las URLs de assets ya son estables vía proxy autenticado.
 - **E2E:** 18 escenarios Playwright en verde localmente (14 funcionales + 2 de accesibilidad axe + 2 de ensayo multiusuario); falta integrarlos como gate de CI en Fase B.

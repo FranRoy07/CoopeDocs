@@ -1,77 +1,136 @@
-# Nota Fase B: el frontend se publica como sitio estático con proxy /api hacia coopedocs-api (o VITE_API_URL) y COLLAB_PUBLIC_URL apuntando al WebSocket público.
+# Fase B - Render Blueprint (plan free, sin tarjeta)
+#
+# Servicios:
+#   - coopedocs-api           -> API Django (Python, free)  https://coopedocs-api.onrender.com
+#   - coopedocs-collaboration -> Hocuspocus/Yjs (Node, free) wss://coopedocs-collaboration.onrender.com
+#   - coopedocs-frontend      -> Sitio estático (CDN, free)  https://coopedocs-frontend.onrender.com
+#
+# El frontend estático proxea /api/* hacia coopedocs-api mediante una rewrite rule de Render.
+# Así el navegador usa un único origen (cookies de sesión y CSRF first-party, sin CORS cruzado).
+#
+# IMPORTANTE - variables secretas:
+# Este Blueprint se puede crear SIN prompts (ninguna variable usa sync: false) y las variables
+# secretas se cargan después con la API de Render (o en el panel) una vez creados los servicios.
+# Render preserva las variables existentes que no figuran en este archivo en los syncs posteriores.
+# Secretos a cargar después del Blueprint (se toman de .env / se generan en producción):
+#   API: DATABASE_URL, DATABASE_URL_DIRECT, COLLAB_JWT_PRIVATE_KEY,
+#        EMAIL_HOST_USER, EMAIL_HOST_PASSWORD, DEFAULT_FROM_EMAIL,
+#        AWS_ENDPOINT_URL_S3, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+#        (y opcionalmente sobreescribir AWS_REGION / S3_BUCKET / EMAIL_HOST con los valores de .env)
+#   API + COLLAB: INTERNAL_SERVICE_SECRET (el mismo valor en ambos servicios, generado en producción)
+#   COLLAB: COLLAB_JWT_PUBLIC_KEY (par público de la clave Ed25519 generada para producción)
+#
+# Sin esos secretos, el primer deploy de la API y de colaboración falla a propósito:
+# la API no puede conectar a Neon y colaboración valida en producción que existan sus claves.
+# El frontend estático sí queda publicado en el primer deploy.
+
 services:
   - type: web
     name: coopedocs-api
     runtime: python
+    plan: free
     rootDir: backend
+    healthCheckPath: /api/v1/health/ready/
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+    # migrate usa DATABASE_URL_DIRECT automáticamente (settings.resolve_database_url).
+    startCommand: python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --worker-class gthread --workers 1 --threads 4 --timeout 120
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: DJANGO_DEBUG
-        value: false
-      - key: DATABASE_URL
-        sync: false
-      - key: DATABASE_URL_DIRECT
-        sync: false
-      - key: FRONTEND_URL
-        sync: false
-      - key: CORS_ALLOWED_ORIGINS
-        sync: false
-      - key: CSRF_TRUSTED_ORIGINS
-        sync: false
-      - key: DJANGO_ALLOWED_HOSTS
-        sync: false
+        value: "false"
       - key: DJANGO_SECURE_COOKIES
-        value: true
-      - key: COLLAB_JWT_PRIVATE_KEY
-        sync: false
-      - key: INTERNAL_SERVICE_SECRET
-        generateValue: true
+        value: "true"
+      - key: DJANGO_HSTS_SECONDS
+        value: "31536000"
+      - key: DJANGO_HSTS_INCLUDE_SUBDOMAINS
+        value: "false"
+      # Render sirve todo por HTTPS y health check usa el host del servicio.
+      - key: DJANGO_ALLOWED_HOSTS
+        value: "coopedocs-api.onrender.com,coopedocs-frontend.onrender.com,localhost,127.0.0.1"
+      - key: FRONTEND_URL
+        value: "https://coopedocs-frontend.onrender.com"
+      - key: CORS_ALLOWED_ORIGINS
+        value: "https://coopedocs-frontend.onrender.com,https://coopedocs-api.onrender.com"
+      - key: CSRF_TRUSTED_ORIGINS
+        value: "https://coopedocs-frontend.onrender.com,https://coopedocs-api.onrender.com"
       - key: COLLAB_PUBLIC_URL
-        sync: false
+        value: "wss://coopedocs-collaboration.onrender.com"
       - key: COLLAB_INTERNAL_URL
-        sync: false
-      - key: S3_BUCKET
-        sync: false
-      - key: AWS_ENDPOINT_URL_S3
-        sync: false
-      - key: AWS_REGION
-        value: us-east-2
-      - key: AWS_ACCESS_KEY_ID
-        sync: false
-      - key: AWS_SECRET_ACCESS_KEY
-        sync: false
+        value: "https://coopedocs-collaboration.onrender.com"
       - key: EMAIL_BACKEND
-        value: django.core.mail.backends.smtp.EmailBackend
+        value: "django.core.mail.backends.smtp.EmailBackend"
       - key: EMAIL_HOST
-        sync: false
+        value: "smtp-relay.brevo.com"
       - key: EMAIL_PORT
         value: "587"
-      - key: EMAIL_HOST_USER
-        sync: false
-      - key: EMAIL_HOST_PASSWORD
-        sync: false
       - key: EMAIL_USE_TLS
         value: "true"
-      - key: DEFAULT_FROM_EMAIL
-        sync: false
+      - key: S3_BUCKET
+        value: "coopedocs-covers"
+      - key: AWS_REGION
+        value: "us-east-2"
 
   - type: web
     name: coopedocs-collaboration
     runtime: node
+    plan: free
     rootDir: collaboration
-    buildCommand: npm install && npm run build
+    healthCheckPath: /health/
+    buildCommand: npm ci && npm run build
     startCommand: npm start
     envVars:
+      - key: NODE_VERSION
+        value: "24.22.3"
+      # En producción el servidor valida COLLAB_JWT_PUBLIC_KEY e INTERNAL_SERVICE_SECRET al arrancar.
+      - key: NODE_ENV
+        value: "production"
       - key: COLLAB_HOST
-        value: 0.0.0.0
+        value: "0.0.0.0"
       - key: COLLAB_PORT
-        value: 10000
-      - key: COLLAB_JWT_PUBLIC_KEY
-        sync: false
-      - key: INTERNAL_SERVICE_SECRET
-        sync: false
+        value: "10000"
       - key: DJANGO_INTERNAL_API_URL
-        sync: false
+        value: "https://coopedocs-api.onrender.com"
+
+  - type: web
+    name: coopedocs-frontend
+    runtime: static
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: NODE_VERSION
+        value: "24.22.3"
+      - key: SITE_URL
+        value: "https://coopedocs-frontend.onrender.com"
+    # El orden importa: reglas específicas primero y fallback SPA al final.
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://coopedocs-api.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=()
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache

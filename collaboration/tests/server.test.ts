@@ -305,4 +305,22 @@ describe('collaboration server', () => {
     );
     expect(access.status).toBe(401);
   });
+  it('fails fast in production when collaboration secrets are missing', () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    const originalPublicKey = process.env.COLLAB_JWT_PUBLIC_KEY;
+    const originalSecret = process.env.INTERNAL_SERVICE_SECRET;
+    process.env.NODE_ENV = 'production';
+    delete process.env.COLLAB_JWT_PUBLIC_KEY;
+    delete process.env.INTERNAL_SERVICE_SECRET;
+    try {
+      expect(() => createCollaborationServer({ quiet: true })).toThrow(/required in production/);
+    } finally {
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+      if (originalPublicKey === undefined) delete process.env.COLLAB_JWT_PUBLIC_KEY;
+      else process.env.COLLAB_JWT_PUBLIC_KEY = originalPublicKey;
+      if (originalSecret === undefined) delete process.env.INTERNAL_SERVICE_SECRET;
+      else process.env.INTERNAL_SERVICE_SECRET = originalSecret;
+    }
+  });
 });

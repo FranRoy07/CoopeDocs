@@ -5,7 +5,7 @@
 - **Fecha:** 2026-12-29
 - **Estado general:** Plan maestro UX/UI Fases 1, 2 y 3 (Confianza, Plantillas 2.0/editor y Crecimiento/llegada) ejecutadas localmente y validadas. Las secciones siguientes conservan el histórico de fases previas.
 - **Validación vigente:** backend 151 tests + ruff/format OK; frontend typecheck/lint/10 tests/build OK; collaboration 6 tests + build OK; Playwright E2E 18/18 (incluye axe y ensayo multiusuario). Auditoría: docs/AUDIT_2026-12-29.md.
-- **Despliegue:** Fase B pendiente (no iniciada). Pendientes parciales resueltos en "Fase 3 - Pendientes resueltos y auditoría (2026-12-29, local)"; ver `docs/AUDIT_2026-12-29.md`.
+- **Despliegue:** Fase B en preparación (Blueprint Render en `render.yaml` + guía `docs/DEPLOY_RENDER.md`; pendiente conectar Blueprint, cargar secretos con API de Render y smoke productivo). Pendientes parciales resueltos en "Fase 3 - Pendientes resueltos y auditoría (2026-12-29, local)"; ver `docs/AUDIT_2026-12-29.md`.
 
 ## Reorganización de fases (acordada)
 

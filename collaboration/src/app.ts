@@ -309,7 +309,7 @@ export function createCollaborationServer(
 ): CollaborationServer {
   const host = (options.host ?? process.env.COLLAB_HOST)?.trim() || DEFAULT_HOST;
   const port = parseInteger(
-    options.port ?? process.env.COLLAB_PORT,
+    options.port ?? process.env.COLLAB_PORT ?? process.env.PORT,
     'COLLAB_PORT',
     DEFAULT_PORT,
     0,
@@ -326,6 +326,14 @@ export function createCollaborationServer(
   const authenticationEnabled = options.authenticationEnabled ?? true;
   const persistenceEnabled =
     options.persistenceEnabled ?? Boolean(process.env.INTERNAL_SERVICE_SECRET);
+  if (process.env.NODE_ENV === 'production') {
+    if (authenticationEnabled && !process.env.COLLAB_JWT_PUBLIC_KEY?.trim()) {
+      throw new Error('COLLAB_JWT_PUBLIC_KEY is required in production');
+    }
+    if (!process.env.INTERNAL_SERVICE_SECRET?.trim()) {
+      throw new Error('INTERNAL_SERVICE_SECRET is required in production');
+    }
+  }
 
   const djangoInternalUrl = (
     process.env.DJANGO_INTERNAL_API_URL ?? 'http://127.0.0.1:8000'

@@ -194,7 +194,7 @@ export default function DocumentTools({
           method: 'POST',
           body: JSON.stringify({ mime_type: compressed.type, size: compressed.size, alt_text: compressed.name }),
         });
-        const upload = await fetch(req.uploadUrl, { method: 'PUT', headers: { 'Content-Type': compressed.type }, body: compressed });
+        const upload = await fetch(req.uploadUrl, { method: 'PUT', headers: { 'Content-Type': compressed.type, 'Cache-Control': 'public, max-age=31536000, immutable' }, body: compressed });
         if (!upload.ok) throw new Error('No se pudo subir la imagen.');
         await apiRequest(`/api/v1/assets/${req.assetId}/confirm/`, { method: 'POST', body: '{}' });
         const read = await apiRequest<{ url: string; altText: string }>(`/api/v1/assets/${req.assetId}/url/`);

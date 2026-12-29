@@ -449,7 +449,11 @@ export default function CloudEditor({
       };
       const upload = await fetch(uploadBody.uploadUrl, {
         method: 'PUT',
-        headers: { 'Content-Type': compressed.type },
+        // La URL prefirmada de S3 incluye Content-Type y Cache-Control en la firma.
+        headers: {
+          'Content-Type': compressed.type,
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        },
         body: compressed,
       });
       if (!upload.ok) throw new Error('Object upload failed');

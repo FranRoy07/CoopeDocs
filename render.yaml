@@ -153,7 +153,7 @@ services:
         name: Strict-Transport-Security
         value: max-age=31536000; includeSubDomains
       - path: /*
-        name: Content-Security-Policy-Report-Only
+        name: Content-Security-Policy
         value: "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https://*.neon.tech; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://coopedocs-api.onrender.com https://coopedocs-collaboration.onrender.com wss://coopedocs-collaboration.onrender.com https://*.neon.tech"
       - path: /assets/*
         name: Cache-Control

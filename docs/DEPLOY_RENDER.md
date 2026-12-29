@@ -3,6 +3,22 @@
 Blueprint: [`render.yaml`](../render.yaml). Hosting: todo en **Render plan free** (sin tarjeta).  
 Datos: **Neon PostgreSQL** (ya configurado), **Neon Object Storage/S3** para imágenes y **Brevo SMTP** para correos.
 
+## Estado actual del deploy (2026-12-29)
+
+- **Blueprint conectado y servicios creados (plan free):**
+  - Frontend: https://coopedocs-frontend.onrender.com (`live`, CDN estático).
+  - API: https://coopedocs-api.onrender.com (`live`, `/api/v1/health/ready/` → `database: ok`).
+  - Colaboración: wss://coopedocs-collaboration.onrender.com (`live`).
+- **Secretos cargados vía API de Render:** Neon (`DATABASE_URL`, `DATABASE_URL_DIRECT`), Brevo (`EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`; puerto 2525), Neon Object Storage (`AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `S3_BUCKET`), `COLLAB_JWT_PRIVATE_KEY`/`PUBLIC_KEY` (par Ed25519 nuevo de producción) e `INTERNAL_SERVICE_SECRET` (compartido API/colaboración). `DJANGO_SECRET_KEY` lo generó Render.
+- **S3:** bucket `coopedocs-covers` con CORS restringido a `https://coopedocs-frontend.onrender.com` (+ localhost) y métodos PUT/GET/HEAD.
+- **Smoke productivo:** ejecutado con `cd frontend && node scripts/smoke-prod.mjs` → OK (registro, documento en UI, edición WSS 2 usuarios, presencia, comentario con mención/notificación, enlace público con contraseña + comentario, correo real Brevo, portada en Neon Object Storage). Datos de prueba limpiados.
+- **Incidencias resueltas durante el deploy:**
+  - `npm ci` en colaboración omitía devDependencies con `NODE_ENV=production` → `npm ci --include=dev`.
+  - `DATABASE_URL_DIRECT` local apuntaba a un endpoint Neon viejo → se usó `DATABASE_URL_UNPOOLED` (main) y se corrigió `.env`.
+  - Render free bloquea salida SMTP 25/465/587 → Brevo en puerto `2525`.
+  - La URL prefirmada de S3 firma `cache-control;content-type;host` → el frontend ahora envía `Cache-Control` en los PUT.
+- **Limitación conocida:** API y colaboración free se duermen a los 15 min sin tráfico (despertar ~1 min); el frontend estático no se duerme.
+
 ## Servicios que crea el Blueprint
 
 | Servicio | Tipo | Plan | URL esperada | Notas |

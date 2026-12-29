@@ -1,5 +1,23 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-12-29 - Fase B: deploy demo en Render free
+
+### Añadido / Cambiado
+- **Blueprint Render completo (`render.yaml`):** 3 servicios free (`coopedocs-api`, `coopedocs-collaboration`, `coopedocs-frontend` estático con rewrite `/api/*` y fallback SPA), health checks, migraciones al arrancar, headers de seguridad y variables de producción sin prompts.
+- **Ajustes para producción:** servidor de colaboración soporta `PORT`/`COLLAB_PORT` y falla rápido si en producción faltan `COLLAB_JWT_PUBLIC_KEY` o `INTERNAL_SERVICE_SECRET`; build de colaboración instala devDependencies (`npm ci --include=dev`).
+- **SMTP Brevo en Render free:** puerto `2525` (Render bloquea 25/465/587 en free).
+- **Subida S3 prefirmada:** portada e imágenes inline envían `Cache-Control` requerido por la firma (`cache-control;content-type;host`).
+- **Guía de deploy:** `docs/DEPLOY_RENDER.md`; script de smoke productivo `frontend/scripts/smoke-prod.mjs`.
+
+### Deploy demo
+- Frontend: https://coopedocs-frontend.onrender.com
+- API: https://coopedocs-api.onrender.com (`/api/v1/health/ready/` OK)
+- Colaboración: wss://coopedocs-collaboration.onrender.com
+
+### Validación
+- Smoke productivo completo OK (registro, edición colaborativa WSS 2 usuarios, presencia, comentario con mención/notificación, enlace público con contraseña y comentario anónimo, invitación por correo real Brevo, portada en Neon Object Storage).
+- Local: backend 151 tests, frontend 10 tests, collaboration 7 tests, Playwright E2E 18/18.
+
 ## [Sin publicar] - 2026-12-29 - Ensayo multiusuario y correcciones de colaboración
 
 ### Añadido / Cambiado

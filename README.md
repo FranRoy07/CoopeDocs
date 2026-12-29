@@ -2,9 +2,9 @@
 
 Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en colaboración real, persistencia en base de datos y trabajo offline.
 
-> **Estado actual (2026-12-29):** Fases 1, 2 y 3 del plan maestro completadas y pendientes parciales de Fase 3 resueltos (enlaces con contraseña/comentarios, colecciones compartidas, exportar/eliminar cuenta, mover documentos/eliminar colecciones vacías, notificaciones, comentarios anclados/menciones, presencia, analítica de embudo, `share_target`/file handlers PWA, i18n base ES/EN/PT y auditoría axe).
-> **Validado localmente:** backend `151 passed` + `ruff` OK; frontend `typecheck`, `lint`, `10 tests` y `build` OK; collaboration `6 tests` + `build` OK; Playwright E2E `18/18` (14 funcionales + 2 axe + 2 de ensayo multiusuario/offline) OK.
-> **Pendiente:** Fase B (despliegue/demo) y los puntos de la auditoría `docs/AUDIT_2026-12-29.md`.
+> **Estado actual (2026-12-29):** Fases 1, 2, 3 y **Fase B (deploy demo en Render)** completadas. Demo: https://coopedocs-frontend.onrender.com (API: https://coopedocs-api.onrender.com · colaboración WSS: wss://coopedocs-collaboration.onrender.com, plan free).  
+> **Validado localmente:** backend `151 passed` + `ruff` OK; frontend `10 tests` + build; collaboration `7 tests` + build; Playwright E2E `18/18`. **Smoke productivo:** registro, edición colaborativa WSS con 2 usuarios, notificaciones, enlace público con contraseña/comentarios, correo real Brevo y portada en Neon Object Storage OK.  
+> **Pendiente / próximo:** dominio propio, Redis/Upstash para throttles compartidos, CSP del frontend estático y promoción de staff para `/app/admin`; ver `docs/DEPLOY_RENDER.md` y `docs/AUDIT_2026-12-29.md`.
 
 ## Fuente de verdad documental
 
@@ -125,6 +125,13 @@ cd frontend
 npx playwright test --reporter=list
 ```
 > El config de Playwright levanta backend con `backend/run_e2e.bat` y frontend con Vite (y reinicia la DB e2e).
+
+## Deploy demo (Fase B, Render free)
+
+- Blueprint `render.yaml` con 3 servicios free: `coopedocs-api` (Django/gunicorn + migraciones al arrancar), `coopedocs-collaboration` (Hocuspocus/Yjs) y `coopedocs-frontend` (sitio estático con rewrite `/api/*` → API).
+- Guía y estado del deploy: [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md); smoke productivo reutilizable: `frontend/scripts/smoke-prod.mjs`.
+- Neon PostgreSQL (main), Neon Object Storage (`coopedocs-covers` con CORS restringido al origen del frontend) y Brevo SMTP por puerto 2525 (Render free bloquea 25/465/587).
+- Límites Render free: API y colaboración se duermen tras 15 min sin tráfico (despertar ~1 min); el frontend estático siempre está disponible.
 
 ## Llegada (Fase 3)
 

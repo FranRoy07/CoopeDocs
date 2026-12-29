@@ -5,7 +5,7 @@
 - **Fecha:** 2026-12-29
 - **Estado general:** Plan maestro UX/UI Fases 1, 2 y 3 (Confianza, Plantillas 2.0/editor y Crecimiento/llegada) ejecutadas localmente y validadas. Las secciones siguientes conservan el histórico de fases previas.
 - **Validación vigente:** backend 151 tests + ruff/format OK; frontend typecheck/lint/10 tests/build OK; collaboration 6 tests + build OK; Playwright E2E 18/18 (incluye axe y ensayo multiusuario). Auditoría: docs/AUDIT_2026-12-29.md.
-- **Despliegue:** Fase B en preparación (Blueprint Render en `render.yaml` + guía `docs/DEPLOY_RENDER.md`; pendiente conectar Blueprint, cargar secretos con API de Render y smoke productivo). Pendientes parciales resueltos en "Fase 3 - Pendientes resueltos y auditoría (2026-12-29, local)"; ver `docs/AUDIT_2026-12-29.md`.
+- **Despliegue:** **Fase B completada en Render free** — demo en https://coopedocs-frontend.onrender.com (API https://coopedocs-api.onrender.com, colaboración wss://coopedocs-collaboration.onrender.com). Smoke productivo completo OK; detalle en `docs/DEPLOY_RENDER.md`. Auditoría: `docs/AUDIT_2026-12-29.md`.
 
 ## Reorganización de fases (acordada)
 
@@ -186,6 +186,18 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
   3. La campana de notificaciones no estaba disponible dentro del editor colaborativo; se agregó al encabezado de `CloudEditor`.
   4. El miembro removido seguía viendo el editor local hasta recargar; ahora el servidor envía `access-revoked`, `CloudEditor` muestra la pantalla “Ya no tienes acceso a este documento” al instante y bloquea la edición.
 - **Resultado:** 2/2 tests nuevos en verde (incluidos en la suite E2E: **18/18**). Detalle en `docs/REHEARSAL_MULTIUSER_2026-12-29.md`.
+
+## Fase B - Deploy demo en Render (2026-12-29)
+
+- **Servicios Render (Blueprint free):** `coopedocs-api` (srv-dcpk1ukipgvc73b2cdtg, Python), `coopedocs-collaboration` (srv-dcpk1ukipgvc73b2cdo0, Node) y `coopedocs-frontend` (srv-dcpk1ukipgvc73b2cdog, sitio estático con rewrite `/api/*` → API). URLs: https://coopedocs-frontend.onrender.com, https://coopedocs-api.onrender.com, wss://coopedocs-collaboration.onrender.com.
+- **Configuración aplicada vía API de Render (sin exponer secretos):** `DATABASE_URL`/`DATABASE_URL_DIRECT` (Neon main; se usó `DATABASE_URL_UNPOOLED` porque el `DATABASE_URL_DIRECT` local apuntaba a un endpoint viejo y se corrigió también en `.env`), `COLLAB_JWT_PRIVATE_KEY`/`PUBLIC_KEY` (par Ed25519 nuevo de producción), `INTERNAL_SERVICE_SECRET` (nuevo compartido), Brevo SMTP (`smtp-relay.brevo.com:2525`), bucket Neon Object Storage `coopedocs-covers` y credenciales S3, `DJANGO_SECRET_KEY` generado por Render.
+- **Fixes surgidos del deploy:**
+  1. Colaboración fallaba build en Render porque `NODE_ENV=production` hacía que `npm ci` omitiera devDependencies (typescript/@types/node) → `npm ci --include=dev`.
+  2. Render free bloquea salida SMTP 25/465/587 → Brevo en puerto `2525` (STARTTLS).
+  3. Subida de portada/imagen a S3 daba 403 `SignatureDoesNotMatch` porque la URL prefirmada incluye `cache-control` en `X-Amz-SignedHeaders` → frontend ahora envía `Cache-Control: public, max-age=31536000, immutable` en los PUT (portada e imágenes inline).
+- **S3 CORS:** bucket existente con CORS wildcard; restringido a `https://coopedocs-frontend.onrender.com` (+ localhost) con métodos PUT/GET/HEAD.
+- **Smoke productivo (`frontend/scripts/smoke-prod.mjs`):** salud API/DB (`/api/v1/health/ready/`), proxy `/api` del frontend, robots/sitemap/manifest/plantillas, registro y dashboard, crear documento en UI, enlace de invitación, 2 usuarias editando en tiempo real por WSS con presencia, comentario con mención + notificación, enlace público con contraseña + comentario anónimo, invitación por correo real vía Brevo, subida de portada a Neon Object Storage y lectura por API. Limpieza de cuentas/workspaces de prueba OK.
+- **Pendiente / próximos pasos:** dominio propio, Redis/Upstash para throttles compartidos, CSP del frontend estático, promover un usuario a staff para `/app/admin`, y tener en cuenta que API/colaboración free se duermen tras 15 min sin tráfico (~1 min de despertar).
 
 ## Pendientes principales
 

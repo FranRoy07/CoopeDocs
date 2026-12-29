@@ -79,7 +79,8 @@ services:
     plan: free
     rootDir: collaboration
     healthCheckPath: /health/
-    buildCommand: npm ci && npm run build
+    # NODE_ENV=production hace que npm ci omita devDependencies por defecto; el build necesita TypeScript/@types.
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     envVars:
       - key: NODE_VERSION

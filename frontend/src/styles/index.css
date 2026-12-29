@@ -208,10 +208,12 @@ button[class*="border-slate-6"]:hover:not(:disabled) {
 :root[data-theme] .border-slate-800,
 :root[data-theme] .border-slate-700,
 :root[data-theme] .border-slate-600 { border-color: var(--app-border) !important; }
-:root[data-theme] .text-\[\#b7cbbd\],
-:root[data-theme] .text-\[\#d7e5da\] {
+:root[data-theme] .text-\[\#b7cbbd\] {
   color: color-mix(in srgb, var(--app-accent) 58%, var(--app-text)) !important;
 }
+/* #d7e5da se usa sobre fondos accent-strong (p. ej. botón Instalar app y pestañas activas):
+   mantener el texto claro original para conservar el diseño y el contraste. */
+:root[data-theme] .text-\[\#d7e5da\] { color: var(--app-accent-soft) !important; }
 :root[data-theme] .bg-\[\#5f7f67\],
 :root[data-theme] .bg-\[\#5f7f67\]\/10,
 :root[data-theme] .bg-\[\#5f7f67\]\/12,

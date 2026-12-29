@@ -65,6 +65,15 @@ test('temas claros: contraste legible en inicio y editor invitado', async ({ pag
     }, theme);
     await page.reload();
     await page.waitForTimeout(250);
+    await page.evaluate(() => {
+      const event = new Event('beforeinstallprompt');
+      Object.assign(event, {
+        prompt: async () => undefined,
+        userChoice: Promise.resolve({ outcome: 'dismissed' }),
+      });
+      window.dispatchEvent(event);
+    });
+    await expect(page.getByRole('button', { name: 'Instalar app' })).toBeVisible();
     await expectNoSeriousViolations(page, `landing ${theme}`);
     await page.goto('/guest');
     await page.waitForTimeout(200);

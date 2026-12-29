@@ -363,7 +363,7 @@ export default function CollectionDesigner({
             <button
               type="button"
               onClick={() => void reloadCollection()}
-              className="mt-3 rounded-lg border border-[#6f8f77]/60 px-3 py-2 text-sm text-[#d7e5da]"
+              className="mt-3 rounded-lg border border-[#6f8f77]/60 px-3 py-2 text-sm text-[#b7cbbd]"
             >
               Recargar diseño publicado
             </button>

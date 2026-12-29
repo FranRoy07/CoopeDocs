@@ -70,7 +70,7 @@ Con `RENDER_API_KEY` en `.env`:
 | `CSRF_TRUSTED_ORIGINS` | literal frontend + API |
 | `COLLAB_PUBLIC_URL` | literal `wss://coopedocs-collaboration.onrender.com` |
 | `COLLAB_INTERNAL_URL` | literal `https://coopedocs-collaboration.onrender.com` |
-| `EMAIL_BACKEND` / `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_USE_TLS` | literales SMTP Brevo |
+| `EMAIL_BACKEND` / `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_USE_TLS` | literales SMTP Brevo (`smtp-relay.brevo.com:2525` STARTTLS, porque Render free bloquea 25/465/587) |
 | `S3_BUCKET` / `AWS_REGION` | literales (`coopedocs-covers` / `us-east-2`) |
 | `DATABASE_URL`, `DATABASE_URL_DIRECT` | secreto (API de Render, desde `.env`) |
 | `COLLAB_JWT_PRIVATE_KEY` | secreto generado en producción |
@@ -108,4 +108,4 @@ Con `RENDER_API_KEY` en `.env`:
 - **Colaboración no arranca:** revisar que `COLLAB_JWT_PUBLIC_KEY` e `INTERNAL_SERVICE_SECRET` estén cargados (en producción el servidor falla rápido si faltan).
 - **Health check de API falla:** `/api/v1/health/ready/` devuelve 503 si Neon no responde; revisar credenciales/rama de Neon.
 - **Imágenes no suben:** verificar CORS del bucket S3 para `PUT` desde el origen del frontend y que el bucket exista (`coopedocs-covers`).
-- **Correos no salen:** verificar credenciales SMTP de Brevo (la clave SMTP es distinta de la API key `xkeysib-...`) y que `DEFAULT_FROM_EMAIL` sea un remitente verificado en Brevo.
+- **Correos no salen:** Render free bloquea salida a puertos SMTP 25/465/587; usar puerto `2525` de Brevo (ya configurado) o un backend HTTP API. Verificar credenciales SMTP de Brevo (la clave SMTP es distinta de la API key `xkeysib-...`) y que `DEFAULT_FROM_EMAIL` sea un remitente verificado en Brevo.

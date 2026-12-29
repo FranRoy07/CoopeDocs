@@ -1,3 +1,9 @@
+from apps.activity.analytics import AnalyticsEventsView
+from apps.activity.notifications import (
+    NotificationListView,
+    NotificationReadAllView,
+    NotificationReadView,
+)
 from apps.documents.v1 import SnapshotRestoreCommitView, SnapshotRestoreContextView
 from apps.documents.views import CollabAccessResolveView, CollabPersistView
 from django.contrib import admin
@@ -12,6 +18,18 @@ urlpatterns = [
     path("api/v1/health/", health_liveness, name="health-liveness"),
     path("api/v1/health/ready/", health_readiness, name="health-readiness"),
     path("api/v1/auth/", include("apps.accounts.urls")),
+    path("api/v1/notifications/", NotificationListView.as_view(), name="notification-list"),
+    path(
+        "api/v1/notifications/read-all/",
+        NotificationReadAllView.as_view(),
+        name="notification-read-all",
+    ),
+    path(
+        "api/v1/notifications/<uuid:notification_id>/read/",
+        NotificationReadView.as_view(),
+        name="notification-read",
+    ),
+    path("api/v1/analytics/events/", AnalyticsEventsView.as_view(), name="analytics-events"),
     path("api/v1/workspaces/", include("apps.workspaces.urls")),
     path("api/v1/", include("apps.documents.urls")),
     path("api/v1/admin/", include("apps.adminpanel.urls")),

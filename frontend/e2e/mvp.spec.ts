@@ -236,7 +236,7 @@ test('importar archivo, enlace público y enlace de invitación', async ({ page,
 
   await page.getByRole('tab', { name: 'Compartir' }).click();
   await page.getByRole('button', { name: 'Crear enlace público' }).click();
-  const shareInput = page.getByLabel('Enlace público');
+  const shareInput = page.getByLabel('Enlace público', { exact: true });
   await expect(shareInput).toBeVisible();
   const shareUrl = await shareInput.inputValue();
   expect(shareUrl).toContain('/s/');
@@ -281,4 +281,51 @@ test('invitado puede exportar su documento local', async ({ page }) => {
   await page.getByRole('button', { name: 'Exportar .md' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.md$/);
+});
+
+test('enlace público con contraseña y comentarios, colección compartida y exportar datos', async ({ page, browser }) => {
+  const suffix = Date.now();
+  await registerViaApi(page, `growth2-${suffix}@example.com`, 'Growth Dos');
+  await page.goto('/app/documentos');
+  await expect(page.getByLabel('Colección', { exact: true }).locator('option')).not.toHaveCount(0);
+  await page.getByRole('button', { name: 'Abrir', exact: true }).first().click();
+  await page.waitForSelector('.ProseMirror');
+  await page.getByRole('tab', { name: 'Compartir' }).click();
+  await page.getByLabel('Contraseña del enlace público').fill('ClavePublica#1');
+  await page.getByRole('button', { name: 'Crear enlace público' }).click();
+  const shareUrl = await page.getByLabel('Enlace público', { exact: true }).inputValue();
+  expect(shareUrl).toContain('/s/');
+
+  const visitorContext = await browser.newContext();
+  const visitor = await visitorContext.newPage();
+  await visitor.goto(shareUrl);
+  await expect(visitor.getByRole('heading', { name: 'Documento protegido' })).toBeVisible();
+  await visitor.getByLabel('Contraseña del documento').fill('ClavePublica#1');
+  await visitor.getByRole('button', { name: 'Ver documento' }).click();
+  await expect(visitor.getByRole('heading', { name: 'Comentarios' })).toBeVisible();
+  await visitor.getByLabel('Tu nombre').fill('Visita');
+  await visitor.getByLabel('Escribe un comentario').fill('Comentario público de prueba');
+  await visitor.getByRole('button', { name: 'Publicar comentario' }).click();
+  await expect(visitor.getByText('Comentario público de prueba')).toBeVisible();
+  await visitorContext.close();
+
+  await page.goto('/app/colecciones');
+  const shareCollectionButton = page.getByRole('button', { name: 'Compartir' }).first();
+  await expect(shareCollectionButton).toBeVisible();
+  await shareCollectionButton.click();
+  const collectionInput = page.getByLabel(/Enlace público de/).first();
+  await expect(collectionInput).toBeVisible();
+  const collectionUrl = await collectionInput.inputValue();
+  expect(collectionUrl).toContain('/c/');
+  const collectionContext = await browser.newContext();
+  const collectionPage = await collectionContext.newPage();
+  await collectionPage.goto(collectionUrl);
+  await expect(collectionPage.getByRole('heading', { name: 'Documentos' })).toBeVisible();
+  await collectionContext.close();
+
+  await page.goto('/app/perfil');
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar mis datos' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('coopedocs-mis-datos.json');
 });

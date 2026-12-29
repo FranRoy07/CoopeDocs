@@ -90,3 +90,18 @@ CoopeDocs es una app web colaborativa con:
 - **Export invitado:** el editor local descarga `.md`, `.html` y `.json` desde IndexedDB/Yjs.
 - **PWA/SEO:** manifest con iconos/shortcuts, `scripts/generate-seo.mjs` genera páginas estáticas de plantillas, sitemap/robots y metadatos OG; build ejecuta la generación (usar `SITE_URL` real en Fase B).
 - **Validación Fase 3:** backend **139 tests**, frontend **10 tests**, Playwright E2E **13/13**.
+
+
+## 9. Pendientes Fase 3, auditoría y crecimiento (2026-12-29)
+
+- **Enlaces públicos ampliados:** `DocumentShareLink` (`password_hash`, `allow_comments`), `PublicShareComment`, `CollectionShareLink`; endpoints públicos con throttle `public` (`/api/v1/public/share/<token>/`, `.../comments/`, `/api/v1/public/collection/<token>/`).
+- **Notificaciones:** app `activity` (`Notification`, hooks en comentarios/menciones/invitaciones/miembros/permisos), endpoints `/api/v1/notifications/`.
+- **Analítica:** `AnalyticsEvent` + `POST /api/v1/analytics/events/` (AllowAny, throttle público) y `GET /api/v1/admin/analytics/` (staff).
+- **Cuentas:** `GET /api/v1/auth/export/` y `POST /api/v1/auth/account/delete/`; borrado de workspaces pasa por `workspaces.services.delete_workspace` (borra documentos antes por FK PROTECT de colecciones).
+- **Comentarios anclados:** `CommentThread.anchor` acepta `{from,to,quote}` validado; menciones `@correo` resueltas solo contra miembros activos del workspace.
+- **Presencia:** `CollabAccessResolveView` devuelve `name`/`avatarUrl` (solo usuarios activos) y el servidor de colaboración los inyecta al sanitizar awareness.
+- **Colaboración endurecida:** auth interna antes de leer body, máximo 1 MB en endpoints internos (413), comparación `timingSafeEqual` en todas las rutas internas.
+- **Seguridad configurable:** `DJANGO_SECURE_SSL_REDIRECT`, `DJANGO_HSTS_SECONDS`, `DJANGO_HSTS_INCLUDE_SUBDOMAINS`, `DJANGO_HSTS_PRELOAD`, `SECURE_PROXY_SSL_HEADER`.
+- **PWA:** manifest con `share_target` (GET params `share_title/share_text/share_url`) y `file_handlers` (`/open-file`, cola `launchQueue`); parseo local invitado TXT/MD/HTML y parseo backend autenticado (incluye DOCX).
+- **i18n:** `frontend/src/lib/i18n.ts` (`useI18n`, `t`, `LanguagePicker`), diccionarios ES/EN/PT; cobertura en superficies principales.
+- **Validación:** backend **151**, frontend **10**, collaboration **6**, Playwright **16/16**.

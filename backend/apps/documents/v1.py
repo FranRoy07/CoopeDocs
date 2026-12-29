@@ -17,6 +17,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.activity.notifications import mentioned_users, notify_user, notify_users
 from apps.activity.services import record_activity
 from apps.documents.models import (
     Comment,
@@ -135,6 +136,71 @@ def _notify_comments_changed(document_id) -> None:
     )
 
 
+def _validated_anchor(raw_anchor) -> dict:
+    if raw_anchor in (None, {}):
+        return {}
+    if not isinstance(raw_anchor, dict):
+        raise ValidationError({"anchor": ["El anclaje del comentario no es válido."]})
+    start = raw_anchor.get("from")
+    end = raw_anchor.get("to")
+    quote = raw_anchor.get("quote", "")
+    if (
+        not isinstance(start, int)
+        or isinstance(start, bool)
+        or not isinstance(end, int)
+        or isinstance(end, bool)
+        or start < 0
+        or end < start
+        or end > 1_000_000
+    ):
+        raise ValidationError({"anchor": ["El rango de texto seleccionado no es válido."]})
+    if not isinstance(quote, str) or len(quote) > 300:
+        raise ValidationError({"anchor": ["La cita seleccionada es demasiado larga."]})
+    return {"from": start, "to": end, "quote": quote.strip()[:300]}
+
+
+def _notify_comment_event(document: Document, actor, body: str, thread=None) -> None:
+    title = document.title or "Sin título"
+    url = f"/app/doc/{document.id}"
+    actor_name = actor.get_full_name()
+    mentioned = mentioned_users(body, document.workspace_id)
+    mentioned_ids = {user.id for user in mentioned} - {actor.id}
+    for user in mentioned:
+        notify_user(
+            user,
+            verb="comment.mention",
+            message=f"{actor_name} te mencionó en «{title}».",
+            actor=actor,
+            workspace=document.workspace,
+            url=url,
+        )
+    recipients = []
+    creator = document.created_by
+    if creator is not None and creator.id != actor.id:
+        recipients.append(creator)
+    if thread is not None:
+        author_ids = set(
+            Comment.objects.filter(thread=thread, deleted_at__isnull=True)
+            .exclude(author_id=actor.id)
+            .values_list("author_id", flat=True)
+        )
+        if thread.author_id != actor.id:
+            author_ids.add(thread.author_id)
+        if author_ids:
+            from apps.accounts.models import User
+
+            recipients.extend(User.objects.filter(id__in=author_ids, is_active=True))
+    recipients = [user for user in recipients if user.id not in mentioned_ids]
+    notify_users(
+        recipients,
+        verb="comment.created",
+        message=f"{actor_name} comentó en «{title}».",
+        actor=actor,
+        workspace=document.workspace,
+        url=url,
+    )
+
+
 class DocumentRelationsView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -164,17 +230,13 @@ class DocumentCommentsView(APIView):
     def post(self, request, document_id):
         document = _member_document(request.user, document_id)
         _comment_role(request.user, document)
-        anchor = request.data.get("anchor", {})
-        if anchor not in ({}, None):
-            raise ValidationError(
-                {"anchor": ["En esta versión solo se admiten comentarios generales."]}
-            )
+        anchor = _validated_anchor(request.data.get("anchor", {}))
         body = _validated_body(request)
         with transaction.atomic():
             thread = CommentThread.objects.create(
                 document=document,
                 author=request.user,
-                anchor={},
+                anchor=anchor,
             )
             comment = Comment.objects.create(
                 thread=thread,
@@ -191,6 +253,7 @@ class DocumentCommentsView(APIView):
                 target_id=str(document.id),
                 documentId=str(document.id),
             )
+            _notify_comment_event(document, request.user, body, thread=thread)
             _notify_comments_changed(document.id)
         comment.refresh_from_db()
         return Response(_thread_data(thread), status=status.HTTP_201_CREATED)
@@ -229,6 +292,7 @@ class CommentReplyView(APIView):
                 target_id=str(document.id),
                 documentId=str(document.id),
             )
+            _notify_comment_event(document, request.user, body, thread=thread)
             _notify_comments_changed(document.id)
         return Response(_comment_data(comment), status=status.HTTP_201_CREATED)
 

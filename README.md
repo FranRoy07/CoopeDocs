@@ -2,9 +2,9 @@
 
 Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en colaboración real, persistencia en base de datos y trabajo offline.
 
-> **Estado actual (2026-12-28):** Fases 1, 2 y 3 del plan maestro ejecutadas localmente (confianza, plantillas 2.0/editor y crecimiento).  
-> **Validado localmente:** backend `139 passed` + `ruff` OK; frontend `typecheck`, `lint`, `10 tests` y `build` OK; Playwright E2E `13/13` OK.  
-> **Pendiente:** Fase B (despliegue/demo con Neon, storage, email real y monitoreo) y los pendientes parciales de Fase 3 listados en `docs/PROJECT_PROGRESS.md`.
+> **Estado actual (2026-12-29):** Fases 1, 2 y 3 del plan maestro completadas y pendientes parciales de Fase 3 resueltos (enlaces con contraseña/comentarios, colecciones compartidas, exportar/eliminar cuenta, mover documentos/eliminar colecciones vacías, notificaciones, comentarios anclados/menciones, presencia, analítica de embudo, `share_target`/file handlers PWA, i18n base ES/EN/PT y auditoría axe).
+> **Validado localmente:** backend `151 passed` + `ruff` OK; frontend `typecheck`, `lint`, `10 tests` y `build` OK; collaboration `6 tests` + `build` OK; Playwright E2E `16/16` (incluye 2 pruebas axe) OK.
+> **Pendiente:** Fase B (despliegue/demo) y los puntos de la auditoría `docs/AUDIT_2026-12-29.md`.
 
 ## Fuente de verdad documental
 
@@ -15,7 +15,7 @@ Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en col
 
 ## Qué incluye hoy (implementado)
 
-- **Cuentas y acceso:** registro, login, logout, sesión, CSRF, recuperación de contraseña, cambio de contraseña y cambio de correo con token.
+- **Cuentas y acceso:** registro, login, logout, sesión, CSRF, recuperación de contraseña, cambio de contraseña, cambio de correo con token, exportar datos y eliminar cuenta (anonimización).
 - **Workspaces y permisos:** workspaces, membresías, roles, invitaciones por correo y por enlace, gestión de miembros y control de acceso.
 - **Documentos y colecciones:** CRUD, colecciones, 26 plantillas con estructura inicial y campos tipados (receta, wiki, presupuesto, inventario, tareas, acta, CV, etc.), vista previa, favoritas y plantillas guardadas por el usuario; diseño de colección configurable.
 - **Editor local/cloud:** editor TipTap + Yjs, persistencia local (IndexedDB), modo invitado.
@@ -24,7 +24,7 @@ Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en col
 - **Comentarios e historial:** comentarios/hilos y snapshots/restauración (Etapa 7).
 - **Búsqueda avanzada:** filtros, resaltado, orden, paginación / cargar más.
 - **Papelera y actividad:** borrado lógico, restauración, purga, registro de actividad.
-- **Exportación:** Markdown/HTML/TXT/JSON/PDF/DOCX/CSV con campos estructurados, tablas, ingredientes, pasos y relaciones; impresión solo del documento; invitado puede exportar `.md`, `.html` y `.json`.
+- **Exportación:** Markdown/HTML/TXT/JSON/PDF/DOCX/CSV con campos estructurados, tablas, ingredientes, pasos y relaciones; CSV neutraliza fórmulas; impresión solo del documento; invitado puede exportar `.md`, `.html` y `.json`.
 - **Panel de administración (staff):** gestión básica de usuarios, logs (con export CSV), config y health.
 - **UI/UX:** AppShell compartido, 16 temas, accesibilidad base, responsividad, toasts/confirmaciones, perfil con avatar local e iniciales, dashboard por secciones y onboarding descartable.
 
@@ -128,6 +128,12 @@ npx playwright test --reporter=list
 
 ## Llegada (Fase 3)
 
+- Enlaces públicos con vencimiento configurable, contraseña opcional y comentarios públicos; enlaces públicos de colecciones (`/c/:token/`).
+- Invitaciones por enlace, gestión de miembros, mover documentos entre colecciones, eliminar colecciones vacías y exportar/eliminar cuenta desde el perfil.
+- Notificaciones in-app (campana), comentarios anclados a selección y menciones `@correo`, presencia colaborativa con avatares.
+- Analítica de embudo anónima (eventos + resumen en panel admin), PWA con `share_target` y `file_handlers` (`/open-file`), i18n base ES/EN/PT y pruebas axe.
+- Auditoría completa del proyecto: `docs/AUDIT_2026-12-29.md`.
+
 - Enlaces públicos de solo lectura para documentos (revocables, 30 días) con página pública `/s/:token/`.
 - Invitaciones por enlace para espacios (`/invite/:token/`) y gestión de miembros/roles.
 - Importación de archivos MD, TXT, HTML y DOCX a documentos editables.
@@ -140,7 +146,7 @@ npx playwright test --reporter=list
 - **Fase B (deploy/demo):** pendiente; requiere Neon real, storage S3/Neon Object Storage, SMTP real, Redis, proxy `/api` del frontend y `COLLAB_PUBLIC_URL`.
 - **Exportación PDF/DOCX:** incluye campos estructurados, tablas, ingredientes/pasos y relaciones; el cuerpo rico se exporta como texto con párrafos (imágenes embebidas no incluidas aún).
 - **Imágenes cloud/portadas:** requieren storage configurado; las URLs de assets ya son estables vía proxy autenticado.
-- **E2E:** 13 escenarios Playwright en verde localmente; falta integrarlos como gate de CI en Fase B.
+- **E2E:** 16 escenarios Playwright en verde localmente (14 funcionales + 2 de accesibilidad axe); falta integrarlos como gate de CI en Fase B.
 - **Documentación:** `ERS-CoopeDocs.md` queda como especificación histórica local; el estado operativo está en `docs/PROJECT_PROGRESS.md`.
 - **Documentación**: esta etapa actualiza la documentación; seguir revisando coherencia al cerrar pendientes.
 

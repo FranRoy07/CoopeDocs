@@ -12,8 +12,12 @@ from apps.documents.organization_views import (
     WorkspaceTrashView,
 )
 from apps.documents.sharing import (
+    CollectionShareLinkRevokeView,
+    CollectionShareLinkView,
     DocumentShareLinkRevokeView,
     DocumentShareLinkView,
+    PublicCollectionShareView,
+    PublicDocumentCommentsView,
     PublicDocumentShareView,
 )
 from apps.documents.v1 import (
@@ -206,6 +210,26 @@ urlpatterns = [
         "public/share/<str:token>/",
         PublicDocumentShareView.as_view(),
         name="public-document-share",
+    ),
+    path(
+        "public/share/<str:token>/comments/",
+        PublicDocumentCommentsView.as_view(),
+        name="public-document-comments",
+    ),
+    path(
+        "public/collection/<str:token>/",
+        PublicCollectionShareView.as_view(),
+        name="public-collection-share",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/collections/<uuid:collection_id>/share-links/",
+        CollectionShareLinkView.as_view(),
+        name="collection-share-links",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/collections/<uuid:collection_id>/share-links/<uuid:link_id>/",
+        CollectionShareLinkRevokeView.as_view(),
+        name="collection-share-link-revoke",
     ),
     path(
         "documents/<uuid:document_id>/permissions/",

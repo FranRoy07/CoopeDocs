@@ -6,7 +6,10 @@ import { apiRequest } from '../../lib/api';
 import { getPendingGuestDocuments } from '../../lib/importGuestDocuments';
 import { TEMPLATE_CARDS, recordRecentTemplate } from '../../lib/templateCatalog';
 import { invitationStatusLabel, roleLabel } from '../../lib/labels';
-import { importFileToCloud } from '../../lib/fileImport';
+import { importFileToCloud, importParsedToCloud, takePendingParsedImport } from '../../lib/fileImport';
+import { useI18n } from '../../lib/i18n';
+import { trackEvent } from '../../lib/analytics';
+import NotificationBell from '../../components/NotificationBell';
 import { goBackOr, navigateTo } from '../../lib/navigation';
 import {
   loadFavoriteDocumentIds,
@@ -283,6 +286,11 @@ export default function WorkspaceDashboard({
   } | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const { showToast } = useToast();
+  const { t } = useI18n();
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState('');
+  const [accountStatus, setAccountStatus] = useState('');
+  const [collectionShareLinks, setCollectionShareLinks] = useState<Record<string, { id: string; url: string }>>({});
+  const pendingParsedRef = useRef(false);
 
   const notify = useCallback((text: string) => {
     if (!text.trim()) return;
@@ -403,6 +411,47 @@ export default function WorkspaceDashboard({
     return () => { active = false; };
   }, [spacesRoute, workspaceId, workspace?.role]);
 
+  useEffect(() => {
+    if (pendingParsedRef.current || !workspaceId || !collectionId) return;
+    const timer = window.setTimeout(() => {
+      if (pendingParsedRef.current) return;
+      const pending = takePendingParsedImport();
+      if (!pending) return;
+      pendingParsedRef.current = true;
+      setImportingFile(true);
+      void (async () => {
+        try {
+          const imported = await importParsedToCloud(pending, { workspaceId, collectionId });
+          const record: DocumentRecord = {
+            id: imported.id,
+            workspace: workspaceId,
+            collection: collectionId,
+            item_type: 'free',
+            title: imported.title,
+          };
+          setDocuments((current) => [record, ...current]);
+          markRecentDocument(record.id);
+          setRecentDocIds(loadRecentDocumentIds());
+          setActiveDocument({
+            id: record.id,
+            title: record.title,
+            templateKey: record.item_type,
+            workspaceId: record.workspace,
+            collectionId: record.collection,
+          });
+          navigate(`/app/doc/${record.id}`);
+          showToast('Archivo importado.', 'success');
+        } catch (error) {
+          notify(error instanceof Error ? error.message : 'No se pudo importar el archivo.');
+        } finally {
+          setImportingFile(false);
+        }
+      })();
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo una vez cuando hay espacio y colección listos
+  }, [workspaceId, collectionId]);
+
   const openDocument = (document: { id: string; title: string; item_type: string; workspace: string; collection: string }) => {
     markRecentDocument(document.id);
     setRecentDocIds(loadRecentDocumentIds());
@@ -447,6 +496,7 @@ export default function WorkspaceDashboard({
       };
       setDocuments((current) => [created, ...current]);
       recordRecentTemplate(templateKey);
+      trackEvent('document_created', { template: templateKey });
       notify('Documento creado.');
       openDocument(created);
     } catch (error) {
@@ -483,6 +533,7 @@ export default function WorkspaceDashboard({
       });
       setDocuments((current) => [document, ...current]);
       setNewDocument('');
+      trackEvent('document_created', { source: 'blank' });
       notify('Documento creado.');
     } catch (error) {
       notify(error instanceof Error ? error.message : 'No se pudo crear el documento.');
@@ -891,6 +942,7 @@ export default function WorkspaceDashboard({
           workspaceName={workspaces.find((w) => w.id === routedActiveDocument.workspaceId)?.name ?? workspace?.name}
           collectionName={collections.find((c) => c.id === routedActiveDocument.collectionId)?.name}
           currentUserId={user.id}
+          currentUserName={user.name || user.email}
           initialState={routedActiveDocument.initialState}
           onOpenCopy={(document) => {
             setActiveDocument(document);
@@ -993,6 +1045,7 @@ export default function WorkspaceDashboard({
         title: imported.title,
       };
       setDocuments((current) => [record, ...current]);
+      trackEvent('import_file_used', { source: 'documents' });
       notify('Archivo importado.');
       openDocument(record);
     } catch (error) {
@@ -1080,6 +1133,140 @@ export default function WorkspaceDashboard({
     });
   };
 
+  const exportAccountData = async () => {
+    try {
+      const response = await fetch('/api/v1/auth/export/', {
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error(t('profile.exportFailed'));
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = window.document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'coopedocs-mis-datos.json';
+      anchor.click();
+      URL.revokeObjectURL(url);
+      showToast('Datos exportados.', 'success');
+    } catch (error) {
+      const text = error instanceof Error ? error.message : t('profile.exportFailed');
+      setAccountStatus(text);
+      showToast(text, 'error');
+    }
+  };
+
+  const requestDeleteAccount = () => {
+    if (!deleteAccountPassword) {
+      setAccountStatus('Escribe tu contraseña actual.');
+      return;
+    }
+    setConfirmDialog({
+      title: t('profile.deleteConfirmTitle'),
+      message: t('profile.deleteConfirmMessage'),
+      confirmLabel: t('profile.deleteConfirm'),
+      destructive: true,
+      onConfirm: () => {
+        setConfirmDialog(null);
+        void (async () => {
+          try {
+            await apiRequest('/api/v1/auth/account/delete/', {
+              method: 'POST',
+              body: JSON.stringify({ password: deleteAccountPassword }),
+            });
+            onLogout();
+          } catch (error) {
+            setAccountStatus(error instanceof Error ? error.message : 'No se pudo eliminar la cuenta.');
+          }
+        })();
+      },
+    });
+  };
+
+  const requestDeleteCollection = (collection: Collection) => {
+    setConfirmDialog({
+      title: '¿Eliminar colección?',
+      message: `Se eliminará la colección "${collection.name}" si está vacía. Si tiene documentos, primero muévelos.`,
+      confirmLabel: 'Eliminar colección',
+      destructive: true,
+      onConfirm: () => {
+        setConfirmDialog(null);
+        void (async () => {
+          try {
+            await apiRequest(`/api/v1/collections/${collection.id}/`, { method: 'DELETE' });
+            setCollections((current) => current.filter((item) => item.id !== collection.id));
+            setCollectionId((current) => (current === collection.id ? '' : current));
+            notify('Colección eliminada.');
+          } catch (error) {
+            notify(error instanceof Error ? error.message : 'No se pudo eliminar la colección.');
+          }
+        })();
+      },
+    });
+  };
+
+  const shareCollection = async (collection: Collection) => {
+    if (!workspaceId) return;
+    try {
+      const result = await apiRequest<{ id: string; token: string; url: string }>(
+        `/api/v1/workspaces/${workspaceId}/collections/${collection.id}/share-links/`,
+        { method: 'POST', body: JSON.stringify({ expires_in_days: 30 }) },
+      );
+      const absoluteUrl = `${window.location.origin}/c/${result.token}/`;
+      setCollectionShareLinks((current) => ({
+        ...current,
+        [collection.id]: { id: result.id, url: absoluteUrl },
+      }));
+      trackEvent('share_created', { kind: 'collection' });
+      showToast('Enlace de colección creado.', 'success');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'No se pudo compartir la colección.');
+    }
+  };
+
+  const revokeCollectionShare = async (collectionIdToRevoke: string) => {
+    const link = collectionShareLinks[collectionIdToRevoke];
+    if (!link || !workspaceId) return;
+    try {
+      await apiRequest(
+        `/api/v1/workspaces/${workspaceId}/collections/${collectionIdToRevoke}/share-links/${link.id}/`,
+        { method: 'DELETE' },
+      );
+      setCollectionShareLinks((current) => {
+        const next = { ...current };
+        delete next[collectionIdToRevoke];
+        return next;
+      });
+      showToast('Enlace de colección revocado.', 'success');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'No se pudo revocar el enlace.');
+    }
+  };
+
+  const copyLinkText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Enlace copiado.', 'success');
+    } catch {
+      notify('No se pudo copiar el enlace.');
+    }
+  };
+
+  const moveDocument = async (document: DocumentRecord, targetCollectionId: string) => {
+    if (!targetCollectionId || targetCollectionId === document.collection) return;
+    try {
+      const updated = await apiRequest<DocumentRecord>(`/api/v1/documents/${document.id}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ collection: targetCollectionId }),
+      });
+      setDocuments((current) =>
+        current.map((item) => (item.id === document.id ? { ...item, collection: updated.collection } : item)),
+      );
+      showToast('Documento movido de colección.', 'success');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'No se pudo mover el documento.');
+    }
+  };
+
   const pendingGuestDocs = getPendingGuestDocuments().length;
 
   const recentDocuments = [
@@ -1105,41 +1292,42 @@ export default function WorkspaceDashboard({
         subtitle={workspace?.name ?? 'Tu espacio'}
         nav={(
           <>
-            <button type="button" className={navClass(showHome)} aria-current={showHome ? 'page' : undefined} onClick={() => navigate('/app')}>Inicio</button>
-            <button type="button" className={navClass(documentsRoute || collectionsRoute)} aria-current={documentsRoute ? 'page' : undefined} onClick={() => navigate('/app/documentos')}>Documentos</button>
-            <button type="button" className={navClass(spacesRoute)} aria-current={spacesRoute ? 'page' : undefined} onClick={() => navigate('/app/espacios')}>Espacios</button>
-            <button type="button" className={navClass(activityRoute)} aria-current={activityRoute ? 'page' : undefined} onClick={() => navigate('/app/actividad')}>Actividad</button>
-            <button type="button" className={navClass(profileRoute)} aria-current={profileRoute ? 'page' : undefined} onClick={() => navigate('/app/perfil')}>Mi perfil</button>
+            <button type="button" className={navClass(showHome)} aria-current={showHome ? 'page' : undefined} onClick={() => navigate('/app')}>{t('dashboard.home')}</button>
+            <button type="button" className={navClass(documentsRoute || collectionsRoute)} aria-current={documentsRoute ? 'page' : undefined} onClick={() => navigate('/app/documentos')}>{t('dashboard.documents')}</button>
+            <button type="button" className={navClass(spacesRoute)} aria-current={spacesRoute ? 'page' : undefined} onClick={() => navigate('/app/espacios')}>{t('dashboard.spaces')}</button>
+            <button type="button" className={navClass(activityRoute)} aria-current={activityRoute ? 'page' : undefined} onClick={() => navigate('/app/actividad')}>{t('dashboard.activity')}</button>
+            <button type="button" className={navClass(profileRoute)} aria-current={profileRoute ? 'page' : undefined} onClick={() => navigate('/app/perfil')}>{t('dashboard.profile')}</button>
             <button
               type="button"
               className="ml-auto btn-ghost btn-xs"
               onClick={() => setPaletteOpen(true)}
               title="Abrir paleta de comandos (Ctrl+K)"
             >
-              Atajos · Ctrl+K
+              {t('dashboard.shortcuts')}
             </button>
           </>
         )}
         actions={(
           <>
+            <NotificationBell onNavigate={(url) => navigate(url)} />
             <div className="hidden items-center gap-2 sm:flex">
               <Avatar name={user.name || user.email} src={user.avatar_url} size={34} />
               <div className="text-right">
-                <p className="text-xs text-slate-400">Sesión iniciada</p>
+                <p className="text-xs text-slate-400">{t('dashboard.sessionActive')}</p>
                 <p className="text-sm font-semibold">{user.name || user.email}</p>
               </div>
             </div>
             {user.is_staff ? (
-              <button type="button" onClick={() => navigate('/app/admin')} className="btn-ghost btn-sm">Administración</button>
+              <button type="button" onClick={() => navigate('/app/admin')} className="btn-ghost btn-sm">{t('dashboard.admin')}</button>
             ) : null}
-            <button type="button" onClick={() => void logout()} className="btn-ghost btn-sm">Cerrar sesión</button>
+            <button type="button" onClick={() => void logout()} className="btn-ghost btn-sm">{t('dashboard.logout')}</button>
           </>
         )}
       >
         {pendingGuestDocs > 0 && onImportLocalDocs ? (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
-            <span>Tienes {pendingGuestDocs} documento(s) creado(s) en modo invitado pendiente(s) de importar.</span>
-            <button type="button" onClick={onImportLocalDocs} className="btn-primary btn-sm">Importar ahora</button>
+            <span>{t('dashboard.pendingGuest', { count: pendingGuestDocs })}</span>
+            <button type="button" onClick={onImportLocalDocs} className="btn-primary btn-sm">{t('dashboard.importNow')}</button>
           </div>
         ) : null}
 
@@ -1184,6 +1372,29 @@ export default function WorkspaceDashboard({
                     <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">plantilla: {collection.template_key}</span>
                     <button type="button" onClick={() => void renameCollection(collection)} className="btn-secondary btn-sm">Renombrar</button>
                     <button type="button" onClick={() => openDesigner(collection.id)} className="btn-ghost btn-sm">Diseñar componentes</button>
+                    <button type="button" onClick={() => void shareCollection(collection)} className="btn-secondary btn-sm">
+                      {collectionShareLinks[collection.id] ? 'Renovar enlace' : 'Compartir'}
+                    </button>
+                    <button type="button" onClick={() => requestDeleteCollection(collection)} className="btn-ghost btn-sm text-rose-300">
+                      Eliminar
+                    </button>
+                    {collectionShareLinks[collection.id] ? (
+                      <div className="flex w-full flex-wrap items-center gap-2">
+                        <input
+                          aria-label={`Enlace público de ${collection.name}`}
+                          readOnly
+                          value={collectionShareLinks[collection.id]?.url ?? ''}
+                          onFocus={(event) => event.currentTarget.select()}
+                          className="input-base min-w-0 flex-1 py-1.5 text-xs"
+                        />
+                        <button type="button" className="btn-secondary btn-xs" onClick={() => void copyLinkText(collectionShareLinks[collection.id]?.url ?? '')}>
+                          Copiar
+                        </button>
+                        <button type="button" className="text-xs text-rose-300" onClick={() => void revokeCollectionShare(collection.id)}>
+                          Revocar
+                        </button>
+                      </div>
+                    ) : null}
                   </li>
                 ))}
                 {collections.length === 0 ? (
@@ -1343,7 +1554,17 @@ export default function WorkspaceDashboard({
                       <p className="truncate">{document.title || 'Sin título'}</p>
                       <p className="text-xs text-slate-400">{collections.find((item) => item.id === document.collection)?.name ?? 'Sin colección'}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label={`Mover ${document.title || 'documento'} a otra colección`}
+                        value={document.collection}
+                        onChange={(event) => void moveDocument(document, event.target.value)}
+                        className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-300"
+                      >
+                        {collections.map((item) => (
+                          <option key={item.id} value={item.id}>{item.name}</option>
+                        ))}
+                      </select>
                       <button
                         type="button"
                         onClick={() => toggleFavorite(document.id)}
@@ -1778,6 +1999,40 @@ export default function WorkspaceDashboard({
                   <button type="button" disabled={!newEmail.trim() || !emailPassword} onClick={() => void requestEmailChange()} className="btn-primary btn-sm disabled:opacity-45">Enviar enlace</button>
                   {emailStatus ? <p role="status" className="text-sm text-slate-300">{emailStatus}</p> : null}
                 </div>
+              </section>
+            </div>
+
+            <div className="grid gap-6 md:grid-cols-2">
+              <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+                <h2 className="text-lg font-semibold">{t('profile.exportTitle')}</h2>
+                <p className="mt-1 text-xs text-slate-400">{t('profile.exportLead')}</p>
+                <button type="button" onClick={() => void exportAccountData()} className="btn-secondary btn-sm mt-4">
+                  {t('profile.exportButton')}
+                </button>
+              </section>
+              <section className="rounded-2xl border border-rose-400/30 bg-rose-950/20 p-5">
+                <h2 className="text-lg font-semibold">{t('profile.deleteTitle')}</h2>
+                <p className="mt-1 text-xs text-slate-400">{t('profile.deleteLead')}</p>
+                <label className="mt-3 block text-sm text-slate-300">
+                  {t('profile.deletePassword')}
+                  <input
+                    aria-label={t('profile.deletePassword')}
+                    type="password"
+                    value={deleteAccountPassword}
+                    onChange={(event) => setDeleteAccountPassword(event.target.value)}
+                    className="input-base mt-1 py-2 text-sm"
+                    autoComplete="current-password"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={!deleteAccountPassword}
+                  onClick={requestDeleteAccount}
+                  className="btn-secondary btn-sm mt-3 border-rose-400/40 text-rose-200 disabled:opacity-45"
+                >
+                  {t('profile.deleteButton')}
+                </button>
+                {accountStatus ? <p role="status" className="mt-2 text-sm text-slate-300">{accountStatus}</p> : null}
               </section>
             </div>
           </section>

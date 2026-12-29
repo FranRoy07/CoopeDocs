@@ -8,9 +8,13 @@ import WorkspaceDashboard from './features/workspaces/WorkspaceDashboard';
 import InvitationResponse from './features/workspaces/InvitationResponse';
 import InviteLinkResponse from './features/workspaces/InviteLinkResponse';
 import PublicSharePage from './features/share/PublicSharePage';
+import PublicCollectionPage from './features/share/PublicCollectionPage';
+import OpenFilePage from './features/import/OpenFilePage';
 import type { GuestDocumentIndex } from './lib/guestDocuments';
 import { getPendingGuestDocuments } from './lib/importGuestDocuments';
-import { createGuestDocument, listGuestDocuments } from './lib/guestDocuments';
+import { createGuestDocument, listGuestDocuments, saveGuestPendingHtml, plainTextToHtml } from './lib/guestDocuments';
+import { useI18n } from './lib/i18n';
+import { trackEvent } from './lib/analytics';
 import AppShell from './components/AppShell';
 import TemplateGallery from './components/TemplateGallery';
 import OnboardingTip from './components/OnboardingTip';
@@ -50,6 +54,7 @@ const isPublicAuthPath = (candidate: string) =>
   candidate === '/' || candidate === '/login' || candidate === '/register';
 
 export default function App() {
+  const { t } = useI18n();
   const [path, setPath] = useState(() => window.location.pathname || '/');
   const [authUser, setAuthUserState] = useState<AuthUser | null>(null);
   const authUserRef = useRef<AuthUser | null>(null);
@@ -120,7 +125,10 @@ export default function App() {
         setAuthUserState(nextUser);
         if (controller.signal.aborted) return;
         const currentPath = window.location.pathname || '/';
-        if (nextUser && isPublicAuthPath(currentPath)) {
+        const hasSharePayload = ['share_title', 'share_text', 'share_url'].some((key) =>
+          new URLSearchParams(window.location.search).has(key),
+        );
+        if (nextUser && isPublicAuthPath(currentPath) && !hasSharePayload) {
           navigateTo('/app', { replace: true });
           setPath('/app');
         } else if (!nextUser && (currentPath === '/app' || currentPath.startsWith('/app/'))) {
@@ -150,6 +158,8 @@ export default function App() {
     const timer = window.setTimeout(() => {
       const document = createGuestDocument(card.sampleTitle, card.key);
       recordRecentTemplate(card.key);
+      trackEvent('template_selected', { template: card.key, source: 'seo' });
+      trackEvent('guest_doc_created', { template: card.key, source: 'seo' });
       window.history.replaceState(window.history.state, '', '/');
       navigateTo(`/guest/doc/${document.id}`);
       setPath(`/guest/doc/${document.id}`);
@@ -157,9 +167,37 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [authChecked, authUser]);
 
+  useEffect(() => {
+    if (!authChecked) return;
+    if ((window.location.pathname || '/') !== '/') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('plantilla')) return;
+    const sharedTitle = params.get('share_title');
+    const sharedText = params.get('share_text');
+    const sharedUrl = params.get('share_url');
+    if (!sharedText && !sharedUrl) return;
+    const timer = window.setTimeout(() => {
+      const content = [sharedText, sharedUrl].filter(Boolean).join('\n\n');
+      const document = createGuestDocument((sharedTitle || 'Documento compartido').slice(0, 200), 'free');
+      saveGuestPendingHtml(document.id, plainTextToHtml(content));
+      trackEvent('guest_doc_created', { source: 'share_target' });
+      window.history.replaceState(window.history.state, '', '/');
+      navigateTo(`/guest/doc/${document.id}`);
+      setPath(`/guest/doc/${document.id}`);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [authChecked, authUser]);
+
+  useEffect(() => {
+    if (path === '/') trackEvent('landing_view');
+    if (path === '/register') trackEvent('signup_started');
+  }, [path]);
+
   const invitationToken = path.match(/^\/invitations\/([^/]+)\/?$/)?.[1];
   const inviteLinkToken = path.match(/^\/invite\/([^/]+)\/?$/)?.[1];
   const shareMatch = path.match(/^\/s\/([^/]+)\/?$/)?.[1];
+  const collectionShareMatch = path.match(/^\/c\/([^/]+)\/?$/)?.[1];
+  const isOpenFilePath = path === '/open-file';
   const resetMatch = path.match(/^\/reset-password\/([^/]+)\/([^/]+)\/?$/);
   const emailConfirmToken = path.match(/^\/confirm-email\/([^/]+)\/?$/)?.[1];
   const guestDocMatch = path.match(/^\/guest\/doc\/([^/]+)\/?$/);
@@ -235,19 +273,19 @@ export default function App() {
 
   if (emailConfirmToken) {
     return (
-      <AppShell onHome={() => navigate('/')} maxWidth="3xl" subtitle="Confirmar correo">
+      <AppShell onHome={() => navigate('/')} maxWidth="3xl" subtitle={t('auth.confirmEmail')}>
         <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8">
-          <h1 className="text-2xl font-semibold">Confirmar cambio de correo</h1>
+          <h1 className="text-2xl font-semibold">{t('auth.confirmEmailTitle')}</h1>
           <p className="mt-3 text-sm text-slate-300" role="status">
-            {emailConfirmMsg || 'Verificando enlace…'}
+            {emailConfirmMsg || t('auth.verifying')}
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             {emailConfirmDone ? (
               <button type="button" className="btn-primary" onClick={() => navigate(authUser ? '/app' : '/login')}>
-                {authUser ? 'Ir a mi espacio' : 'Iniciar sesión'}
+                {authUser ? t('auth.goWorkspace') : t('landing.login')}
               </button>
             ) : null}
-            <button type="button" className="btn-secondary" onClick={() => navigate('/')}>Volver al inicio</button>
+            <button type="button" className="btn-secondary" onClick={() => navigate('/')}>{t('auth.backHome')}</button>
           </div>
         </section>
       </AppShell>
@@ -256,6 +294,19 @@ export default function App() {
 
   if (shareMatch) {
     return <PublicSharePage token={shareMatch} />;
+  }
+
+  if (collectionShareMatch) {
+    return <PublicCollectionPage token={collectionShareMatch} />;
+  }
+
+  if (isOpenFilePath) {
+    return (
+      <OpenFilePage
+        authenticated={Boolean(authUser)}
+        onNavigate={(to, options) => navigate(to, options)}
+      />
+    );
   }
 
   if (inviteLinkToken) {
@@ -268,8 +319,8 @@ export default function App() {
     }
     if (!authUser) {
       return (
-        <AppShell onHome={() => navigate('/')} maxWidth="3xl" subtitle="Invitación por enlace">
-          <p className="mb-4 text-sm text-slate-300">Inicia sesión o crea una cuenta para unirte al espacio.</p>
+        <AppShell onHome={() => navigate('/')} maxWidth="3xl" subtitle={t('invite.subtitle')}>
+          <p className="mb-4 text-sm text-slate-300">{t('auth.invitationLoginLead')}</p>
           <LoginForm
             onRegister={() => navigate('/register')}
             onAuthenticated={(nextUser) => {
@@ -295,20 +346,22 @@ export default function App() {
     const card = TEMPLATE_CARDS.find((item) => item.key === templateKey);
     const document = createGuestDocument(title ?? card?.sampleTitle ?? 'Documento sin título', templateKey);
     recordRecentTemplate(templateKey);
+    trackEvent('template_selected', { template: templateKey, source: 'landing' });
+    trackEvent('guest_doc_created', { template: templateKey, source: 'landing' });
     navigate(`/guest/doc/${document.id}`);
   };
 
   if (resetMatch) {
     return (
-      <AppShell onHome={() => navigate('/')} maxWidth="3xl" subtitle="Recuperar acceso">
+      <AppShell onHome={() => navigate('/')} maxWidth="3xl" subtitle={t('auth.recoverTitle')}>
         <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8">
-          <h1 className="text-2xl font-semibold">Restablecer contraseña</h1>
+          <h1 className="text-2xl font-semibold">{t('auth.resetTitle')}</h1>
           <form onSubmit={confirmReset} className="mt-6 max-w-md space-y-4">
-            <label className="block text-sm text-slate-300">Nueva contraseña
+            <label className="block text-sm text-slate-300">{t('auth.newPassword')}
               <input aria-label="Nueva contraseña" type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="input-base mt-2" autoComplete="new-password" />
             </label>
-            <p className="text-xs text-slate-400">Debe tener al menos 8 caracteres, no ser común ni parecerse a tu nombre o correo.</p>
-            <button type="submit" className="btn-primary">Guardar contraseña</button>
+            <p className="text-xs text-slate-400">{t('auth.passwordHint')}</p>
+            <button type="submit" className="btn-primary">{t('auth.savePassword')}</button>
             {resetMsg ? <p role="status" className="text-sm text-slate-300">{resetMsg}</p> : null}
           </form>
         </section>
@@ -326,8 +379,8 @@ export default function App() {
     }
     if (!authUser) {
       return (
-        <AppShell onHome={() => navigate('/')} maxWidth="3xl" subtitle="Invitación">
-          <p className="mb-4 text-sm text-slate-300">Inicia sesión para responder la invitación.</p>
+        <AppShell onHome={() => navigate('/')} maxWidth="3xl" subtitle={t('invite.subtitle')}>
+          <p className="mb-4 text-sm text-slate-300">{t('auth.requiredLogin')}</p>
           <LoginForm
             onRegister={() => navigate('/register')}
             onAuthenticated={(nextUser) => {
@@ -430,6 +483,7 @@ export default function App() {
     return (
       <RegisterImport
         onRegistered={(registered) => {
+          trackEvent('signup_completed');
           setAuthUser(registered);
           setAuthRefresh((value) => value + 1);
         }}
@@ -443,7 +497,7 @@ export default function App() {
 
   if (isLoginPath) {
     return (
-      <AppShell onHome={() => navigate('/')} maxWidth="3xl" subtitle="Tu cuenta" actions={<button type="button" onClick={() => navigate('/')} className="btn-ghost btn-sm">Volver al inicio</button>}>
+      <AppShell onHome={() => navigate('/')} maxWidth="3xl" subtitle={t('auth.accountSubtitle')} actions={<button type="button" onClick={() => navigate('/')} className="btn-ghost btn-sm">{t('auth.backHome')}</button>}>
         {resetMsg ? <p role="status" className="mb-4 rounded-xl border border-[#6f8f77]/50 bg-[#5f7f67]/10 px-3 py-2 text-sm text-[#d7e5da]">{resetMsg}</p> : null}
         <LoginForm
           onRegister={() => navigate('/register')}
@@ -471,7 +525,7 @@ export default function App() {
               onClick={() => { void installPrompt.prompt(); void installPrompt.userChoice.finally(() => setInstallPrompt(null)); }}
               className="rounded-full border border-emerald-400/30 bg-[#5f7f67]/12 px-3 py-1 text-xs font-medium text-[#d7e5da]"
             >
-              Instalar app
+              {t('landing.install')}
             </button>
           ) : null}
           <button
@@ -479,40 +533,39 @@ export default function App() {
             onClick={() => navigate('/guest')}
             className="btn-ghost btn-sm"
           >
-            Modo invitado
+            {t('landing.guestMode')}
           </button>
           <button
             type="button"
             onClick={() => navigate('/login')}
             className="btn-secondary btn-sm"
           >
-            Iniciar sesión
+            {t('landing.login')}
           </button>
           <button
             type="button"
             onClick={() => navigate('/register')}
             className="btn-primary btn-sm"
           >
-            Crear cuenta
+            {t('landing.register')}
           </button>
         </>
       )}
     >
       <div className="flex flex-col gap-6">
-        <OnboardingTip id="landing" title="Empieza por una plantilla o en blanco">
-          <p>Puedes probar todo sin crear cuenta: tus documentos quedan en este navegador y puedes importarlos cuando te registres.</p>
+        <OnboardingTip id="landing" title={t('landing.tipTitle')}>
+          <p>{t('landing.tipBody')}</p>
         </OnboardingTip>
 
         <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-8">
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#b7cbbd]">
-            ¿Para qué lo vas a usar?
+            {t('landing.eyebrow')}
           </p>
           <h1 className="mt-4 max-w-3xl text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
-            Elige una plantilla y Coope Docs te arma el espacio.
+            {t('landing.title')}
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-            Recetas, guías, apuntes, cartas, proyectos y más. Puedes empezar en blanco, trabajar local
-            sin conexión y después crear una cuenta para colaborar.
+            {t('landing.lead')}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <button
@@ -520,17 +573,17 @@ export default function App() {
               onClick={() => openGuestTemplate('free', 'Documento sin título')}
               className="btn-primary"
             >
-              Empezar en blanco
+              {t('landing.startBlank')}
             </button>
             <button type="button" onClick={() => navigate('/guest')} className="btn-secondary">
-              Ver mis documentos locales
+              {t('landing.myLocalDocs')}
             </button>
           </div>
         </section>
 
         <section aria-labelledby="templates-title" className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
-          <h2 id="templates-title" className="text-lg font-semibold">Plantillas</h2>
-          <p className="mt-1 text-sm text-slate-400">Elige un punto de partida. La plantilla abre con su estructura lista para completar.</p>
+          <h2 id="templates-title" className="text-lg font-semibold">{t('landing.templatesTitle')}</h2>
+          <p className="mt-1 text-sm text-slate-400">{t('landing.templatesLead')}</p>
           <div className="mt-4">
             <TemplateGallery onSelect={openGuestTemplate} />
           </div>

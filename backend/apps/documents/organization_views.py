@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.activity.notifications import notify_user
 from apps.activity.services import record_activity
 from apps.documents.models import Document, DocumentPermission
 from apps.documents.organization import (
@@ -183,6 +184,17 @@ class DocumentPermissionsView(APIView):
             target_id=str(permission.id),
             documentId=str(document.id),
             role=permission_role,
+        )
+        notify_user(
+            target,
+            verb="permission.created",
+            message=(
+                f"{request.user.get_full_name()} te dio acceso a "
+                f"«{document.title or 'Sin título'}».",
+            ),
+            actor=request.user,
+            workspace=document.workspace,
+            url=f"/app/doc/{document.id}",
         )
         notify_document_access_changed(document.id, "permission_changed")
         return Response(

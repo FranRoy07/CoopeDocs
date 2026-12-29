@@ -71,12 +71,22 @@ function writeJson(
   response.end(JSON.stringify(body));
 }
 
+const MAX_INTERNAL_BODY_BYTES = 1024 * 1024;
+
+class PayloadTooLargeError extends Error {}
+
 async function readRequestBody(request: IncomingMessage): Promise<string> {
-  let body = '';
+  const chunks: Buffer[] = [];
+  let size = 0;
   for await (const chunk of request) {
-    body += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+    const buffer = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+    size += buffer.length;
+    if (size > MAX_INTERNAL_BODY_BYTES) {
+      throw new PayloadTooLargeError('internal request body too large');
+    }
+    chunks.push(buffer);
   }
-  return body;
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 function hasValidInternalSecret(request: IncomingMessage, secret: string): boolean {
@@ -415,6 +425,8 @@ export function createCollaborationServer(
               allowed?: boolean;
               role?: string;
               readOnly?: boolean;
+              name?: string;
+              avatarUrl?: string;
             }
           | undefined;
         if (!user?.allowed) throw new Error('4403 Forbidden');
@@ -427,6 +439,11 @@ export function createCollaborationServer(
         connectionConfig.readOnly = readOnly;
         context.userId = payload.sub;
         context.role = user.role;
+        context.userName = typeof user.name === 'string' && user.name ? user.name.slice(0, 80) : 'Usuario';
+        context.userAvatar =
+          typeof user.avatarUrl === 'string' && user.avatarUrl.startsWith('data:image/')
+            ? user.avatarUrl.slice(0, 200_000)
+            : '';
         context.readOnly = readOnly;
         context.jti = payload.jti;
         context.contentEpoch =
@@ -503,19 +520,39 @@ export function createCollaborationServer(
     },
     beforeHandleAwareness: async ({ awareness, context }) => {
       const states = awareness.getStates();
+      const palette = ['#2563EB', '#0F766E', '#B45309', '#7C3AED', '#BE123C', '#15803D'];
+      let hash = 0;
+      const userId = typeof context.userId === 'string' ? context.userId : '';
+      for (let index = 0; index < userId.length; index += 1) {
+        hash = (hash * 31 + userId.charCodeAt(index)) >>> 0;
+      }
+      const serverColor = palette[hash % palette.length];
       for (const [clientId, state] of states) {
         if (typeof state !== 'object' || state === null) continue;
-        const user =
-          typeof context.userId === 'string'
-            ? {
-                id: context.userId,
-                name: typeof state.user === 'object' && state.user !== null &&
-                  'name' in state.user && typeof state.user.name === 'string'
-                  ? state.user.name.slice(0, 80)
-                  : 'Usuario',
-                color: '#2563EB',
-              }
-            : null;
+        const stateUser =
+          'user' in state && typeof state.user === 'object' && state.user !== null
+            ? (state.user as Record<string, unknown>)
+            : {};
+        const serverName =
+          typeof context.userName === 'string' && context.userName
+            ? context.userName
+            : typeof stateUser.name === 'string' && stateUser.name
+              ? stateUser.name.slice(0, 80)
+              : 'Usuario';
+        const user = userId
+          ? {
+              id: userId,
+              name: serverName,
+              color:
+                typeof stateUser.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(stateUser.color)
+                  ? stateUser.color
+                  : serverColor,
+              avatar:
+                typeof context.userAvatar === 'string' && context.userAvatar
+                  ? context.userAvatar
+                  : '',
+            }
+          : null;
         states.set(clientId, user ? { ...state, user } : state);
       }
     },
@@ -624,6 +661,10 @@ export function createCollaborationServer(
         writeJson(response, 400, { error: 'bad_request' });
         return;
       }
+      if (!internalSecret || !hasValidInternalSecret(request, internalSecret)) {
+        writeJson(response, 401, { error: 'unauthorized' });
+        return;
+      }
       void readRequestBody(request)
         .then(async (body) => {
           let payload: unknown;
@@ -650,13 +691,6 @@ export function createCollaborationServer(
             expectedEpoch: unknown;
             actorUserId: unknown;
           };
-          if (
-            !internalSecret ||
-            !hasValidInternalSecret(request, internalSecret)
-          ) {
-            writeJson(response, 401, { error: 'unauthorized' });
-            return;
-          }
           if (
             typeof data.eventId !== 'string' ||
             typeof data.snapshotId !== 'string' ||
@@ -830,6 +864,10 @@ export function createCollaborationServer(
           });
         })
         .catch((error: unknown) => {
+          if (error instanceof PayloadTooLargeError) {
+            if (!response.headersSent) writeJson(response, 413, { error: 'payload_too_large' });
+            return;
+          }
           logError('invalid restore request', error);
           if (!response.headersSent) writeJson(response, 400, { error: 'bad_request' });
         });
@@ -845,20 +883,23 @@ export function createCollaborationServer(
         writeJson(response, 400, { error: 'bad_request' });
         return;
       }
+      if (!internalSecret || !hasValidInternalSecret(request, internalSecret)) {
+        writeJson(response, 401, { error: 'unauthorized' });
+        return;
+      }
       void readRequestBody(request)
-        .then((body) => {
-          if (!internalSecret || !hasValidInternalSecret(request, internalSecret)) {
-            writeJson(response, 401, { error: 'unauthorized' });
-            return;
-          }
+        .then(() => {
           const document = hocuspocus.documents.get(documentId);
           document?.broadcastStateless(
             JSON.stringify({ v: 1, type: 'comments-changed' }),
           );
-          void body;
           writeJson(response, 200, { ok: 'true' });
         })
         .catch((error: unknown) => {
+          if (error instanceof PayloadTooLargeError) {
+            if (!response.headersSent) writeJson(response, 413, { error: 'payload_too_large' });
+            return;
+          }
           logError('comment notification failed', error);
           if (!response.headersSent) writeJson(response, 400, { error: 'bad_request' });
         });
@@ -870,23 +911,21 @@ export function createCollaborationServer(
       pathname.startsWith('/internal/v1/documents/') &&
       pathname.endsWith('/access-changed')
     ) {
-      void readRequestBody(request).then(async (body) => {
-        try {
-          const segments = pathname.split('/');
-          const documentId = segments[4];
+      if (!internalSecret || !hasValidInternalSecret(request, internalSecret)) {
+        writeJson(response, 401, { error: 'unauthorized' });
+        return;
+      }
+      const documentId = pathname.split('/')[4];
+      if (!documentId) {
+        writeJson(response, 400, { error: 'bad_request' });
+        return;
+      }
+      void readRequestBody(request)
+        .then(async (body) => {
           const data = JSON.parse(body) as {
             documentId?: string;
             userIds?: string[];
           };
-          const authorization = request.headers.authorization ?? '';
-          if (
-            !internalSecret ||
-            authorization !== `Bearer ${internalSecret}` ||
-            !documentId
-          ) {
-            writeJson(response, 401, { error: 'unauthorized' });
-            return;
-          }
           const document = hocuspocus.documents.get(documentId);
           let closed = 0;
           if (document) {
@@ -922,10 +961,14 @@ export function createCollaborationServer(
             }
           }
           writeJson(response, 200, { ok: 'true', closed: String(closed) });
-        } catch {
-          writeJson(response, 400, { error: 'bad_request' });
-        }
-      });
+        })
+        .catch((error: unknown) => {
+          if (error instanceof PayloadTooLargeError) {
+            if (!response.headersSent) writeJson(response, 413, { error: 'payload_too_large' });
+            return;
+          }
+          if (!response.headersSent) writeJson(response, 400, { error: 'bad_request' });
+        });
       return;
     }
 
@@ -934,15 +977,17 @@ export function createCollaborationServer(
       pathname.startsWith('/internal/v1/users/') &&
       pathname.endsWith('/access-changed')
     ) {
-      void readRequestBody(request).then(async (body) => {
-        try {
-          const segments = pathname.split('/');
-          const userId = segments[4];
-          const authorization = request.headers.authorization ?? '';
-          if (!internalSecret || authorization !== `Bearer ${internalSecret}`) {
-            writeJson(response, 401, { error: 'unauthorized' });
-            return;
-          }
+      if (!internalSecret || !hasValidInternalSecret(request, internalSecret)) {
+        writeJson(response, 401, { error: 'unauthorized' });
+        return;
+      }
+      const userId = pathname.split('/')[4];
+      if (!userId) {
+        writeJson(response, 400, { error: 'bad_request' });
+        return;
+      }
+      void readRequestBody(request)
+        .then(() => {
           let closed = 0;
           for (const document of hocuspocus.documents.values()) {
             for (const connection of document.getConnections()) {
@@ -951,12 +996,15 @@ export function createCollaborationServer(
               closed += 1;
             }
           }
-          void body;
           writeJson(response, 200, { ok: 'true', closed: String(closed) });
-        } catch {
-          writeJson(response, 400, { error: 'bad_request' });
-        }
-      });
+        })
+        .catch((error: unknown) => {
+          if (error instanceof PayloadTooLargeError) {
+            if (!response.headersSent) writeJson(response, 413, { error: 'payload_too_large' });
+            return;
+          }
+          if (!response.headersSent) writeJson(response, 400, { error: 'bad_request' });
+        });
       return;
     }
 

@@ -57,7 +57,8 @@ class DocumentCreateSerializer(serializers.Serializer):
 
 
 class DocumentUpdateSerializer(serializers.Serializer):
-    title = serializers.CharField(max_length=240, allow_blank=True)
+    title = serializers.CharField(max_length=240, allow_blank=True, required=False)
+    collection = serializers.UUIDField(required=False)
 
 
 class DocumentSerializer(serializers.ModelSerializer):
@@ -93,6 +94,12 @@ class CollectionUpdateSerializer(serializers.Serializer):
     layout_key = serializers.CharField(max_length=64, required=False)
     config = serializers.JSONField(required=False)
     config_revision = serializers.IntegerField(min_value=1, required=False)
+
+    def validate_name(self, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("El nombre no puede estar vacío.")
+        return value
 
 
 class CollectionDesignSerializer(serializers.Serializer):

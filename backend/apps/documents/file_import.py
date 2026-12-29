@@ -4,6 +4,7 @@ import re
 from html.parser import HTMLParser
 from pathlib import Path
 
+from config.throttling import ImportRateThrottle
 from django.utils.html import strip_tags
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -213,6 +214,7 @@ def _docx_to_html(raw: bytes) -> tuple[str, str]:
 
 class DocumentFileParseView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ImportRateThrottle]
 
     def post(self, request):
         uploaded = request.FILES.get("file")

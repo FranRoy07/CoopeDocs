@@ -13,6 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.activity.notifications import notify_user
 from apps.activity.services import record_activity
 from apps.workspaces.models import (
     ASSIGNABLE_ROLE_VALUES,
@@ -116,6 +117,8 @@ class InviteLinkTokenView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _link_or_404(self, token: str) -> WorkspaceInviteLink:
+        if not token or len(token) > 128:
+            return None
         link = (
             WorkspaceInviteLink.objects.select_related("workspace", "created_by")
             .filter(token_hash=WorkspaceInviteLink.hash_token(token), revoked_at__isnull=True)
@@ -180,6 +183,16 @@ class InviteLinkTokenView(APIView):
             target_type="invitation",
             target_id=str(link.id),
             role=link.role,
+        )
+        notify_user(
+            link.workspace.owner,
+            verb="invitation.accepted",
+            message=(
+                f"{request.user.get_full_name()} se unió a «{link.workspace.name}» con un enlace."
+            ),
+            actor=request.user,
+            workspace=link.workspace,
+            url="/app",
         )
         _notify_workspace_access_changed(link.workspace.id, [request.user.id])
         return Response(

@@ -2,6 +2,7 @@ import csv
 import io
 from datetime import datetime
 
+from config.collaboration import notify_collaboration
 from django.conf import settings
 from django.db import connection
 from django.http import HttpResponse
@@ -84,7 +85,20 @@ class AdminUserDetailView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             target.is_staff = bool(request.data.get("isStaff"))
+        deactivated = "isActive" in request.data and not target.is_active
         target.save()
+        if deactivated:
+            import uuid
+
+            from django.db import transaction
+
+            target_id = str(target.id)
+            transaction.on_commit(
+                lambda: notify_collaboration(
+                    f"/internal/v1/users/{target_id}/access-changed",
+                    {"eventId": str(uuid.uuid4()), "reason": "account_deactivated"},
+                )
+            )
         return Response(
             {
                 "id": str(target.id),
@@ -263,3 +277,18 @@ class AdminHealthView(APIView):
                 "time": timezone.now().isoformat(),
             }
         )
+
+
+class AdminAnalyticsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        require_staff(request.user)
+        from apps.activity.analytics import analytics_summary
+
+        raw_days = request.query_params.get("days", "14")
+        try:
+            days = max(1, min(90, int(raw_days)))
+        except (TypeError, ValueError):
+            days = 14
+        return Response(analytics_summary(days))

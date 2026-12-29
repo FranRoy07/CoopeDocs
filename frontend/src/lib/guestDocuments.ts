@@ -62,4 +62,42 @@ export function updateGuestDocument(
 
 export function removeGuestDocument(id: string): void {
   saveGuestDocumentIndex(listGuestDocuments().filter((document) => document.id !== id));
+  try {
+    window.localStorage.removeItem(`coopedocs.pendingContent.${id}`);
+  } catch {
+    // Ignorar.
+  }
+}
+
+const PENDING_CONTENT_PREFIX = 'coopedocs.pendingContent.';
+
+export function saveGuestPendingHtml(id: string, html: string): void {
+  try {
+    window.localStorage.setItem(`${PENDING_CONTENT_PREFIX}${id}`, html);
+  } catch {
+    // Si no hay espacio, el documento se crea vacío.
+  }
+}
+
+export function takeGuestPendingHtml(id: string): string | null {
+  try {
+    const key = `${PENDING_CONTENT_PREFIX}${id}`;
+    const value = window.localStorage.getItem(key);
+    if (value) window.localStorage.removeItem(key);
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+export function plainTextToHtml(text: string): string {
+  const paragraphs = (text || '')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (paragraphs.length === 0) return '<p></p>';
+  const escape = (value: string) =>
+    value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return paragraphs.map((line) => `<p>${escape(line)}</p>`).join('');
 }

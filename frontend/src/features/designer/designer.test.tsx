@@ -205,7 +205,7 @@ describe('CollectionDesigner', () => {
   it('offers to reload when the design revision conflicts', async () => {
     const fetchMock = vi.fn().mockImplementation(async (path: string) => {
       if (path === '/api/v1/auth/csrf/') return jsonResponse({ csrf_token: 'csrf-test' });
-      if (path.endsWith('/design/')) return jsonResponse({ error: { message: 'Conflict' } }, 409);
+      if (path.endsWith('/design/')) return jsonResponse({ error: { message: 'La revisión de diseño cambió; vuelve a cargar la colección.' } }, 409);
       if (path.endsWith(`/collections/${COLLECTION.id}/`)) {
         return jsonResponse({ ...COLLECTION, config_revision: 3 });
       }

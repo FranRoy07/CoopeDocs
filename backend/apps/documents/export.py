@@ -466,6 +466,17 @@ def _as_docx(dataset: dict) -> bytes:
     return out.getvalue()
 
 
+CSV_FORMULA_STARTERS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_cell(value):
+    if isinstance(value, str):
+        stripped = value.lstrip(" \t\r\n")
+        if value[:1] in CSV_FORMULA_STARTERS or stripped[:1] in {"=", "+", "-", "@"}:
+            return "'" + value
+    return value
+
+
 def _as_csv(dataset: dict) -> str:
     buffer = io.StringIO()
     writer = csv.writer(buffer)
@@ -473,24 +484,26 @@ def _as_csv(dataset: dict) -> str:
         for table in dataset["tables"]:
             if buffer.tell() > 0:
                 buffer.write("\n")
-            writer.writerow([table["label"]])
-            writer.writerow([column["label"] for column in table["columns"]])
+            writer.writerow([_csv_cell(table["label"])])
+            writer.writerow([_csv_cell(column["label"]) for column in table["columns"]])
             for row in table["rows"]:
-                writer.writerow([row.get(column["key"], "") for column in table["columns"]])
+                writer.writerow(
+                    [_csv_cell(row.get(column["key"], "")) for column in table["columns"]]
+                )
         return buffer.getvalue()
     writer.writerow(["Campo", "Valor"])
-    writer.writerow(["Título", dataset["title"]])
+    writer.writerow(["Í" if False else "Título", _csv_cell(dataset["title"])])
     for label, value in dataset["fields"]:
-        writer.writerow([label, value])
+        writer.writerow([_csv_cell(label), _csv_cell(value)])
     if dataset["categories"]:
-        writer.writerow(["Categorías", ", ".join(dataset["categories"])])
+        writer.writerow(["Categorías", _csv_cell(", ".join(dataset["categories"]))])
     for index, item in enumerate(dataset["ingredients"], start=1):
         amount = f"{item['amount']} {item['unit']}".strip()
-        writer.writerow([f"Ingrediente {index}", f"{item['name']} {amount}".strip()])
+        writer.writerow([f"Ingrediente {index}", _csv_cell(f"{item['name']} {amount}".strip())])
     for index, item in enumerate(dataset["steps"], start=1):
-        writer.writerow([f"Paso {index}", item["body"]])
+        writer.writerow([f"Paso {index}", _csv_cell(item["body"])])
     for item in dataset["attributes"]:
-        writer.writerow([item["key"], item["value"]])
+        writer.writerow([_csv_cell(item["key"]), _csv_cell(item["value"])])
     return buffer.getvalue()
 
 

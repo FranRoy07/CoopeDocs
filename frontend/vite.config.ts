@@ -33,6 +33,21 @@ export default defineConfig({
           { name: 'Mis documentos', short_name: 'Documentos', url: '/app/documentos', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
           { name: 'Catálogo de plantillas', short_name: 'Plantillas', url: '/plantillas/', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
         ],
+        share_target: {
+          action: '/',
+          method: 'GET',
+          params: { title: 'share_title', text: 'share_text', url: 'share_url' },
+        },
+        file_handlers: [
+          {
+            action: '/open-file',
+            accept: {
+              'text/plain': ['.txt', '.md', '.markdown'],
+              'text/html': ['.html', '.htm'],
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+            },
+          },
+        ],
       },
       workbox: {
         navigateFallback: '/index.html',

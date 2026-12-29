@@ -33,8 +33,22 @@ def notify_document_access_changed(document_id, reason: str) -> None:
     )
 
 
+def trash_retention_days() -> int:
+    try:
+        from apps.adminpanel.models import SystemConfig
+
+        configured = (
+            SystemConfig.objects.filter(pk=1).values_list("trash_retention_days", flat=True).first()
+        )
+        if configured and configured > 0:
+            return int(configured)
+    except Exception:
+        pass
+    return settings.TRASH_RETENTION_DAYS
+
+
 def trash_purge_after(document: Document) -> str:
-    return (document.deleted_at + timedelta(days=settings.TRASH_RETENTION_DAYS)).isoformat()
+    return (document.deleted_at + timedelta(days=trash_retention_days())).isoformat()
 
 
 def _purge_documents(documents, actor=None) -> int:
@@ -56,7 +70,7 @@ def _purge_documents(documents, actor=None) -> int:
 
 
 def purge_expired_trash(workspace_id=None, actor=None) -> int:
-    cutoff = timezone.now() - timedelta(days=settings.TRASH_RETENTION_DAYS)
+    cutoff = timezone.now() - timedelta(days=trash_retention_days())
     queryset = Document.objects.filter(deleted_at__lte=cutoff)
     if workspace_id is not None:
         queryset = queryset.filter(workspace_id=workspace_id)

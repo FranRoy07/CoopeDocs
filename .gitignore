@@ -18,6 +18,7 @@ __pycache__/
 .coverage
 htmlcov/
 backend/e2e_test.sqlite3
+backend/e2e.sqlite3
 
 # Node / frontend / collaboration
 node_modules/

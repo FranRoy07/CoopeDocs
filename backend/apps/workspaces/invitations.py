@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.activity.notifications import notify_user
 from apps.activity.services import record_activity
 from apps.workspaces.email import QuotedPrintableEmailMessage
 from apps.workspaces.models import (
@@ -234,6 +235,17 @@ class InvitationTokenView(APIView):
                 target_type="invitation",
                 target_id=str(invitation.id),
                 role=invitation.role,
+            )
+            notify_user(
+                invitation.invited_by,
+                verb="invitation.accepted",
+                message=(
+                    f"{request.user.get_full_name()} aceptó tu invitación a "
+                    f"«{invitation.workspace.name}».",
+                ),
+                actor=request.user,
+                workspace=invitation.workspace,
+                url="/app",
             )
             transaction.on_commit(
                 lambda: _notify_workspace_access_changed(

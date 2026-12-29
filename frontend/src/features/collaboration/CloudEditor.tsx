@@ -22,6 +22,7 @@ import { compressImageFile } from '../../lib/image';
 import { saveCustomTemplate } from '../../lib/customTemplates';
 import type { TemplateFieldSpec } from '../../lib/templateCatalog';
 import WikiFields from '../templates/WikiFields';
+import Avatar from '../../components/Avatar';
 
 interface CloudToken {
   documentId: string;
@@ -43,6 +44,7 @@ export default function CloudEditor({
   workspaceName,
   collectionName,
   currentUserId,
+  currentUserName = 'Usuario',
   initialState,
   onOpenCopy,
   onClose,
@@ -55,6 +57,7 @@ export default function CloudEditor({
   workspaceName?: string;
   collectionName?: string;
   currentUserId: string;
+  currentUserName?: string;
   initialState?: Uint8Array;
   onOpenCopy: (document: {
     id: string;
@@ -72,6 +75,7 @@ export default function CloudEditor({
     'loading' | 'local' | 'cloud' | 'error' | 'conflict'
   >('loading');
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
+  const [collaborators, setCollaborators] = useState<Array<{ id: string; name: string; color: string; avatar?: string }>>([]);
   const [readOnly, setReadOnly] = useState(false);
   const [guidedMode, setGuidedMode] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
@@ -257,11 +261,6 @@ export default function CloudEditor({
             }
           },
         });
-        hocuspocus.setAwarenessField('user', {
-          id: 'local',
-          name: 'Usuario',
-          color: '#2563EB',
-        });
         setProvider(hocuspocus);
       } catch {
         if (active) setStatus('error');
@@ -277,6 +276,39 @@ export default function CloudEditor({
       ydoc.destroy();
     };
   }, [documentId, title, ydoc, initialState]);
+
+  useEffect(() => {
+    if (!provider) return;
+    provider.setAwarenessField('user', {
+      id: currentUserId,
+      name: currentUserName,
+      color: '#2563EB',
+    });
+  }, [provider, currentUserId, currentUserName]);
+
+  useEffect(() => {
+    const awareness = provider?.awareness;
+    if (!awareness) return;
+    const updatePresence = () => {
+      const seen = new Map<string, { id: string; name: string; color: string; avatar?: string }>();
+      for (const state of awareness.getStates().values()) {
+        const user = (state as { user?: { id?: string; name?: string; color?: string; avatar?: string } }).user;
+        if (!user?.id || !user.name || seen.has(user.id)) continue;
+        seen.set(user.id, {
+          id: user.id,
+          name: user.name,
+          color: typeof user.color === 'string' ? user.color : '#2563EB',
+          avatar: typeof user.avatar === 'string' && user.avatar ? user.avatar : undefined,
+        });
+      }
+      setCollaborators(Array.from(seen.values()));
+    };
+    updatePresence();
+    awareness.on('change', updatePresence);
+    return () => {
+      awareness.off('change', updatePresence);
+    };
+  }, [provider]);
 
   const editor = useEditor({
     extensions: [
@@ -305,7 +337,7 @@ export default function CloudEditor({
             CollaborationCaret.configure({
               provider,
               user: {
-                name: 'Usuario',
+                name: currentUserName,
                 color: '#2563EB',
               },
             }),
@@ -314,6 +346,12 @@ export default function CloudEditor({
     ],
     editable: !readOnly,
     immediatelyRender: false,
+    editorProps: {
+      attributes: {
+        'aria-label': 'Contenido del documento',
+        'aria-multiline': 'true',
+      },
+    },
   });
 
   useEffect(() => {
@@ -565,6 +603,22 @@ export default function CloudEditor({
           ← Volver
         </button>
         <div className="flex flex-wrap items-center gap-2">
+          {collaborators.length > 0 ? (
+            <div
+              role="group"
+              aria-label={`Colaboradores conectados: ${collaborators.map((item) => item.name).join(', ')}`}
+              className="flex items-center -space-x-1.5"
+            >
+              {collaborators.slice(0, 6).map((item) => (
+                <span key={item.id} title={item.name} className="inline-flex rounded-full ring-2 ring-slate-950">
+                  <Avatar name={item.name} src={item.avatar} size={26} />
+                </span>
+              ))}
+              <span className="pl-2 text-[11px] text-slate-400">
+                {collaborators.length} conectado{collaborators.length === 1 ? '' : 's'}
+              </span>
+            </div>
+          ) : null}
           <button type="button" className="btn-ghost btn-sm" onClick={() => setFocusMode((v) => !v)}>{focusMode ? 'Salir de enfoque' : 'Modo enfoque'}</button>
           <span className="text-xs text-slate-400 sm:text-right" role="status" aria-live="polite">
           {status === 'conflict'

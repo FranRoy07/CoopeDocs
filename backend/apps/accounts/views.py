@@ -12,6 +12,7 @@ from django.core.mail import send_mail
 from django.core.validators import validate_email
 from django.db import transaction
 from django.middleware.csrf import get_token, rotate_token
+from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from drf_spectacular.utils import extend_schema
@@ -31,9 +32,15 @@ from apps.accounts.serializers import (
     UserSerializer,
 )
 from apps.accounts.validators import validate_account_password, validate_avatar_data_url
-from apps.documents.models import Collection, Document
+from apps.documents.models import (
+    Collection,
+    Comment,
+    Document,
+    DocumentPermission,
+    DocumentShareLink,
+)
 from apps.documents.templates import default_design, get_template
-from apps.workspaces.services import create_workspace_with_owner
+from apps.workspaces.services import create_workspace_with_owner, delete_workspace
 
 GENERIC_LOGIN_ERROR = "Correo o contraseña incorrectos."
 
@@ -409,3 +416,135 @@ class PasswordResetConfirmView(APIView):
         user.set_password(password)
         user.save(update_fields=["password"])
         return Response({"ok": True})
+
+
+class AccountExportView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["auth"], responses={200: dict})
+    def get(self, request):
+        from apps.documents.projection import sanitize_projection
+        from apps.documents.views import accessible_documents
+        from apps.workspaces.models import WorkspaceMembership
+
+        user = request.user
+        memberships = list(
+            WorkspaceMembership.objects.filter(user=user)
+            .select_related("workspace")
+            .order_by("created_at")
+        )
+        documents = []
+        for document in (
+            accessible_documents(user)
+            .select_related("projection", "collection")
+            .order_by("created_at")
+        )[:1000]:
+            projection = getattr(document, "projection", None)
+            documents.append(
+                {
+                    "id": str(document.id),
+                    "title": document.title,
+                    "itemType": document.item_type,
+                    "workspaceId": str(document.workspace_id),
+                    "collectionId": str(document.collection_id),
+                    "createdAt": document.created_at.isoformat(),
+                    "updatedAt": document.updated_at.isoformat(),
+                    "projection": sanitize_projection(getattr(projection, "data", {}) or {}),
+                    "plainText": getattr(projection, "plain_text", "") or "",
+                }
+            )
+        comments = [
+            {
+                "id": str(comment.id),
+                "documentId": str(comment.thread.document_id),
+                "body": comment.body,
+                "createdAt": comment.created_at.isoformat(),
+            }
+            for comment in Comment.objects.filter(author=user, deleted_at__isnull=True)
+            .select_related("thread")
+            .order_by("created_at")[:1000]
+        ]
+        payload = {
+            "exportedAt": timezone.now().isoformat(),
+            "user": UserSerializer(user).data,
+            "workspaces": [
+                {
+                    "id": str(membership.workspace_id),
+                    "name": membership.workspace.name,
+                    "role": membership.role,
+                    "joinedAt": membership.created_at.isoformat(),
+                }
+                for membership in memberships
+            ],
+            "documents": documents,
+            "comments": comments,
+        }
+        response = Response(payload)
+        response["Content-Disposition"] = 'attachment; filename="coopedocs-mis-datos.json"'
+        return response
+
+
+class AccountDeleteView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [AuthRateThrottle]
+
+    @extend_schema(tags=["auth"], request=None, responses={204: None})
+    def post(self, request):
+        enforce_csrf(request)
+        from apps.activity.models import Notification
+        from apps.documents.models import CollectionShareLink
+        from apps.workspaces.models import Workspace, WorkspaceMembership
+
+        password = str(request.data.get("password") or "")
+        user = request.user
+        if not user.check_password(password):
+            raise ValidationError({"password": ["La contraseña no es correcta."]})
+        owned = list(Workspace.objects.filter(owner=user, memberships__user=user))
+        shared_owned = [
+            workspace.name
+            for workspace in owned
+            if WorkspaceMembership.objects.filter(workspace=workspace).exclude(user=user).exists()
+        ]
+        if shared_owned:
+            return Response(
+                {
+                    "error": {
+                        "code": "conflict",
+                        "message": (
+                            "Antes de eliminar tu cuenta debes quitar a los demás miembros o "
+                            "eliminar los espacios que compartes: " + ", ".join(shared_owned)
+                        ),
+                    }
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        user_id = str(user.id)
+        now = timezone.now()
+        with transaction.atomic():
+            for workspace in owned:
+                delete_workspace(workspace)
+            WorkspaceMembership.objects.filter(user=user).delete()
+            DocumentPermission.objects.filter(user=user).delete()
+            Notification.objects.filter(user=user).delete()
+            DocumentShareLink.objects.filter(created_by=user, revoked_at__isnull=True).update(
+                revoked_at=now
+            )
+            CollectionShareLink.objects.filter(created_by=user, revoked_at__isnull=True).update(
+                revoked_at=now
+            )
+            user.is_active = False
+            user.is_staff = False
+            user.is_superuser = False
+            user.email = f"deleted-{user.id}@deleted.invalid"
+            user.name = "Cuenta eliminada"
+            user.avatar_url = ""
+            user.set_unusable_password()
+            user.save()
+            logout(request)
+        transaction.on_commit(
+            lambda: notify_collaboration(
+                f"/internal/v1/users/{user_id}/access-changed",
+                {"eventId": str(uuid.uuid4()), "reason": "account_deleted"},
+            )
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)

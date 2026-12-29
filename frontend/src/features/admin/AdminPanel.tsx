@@ -6,6 +6,7 @@ interface AdminUser { id: string; email: string; name: string; isActive: boolean
 interface AdminLog { id: string; createdAt: string; user: string | null; userName: string | null; verb: string; targetType: string; targetId: string; workspaceId: string; success: boolean; }
 interface AdminConfig { trashRetentionDays: number; featureFlags: Record<string, unknown>; anonymousStatsEnabled: boolean; }
 interface AdminHealth { database: { ok: boolean; error: string | null }; storage: { configured: boolean }; redis: { configured: boolean; status: string }; time: string; }
+interface AdminAnalytics { days: number; totalEvents: number; uniqueSessions: number; funnel: Array<{ name: string; count: number }>; daily: Array<{ date: string; count: number }>; }
 
 export default function AdminPanel({ onClose }: { onClose: () => void }) {
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -16,6 +17,7 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
   const [logDateFrom, setLogDateFrom] = useState('');
   const [config, setConfig] = useState<AdminConfig | null>(null);
   const [health, setHealth] = useState<AdminHealth | null>(null);
+  const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
   const [msg, setMsg] = useState('');
 
   const loadUsers = async () => {
@@ -32,10 +34,11 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
   };
   const loadConfig = async () => setConfig(await apiRequest<AdminConfig>('/api/v1/admin/config/'));
   const loadHealth = async () => setHealth(await apiRequest<AdminHealth>('/api/v1/admin/health/'));
+  const loadAnalytics = async () => setAnalytics(await apiRequest<AdminAnalytics>('/api/v1/admin/analytics/?days=14'));
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial del panel admin
-    void Promise.all([loadUsers(), loadLogs(), loadConfig(), loadHealth()]).catch((e) => setMsg(e instanceof Error ? e.message : 'Error'));
+    void Promise.all([loadUsers(), loadLogs(), loadConfig(), loadHealth(), loadAnalytics()]).catch((e) => setMsg(e instanceof Error ? e.message : 'Error'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -125,6 +128,33 @@ export default function AdminPanel({ onClose }: { onClose: () => void }) {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-semibold">Embudo y analítica (últimos {analytics?.days ?? 14} días)</h2>
+            <p className="mt-1 text-xs text-slate-400">Eventos anónimos agregados; sin contenido de documentos.</p>
+          </div>
+          <button type="button" onClick={() => void loadAnalytics()} className="rounded border border-slate-700 px-3 py-2 text-sm">Actualizar</button>
+        </div>
+        {analytics ? (
+          <>
+            <p className="mt-3 text-sm text-slate-300">
+              {analytics.totalEvents} evento(s) · {analytics.uniqueSessions} sesión(es) única(s)
+            </p>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {analytics.funnel.map((item) => (
+                <div key={item.name} className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-sm">
+                  <span className="text-slate-300">{item.name}</span>
+                  <span className="font-semibold text-slate-100">{item.count}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="mt-3 text-sm text-slate-400">Cargando analítica…</p>
+        )}
       </section>
 
       <section className="mt-6 grid gap-6 lg:grid-cols-2">

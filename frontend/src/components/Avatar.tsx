@@ -22,7 +22,7 @@ export default function Avatar({ name, src, size = 36, className = '' }: AvatarP
     <div
       aria-label={`Avatar de ${label}`}
       className={`grid place-items-center rounded-xl border border-[var(--app-border)] font-bold ${className}`}
-      style={{ ...style, backgroundColor: 'var(--app-accent)', color: '#f6faf7' }}
+      style={{ ...style, backgroundColor: 'color-mix(in srgb, var(--app-accent) 45%, #0b1220)', color: '#ffffff' }}
     >
       <span style={{ fontSize: Math.max(11, Math.round(size * 0.38)) }}>{getInitials(label)}</span>
     </div>

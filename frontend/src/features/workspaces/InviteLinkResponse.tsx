@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import AppShell from '../../components/AppShell';
 import { roleLabel } from '../../lib/labels';
+import { useI18n } from '../../lib/i18n';
 
 interface InviteLinkDetails {
   workspace: { id: string; name: string };
@@ -20,8 +21,9 @@ async function getCsrf(): Promise<string> {
 }
 
 export default function InviteLinkResponse({ token, onDone }: { token: string; onDone: () => void }) {
+  const { t } = useI18n();
   const [details, setDetails] = useState<InviteLinkDetails | null>(null);
-  const [message, setMessage] = useState('Cargando invitación…');
+  const [message, setMessage] = useState(t('invite.loading'));
   const [accepting, setAccepting] = useState(false);
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export default function InviteLinkResponse({ token, onDone }: { token: string; o
       .then(async (response) => {
         const body = (await response.json()) as InviteLinkDetails | { error?: { message?: string } };
         if (!response.ok || !('workspace' in body)) {
-          throw new Error('error' in body && body.error?.message ? body.error.message : 'El enlace no existe o venció.');
+          throw new Error('error' in body && body.error?.message ? body.error.message : t('share.notFound'));
         }
         if (active) {
           setDetails(body);
@@ -44,11 +46,11 @@ export default function InviteLinkResponse({ token, onDone }: { token: string; o
         if (active) setMessage(error instanceof Error ? error.message : 'No se pudo cargar la invitación.');
       });
     return () => { active = false; };
-  }, [token]);
+  }, [t, token]);
 
   const join = async () => {
     setAccepting(true);
-    setMessage('Uniéndote al espacio…');
+    setMessage(t('invite.joining'));
     try {
       const csrf = await getCsrf();
       const response = await fetch(`/api/v1/workspaces/invite-link/${encodeURIComponent(token)}/`, {
@@ -67,7 +69,11 @@ export default function InviteLinkResponse({ token, onDone }: { token: string; o
       if (!response.ok || !('status' in body)) {
         throw new Error('error' in body && body.error?.message ? body.error.message : 'No se pudo aceptar la invitación.');
       }
-      setMessage(body.status === 'already_member' ? 'Ya pertenecías a este espacio.' : `Te uniste a ${body.workspaceName ?? 'el espacio'}.`);
+      setMessage(
+        body.status === 'already_member'
+          ? t('invite.joined')
+          : t('invite.joinedNow', { name: body.workspaceName ?? '' }),
+      );
       onDone();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'No se pudo aceptar la invitación.');
@@ -77,23 +83,28 @@ export default function InviteLinkResponse({ token, onDone }: { token: string; o
   };
 
   return (
-    <AppShell onHome={onDone} maxWidth="3xl" subtitle="Invitación por enlace">
+    <AppShell onHome={onDone} maxWidth="3xl" subtitle={t('invite.subtitle')}>
       <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8">
-        <h1 className="text-2xl font-semibold">Invitación a un espacio</h1>
+        <h1 className="text-2xl font-semibold">{t('invite.title')}</h1>
         {details ? (
           <>
             <p className="mt-4 text-slate-300">
-              <strong>{details.invitedBy}</strong> te invitó a <strong>{details.workspace.name}</strong> con el rol{' '}
-              <strong>{roleLabel(details.role)}</strong>.
+              {t('invite.invitedBy', {
+                name: details.invitedBy,
+                workspace: details.workspace.name,
+                role: roleLabel(details.role),
+              })}
             </p>
             {details.expiresAt ? (
-              <p className="mt-2 text-xs text-slate-400">Vence: {new Date(details.expiresAt).toLocaleString()}</p>
+              <p className="mt-2 text-xs text-slate-400">
+                {t('invite.expires', { date: new Date(details.expiresAt).toLocaleString() })}
+              </p>
             ) : null}
             <div className="mt-5 flex flex-wrap gap-2">
               <button type="button" className="btn-primary" disabled={accepting} onClick={() => void join()}>
-                {details.alreadyMember ? 'Ir al espacio' : accepting ? 'Uniéndome…' : 'Unirme al espacio'}
+                {details.alreadyMember ? t('invite.goWorkspace') : accepting ? t('invite.joining') : t('invite.join')}
               </button>
-              <button type="button" className="btn-secondary" onClick={onDone}>Volver</button>
+              <button type="button" className="btn-secondary" onClick={onDone}>{t('invite.back')}</button>
             </div>
           </>
         ) : null}

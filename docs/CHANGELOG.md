@@ -1,5 +1,25 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-12-29 - Pendientes Fase 3 + auditoría completa
+
+### Añadido / Cambiado
+- **Enlaces públicos:** vencimiento configurable, contraseña opcional, comentarios públicos, enlaces de colección (`/c/:token/`).
+- **Perfil/gestión:** exportar datos, eliminar cuenta, eliminar colección vacía, mover documentos entre colecciones.
+- **Colaboración:** notificaciones in-app, comentarios anclados, menciones `@correo`, presencia con avatares reales.
+- **Crecimiento:** analítica de embudo anónima + resumen admin, PWA `share_target`/`file_handlers`, i18n base ES/EN/PT, auditoría axe automatizada.
+- **Auditoría/hardening:** ver `docs/AUDIT_2026-12-29.md`; se sacaron del repo `backend/e2e.sqlite3` y 20 logs de test; fixes de workspace delete, portada, retención de papelera, CSV injection, PyJWT 2.15.1, endpoints internos de colaboración, usuario desactivado, cabeceras de seguridad y accesibilidad.
+
+### Validación
+- Backend: ruff/format OK; `pytest --ds=config.settings_e2e -q` => **151 passed**; pip-audit solo reporta Pillow 13.0.0 sin versión corregida disponible.
+- Frontend: typecheck, lint, **10 tests** (3 archivos), build OK.
+- Collaboration: typecheck, lint, **6 tests**, build OK.
+- Playwright E2E: **16/16** (14 funcionales + 2 axe).
+
+### Pendiente / parcial
+- i18n: textos secundarios del dashboard/editor y mensajes del backend siguen en español.
+- Pillow CVE-2026-137940 sin fix publicado; npm audit 4 moderadas de build (vite-plugin-pwa/workbox-build/minimatch).
+- Fase B: config de producción (HTTPS/HSTS, secretos, Redis para throttles compartidos, SMTP/S3/dominio real, CSP del frontend estático).
+
 ## [Sin publicar] - 2026-12-28 - Fase 3: Crecimiento (llegada)
 
 ### Añadido / Cambiado

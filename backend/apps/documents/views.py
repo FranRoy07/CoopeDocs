@@ -134,6 +134,13 @@ class CollectionListCreateView(APIView):
             )
         except IntegrityError as exc:
             raise Conflict("Ya existe una colección con ese nombre.") from exc
+        record_activity(
+            workspace=collection.workspace,
+            actor=request.user,
+            verb="collection.created",
+            target_type="collection",
+            target_id=str(collection.id),
+        )
         return Response(
             CollectionSerializer(collection).data,
             status=status.HTTP_201_CREATED,
@@ -254,9 +261,18 @@ class DocumentDetailView(APIView):
         serializer = DocumentUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         previous_title = document.title
+        previous_collection_id = document.collection_id
         if "title" in serializer.validated_data:
             document.title = serializer.validated_data["title"].strip()
-        document.save(update_fields=["title", "updated_at"])
+        if "collection" in serializer.validated_data:
+            target_collection = Collection.objects.filter(
+                id=serializer.validated_data["collection"],
+                workspace_id=document.workspace_id,
+            ).first()
+            if target_collection is None:
+                raise ValidationError({"collection": ["La colección no pertenece a este espacio."]})
+            document.collection = target_collection
+        document.save(update_fields=["title", "collection", "updated_at"])
         if document.title != previous_title:
             record_activity(
                 workspace=document.workspace,
@@ -264,6 +280,16 @@ class DocumentDetailView(APIView):
                 verb="document.renamed",
                 target_type="document",
                 target_id=str(document.id),
+            )
+        if document.collection_id != previous_collection_id:
+            record_activity(
+                workspace=document.workspace,
+                actor=request.user,
+                verb="document.moved",
+                target_type="document",
+                target_id=str(document.id),
+                documentId=str(document.id),
+                collectionId=str(document.collection_id),
             )
         return Response(DocumentSerializer(document).data)
 
@@ -359,6 +385,30 @@ class CollectionDetailView(APIView):
                 layoutKey=collection.layout_key,
             )
         return Response(CollectionSerializer(collection).data)
+
+    @extend_schema(tags=["collections"], responses={204: None})
+    def delete(self, request, collection_id):
+        collection = get_object_or_404(Collection, id=collection_id)
+        role = member_role(request.user, collection.workspace_id)
+        if role is None:
+            raise PermissionDenied("No tienes acceso a este workspace.")
+        if role != WorkspaceRole.OWNER:
+            raise PermissionDenied("Solo el propietario puede eliminar colecciones.")
+        if Document.objects.filter(collection_id=collection.id).exists():
+            raise Conflict(
+                "Solo se pueden eliminar colecciones vacías. Mueve sus documentos primero."
+            )
+        workspace = collection.workspace
+        collection_pk = str(collection.id)
+        collection.delete()
+        record_activity(
+            workspace=workspace,
+            actor=request.user,
+            verb="collection.deleted",
+            target_type="collection",
+            target_id=collection_pk,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class CollectionDesignView(APIView):
@@ -549,7 +599,14 @@ class CoverReadView(APIView):
             accessible_documents(request.user),
             id=document_id,
         )
-        cover = document.assets.filter(status=AssetStatus.READY).order_by("-created_at").first()
+        cover = (
+            document.assets.filter(
+                status=AssetStatus.READY,
+                storage_key__startswith=f"documents/{document.id}/cover-",
+            )
+            .order_by("-created_at")
+            .first()
+        )
         if cover is None:
             return Response({"coverUrl": None}, status=200)
         return Response(
@@ -816,18 +873,35 @@ class CollabAccessResolveView(APIView):
                 status=404,
             )
 
+        from apps.accounts.models import User
+
+        parsed_ids = []
+        for raw_user_id in user_ids:
+            try:
+                parsed_ids.append(uuid.UUID(str(raw_user_id)))
+            except (TypeError, ValueError):
+                continue
+        profiles = {
+            str(profile.id): profile
+            for profile in User.objects.filter(id__in=parsed_ids, is_active=True).only(
+                "id", "name", "email", "avatar_url"
+            )
+        }
         users = []
         for user_id in user_ids:
             try:
-                role = _effective_role(user_id, document)
+                role = _effective_role(user_id, document) if str(user_id) in profiles else None
             except (TypeError, ValueError):
                 role = None
+            profile = profiles.get(str(user_id))
             users.append(
                 {
                     "userId": str(user_id),
                     "allowed": role is not None,
                     "role": role,
                     "readOnly": role in {"viewer", "commenter"} if role else True,
+                    "name": profile.get_full_name() if profile else "Usuario",
+                    "avatarUrl": (profile.avatar_url or "") if profile else "",
                 }
             )
 

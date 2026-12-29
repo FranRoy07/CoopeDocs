@@ -8,7 +8,7 @@ async function csrfToken(): Promise<string> {
 }
 
 export interface ApiErrorPayload {
-  error?: { message?: string };
+  error?: { message?: string; fields?: Record<string, string[] | string> };
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -25,10 +25,18 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   });
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as ApiErrorPayload | null;
-    if (response.status === 409) {
+    const fields = payload?.error?.fields ?? {};
+    const firstField = Object.values(fields)[0];
+    const fieldMessage = Array.isArray(firstField) ? firstField[0] : firstField;
+    const serverMessage = fieldMessage ?? payload?.error?.message;
+    const hasServerMessage = typeof serverMessage === 'string' && serverMessage.trim().length > 0;
+    if (response.status === 409 && (!hasServerMessage || /revisi/i.test(serverMessage))) {
       throw new Error('La revisión cambió; vuelve a cargar la colección.');
     }
-    throw new Error(payload?.error?.message ?? `Error ${response.status}.`);
+    if (hasServerMessage) {
+      throw new Error(serverMessage);
+    }
+    throw new Error(`Error ${response.status}.`);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;

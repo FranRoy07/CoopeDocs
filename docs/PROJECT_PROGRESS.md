@@ -2,10 +2,10 @@
 
 ## Última actualización
 
-- **Fecha:** 2026-12-28
+- **Fecha:** 2026-12-29
 - **Estado general:** Plan maestro UX/UI Fases 1, 2 y 3 (Confianza, Plantillas 2.0/editor y Crecimiento/llegada) ejecutadas localmente y validadas. Las secciones siguientes conservan el histórico de fases previas.
-- **Validación vigente:** backend 139 tests + ruff/format OK; frontend typecheck/lint/10 tests/build OK; Playwright E2E 13/13.
-- **Despliegue:** Fase B pendiente (no iniciada). Pendientes parciales de Fase 3 detallados en la sección "Fase 3 - Crecimiento: llegada".
+- **Validación vigente:** backend 151 tests + ruff/format OK; frontend typecheck/lint/10 tests/build OK; collaboration 6 tests + build OK; Playwright E2E 16/16 (incluye axe). Auditoría: docs/AUDIT_2026-12-29.md.
+- **Despliegue:** Fase B pendiente (no iniciada). Pendientes parciales resueltos en "Fase 3 - Pendientes resueltos y auditoría (2026-12-29, local)"; ver `docs/AUDIT_2026-12-29.md`.
 
 ## Reorganización de fases (acordada)
 
@@ -165,6 +165,17 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
 - **Validación:** backend ruff/format + **139 tests**; frontend typecheck/lint/**10 tests**/build OK; Playwright E2E **13/13**.
 - **Pendientes parciales de Fase 3 (para retomar luego):** compartir colecciones, contraseña/expiración configurable y comentarios en enlaces públicos, i18n ES/EN/PT, exportar/eliminar cuenta desde perfil, eliminar colección vacía/mover documentos, notificaciones in-app y comentarios anclados/menciones, presencia real con avatares, analítica de embudo, share_target/file handlers PWA, auditoría axe automatizada.
 - **Fase B sigue pendiente** (no iniciada).
+
+## Fase 3 - Pendientes resueltos y auditoría (2026-12-29, local)
+
+- **Enlaces públicos:** vencimiento configurable (7/30/90/sin vencimiento), contraseña opcional (hash PBKDF2 + throttle), comentarios públicos moderables por interruptor, notificación al creador; enlaces públicos de colección (`/c/:token/`).
+- **Perfil y gestión:** exportar todos mis datos (JSON), eliminar cuenta con anonimización y bloqueo si hay espacios compartidos como propietario, eliminar colección vacía, mover documentos entre colecciones.
+- **Colaboración:** notificaciones in-app (campana + polling), comentarios anclados a selección con cita, menciones `@correo` (solo miembros del workspace), presencia con avatares/nombres reales desde el servidor.
+- **Crecimiento:** analítica de embudo anónima (`POST /api/v1/analytics/events/`, resumen en admin), PWA `share_target` (texto/URL) y `file_handlers` (`/open-file`), i18n base ES/EN/PT con selector de idioma (superficies principales; quedan textos secundarios del dashboard/editor en español).
+- **Accesibilidad:** pruebas axe automatizadas en landing, login, editor invitado, dashboard, documentos y perfil; corregidos contrastes de temas/botones/avatares, nombre accesible del editor y etiquetas.
+- **Auditoría y hardening:** `docs/AUDIT_2026-12-29.md` (base de datos SQLite y logs de test sacados del repo, borrado de workspace con documentos, portada vs imágenes inline, CSV formula injection, PyJWT actualizado, endpoints internos de colaboración con límite de tamaño y auth previa, usuario desactivado sin acceso colaborativo, cabeceras de seguridad configurables).
+- **Validación:** backend ruff/format + **151 tests**; frontend typecheck/lint/**10 tests**/build; collaboration typecheck/lint/**6 tests**/build; Playwright E2E **16/16**.
+- **Fase B sigue pendiente** (no iniciada); ver recomendaciones en `docs/AUDIT_2026-12-29.md`.
 
 ## Pendientes principales
 

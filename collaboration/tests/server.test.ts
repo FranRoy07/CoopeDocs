@@ -284,4 +284,25 @@ describe('collaboration server', () => {
       else process.env.DJANGO_INTERNAL_API_URL = originalDjangoUrl;
     }
   });
+  it('rejects unauthenticated internal HTTP endpoints', async () => {
+    const documentId = '11111111-1111-1111-1111-111111111111';
+    const restore = await fetch(baseUrl(`/internal/v1/documents/${documentId}/restore`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    expect(restore.status).toBe(401);
+
+    const comments = await fetch(
+      baseUrl(`/internal/v1/documents/${documentId}/comments-changed`),
+      { method: 'POST', body: '{}' },
+    );
+    expect(comments.status).toBe(401);
+
+    const access = await fetch(
+      baseUrl(`/internal/v1/users/${documentId}/access-changed`),
+      { method: 'POST', headers: { Authorization: 'Bearer wrong' }, body: '{}' },
+    );
+    expect(access.status).toBe(401);
+  });
 });

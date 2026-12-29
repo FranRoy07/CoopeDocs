@@ -13,7 +13,11 @@ from apps.workspaces.models import WorkspaceRole
 
 VERB_LABELS = {
     "document.created": "Documento creado",
+    "document.imported": "Documento importado",
+    "document.moved": "Documento movido de colección",
     "document.renamed": "Documento renombrado",
+    "collection.created": "Colección creada",
+    "collection.deleted": "Colección eliminada",
     "document.trashed": "Documento enviado a la papelera",
     "document.restored": "Documento restaurado",
     "document.purged": "Documento eliminado definitivamente",

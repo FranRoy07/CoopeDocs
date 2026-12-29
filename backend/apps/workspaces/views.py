@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.activity.notifications import notify_user
 from apps.activity.services import record_activity
 from apps.documents.models import Document
 from apps.workspaces.models import Workspace, WorkspaceMembership, WorkspaceRole
@@ -27,6 +28,7 @@ from apps.workspaces.serializers import (
     WorkspaceSerializer,
     WorkspaceUpdateSerializer,
 )
+from apps.workspaces.services import delete_workspace
 
 OWNER_ONLY_MESSAGE = "Solo el propietario del workspace puede realizar esta acción."
 OWNER_IMMUTABLE_MESSAGE = "El propietario del workspace no puede ser degradado ni eliminado."
@@ -153,7 +155,7 @@ class WorkspaceDetailView(APIView):
         workspace = _workspace_or_404(request.user, workspace_id)
         _require_owner(workspace)
         _notify_workspace_access_changed(workspace.id)
-        workspace.delete()
+        delete_workspace(workspace)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -206,6 +208,14 @@ class WorkspaceMemberListCreateView(APIView):
             target_id=str(target_user.id),
             role=role,
         )
+        notify_user(
+            target_user,
+            verb="permission.created",
+            message=f"{request.user.get_full_name()} te agregó a «{workspace.name}» como {role}.",
+            actor=request.user,
+            workspace=workspace,
+            url="/app",
+        )
         _notify_workspace_access_changed(workspace.id, [target_user.id])
         return Response(
             MemberSerializer(membership).data,
@@ -243,6 +253,14 @@ class WorkspaceMemberDetailView(APIView):
             target_id=str(membership.user_id),
             role=membership.role,
         )
+        notify_user(
+            membership.user,
+            verb="member.role_changed",
+            message=f"Tu rol en «{workspace.name}» cambió a {membership.role}.",
+            actor=request.user,
+            workspace=workspace,
+            url="/app",
+        )
         _notify_workspace_access_changed(workspace.id, [membership.user_id])
         return Response(MemberSerializer(membership).data)
 
@@ -251,13 +269,14 @@ class WorkspaceMemberDetailView(APIView):
         workspace = _workspace_or_404(request.user, workspace_id)
         _require_owner(workspace)
         membership = get_object_or_404(
-            WorkspaceMembership,
+            WorkspaceMembership.objects.select_related("user"),
             workspace=workspace,
             user_id=user_id,
         )
         if membership.role == WorkspaceRole.OWNER:
             raise Conflict(OWNER_IMMUTABLE_MESSAGE)
         removed_user_id = membership.user_id
+        removed_user = membership.user
         membership.delete()
         record_activity(
             workspace=workspace,
@@ -265,6 +284,14 @@ class WorkspaceMemberDetailView(APIView):
             verb="member.removed",
             target_type="member",
             target_id=str(removed_user_id),
+        )
+        notify_user(
+            removed_user,
+            verb="member.removed",
+            message=f"Fuiste retirado del espacio «{workspace.name}».",
+            actor=request.user,
+            workspace=workspace,
+            url="/app",
         )
         _notify_workspace_access_changed(workspace.id, [removed_user_id])
         return Response(status=status.HTTP_204_NO_CONTENT)

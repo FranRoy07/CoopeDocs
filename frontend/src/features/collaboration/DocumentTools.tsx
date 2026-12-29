@@ -6,6 +6,7 @@ import { useToast } from '../../components/ToastProvider';
 import { applyThemePrefs, loadThemePrefs, saveThemePrefs } from '../../lib/themes';
 import { activityVerbLabel, roleLabel } from '../../lib/labels';
 import { compressImageFile } from '../../lib/image';
+import { trackEvent } from '../../lib/analytics';
 
 interface CommentEntry {
   id: string;
@@ -19,6 +20,7 @@ interface CommentThread {
   id: string;
   author: { id: string; name: string };
   is_resolved: boolean;
+  anchor?: { from?: number; to?: number; quote?: string } | null;
   comments: CommentEntry[];
 }
 
@@ -132,8 +134,12 @@ export default function DocumentTools({
   const [tab, setTab] = useState<'comments' | 'history' | 'export' | 'edit' | 'view' | 'insert' | 'share' | 'relations' | 'activity' | 'help' | 'settings'>(() => (layout === 'panel' ? 'edit' : 'comments'));
   const [moreOpen, setMoreOpen] = useState(false);
   const [pendingRestore, setPendingRestore] = useState<Snapshot | null>(null);
-  const [shareLinks, setShareLinks] = useState<Array<{ id: string; createdAt: string; expiresAt: string | null; lastViewedAt: string | null }>>([]);
+  const [shareLinks, setShareLinks] = useState<Array<{ id: string; createdAt: string; expiresAt: string | null; lastViewedAt: string | null; hasPassword?: boolean; allowComments?: boolean }>>([]);
   const [shareUrl, setShareUrl] = useState('');
+  const [shareExpiryDays, setShareExpiryDays] = useState(30);
+  const [sharePassword, setSharePassword] = useState('');
+  const [shareAllowComments, setShareAllowComments] = useState(true);
+  const [commentAnchor, setCommentAnchor] = useState<{ from: number; to: number; quote: string } | null>(null);
   const [findQuery, setFindQuery] = useState('');
   const [replaceQuery, setReplaceQuery] = useState('');
   const [findMessage, setFindMessage] = useState('');
@@ -267,14 +273,28 @@ export default function DocumentTools({
   const createShareLink = async () => {
     try {
       setStatusMessage('Creando enlace público…');
-      const result = await apiRequest<{ id: string; token: string; url: string; createdAt: string; expiresAt: string | null }>(
+      const result = await apiRequest<{ id: string; token: string; url: string; createdAt: string; expiresAt: string | null; hasPassword: boolean; allowComments: boolean }>(
         `/api/v1/documents/${documentId}/share-links/`,
-        { method: 'POST', body: JSON.stringify({ expires_in_days: 30 }) },
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            expires_in_days: shareExpiryDays,
+            ...(sharePassword.trim() ? { password: sharePassword } : {}),
+            allow_comments: shareAllowComments,
+          }),
+        },
       );
       const absoluteUrl = `${window.location.origin}${result.url}`;
       setShareUrl(absoluteUrl);
-      setShareLinks([{ id: result.id, createdAt: result.createdAt, expiresAt: result.expiresAt, lastViewedAt: null }]);
-      setStatusMessage('Enlace público creado. Cualquiera con el enlace puede leer el documento.', 'success');
+      setSharePassword('');
+      setShareLinks([{ id: result.id, createdAt: result.createdAt, expiresAt: result.expiresAt, lastViewedAt: null, hasPassword: result.hasPassword, allowComments: result.allowComments }]);
+      trackEvent('share_created', { kind: 'document' });
+      setStatusMessage(
+        result.hasPassword
+          ? 'Enlace público protegido creado. Comparte el enlace y la contraseña por separado.'
+          : 'Enlace público creado. Cualquiera con el enlace puede leer el documento.',
+        'success',
+      );
     } catch (error) {
       setStatusMessage(error instanceof Error ? error.message : 'No se pudo crear el enlace público.');
     }
@@ -339,14 +359,26 @@ export default function DocumentTools({
     };
   }, [documentId, commentsRevision, setStatusMessage]);
 
+  const captureSelectionAnchor = () => {
+    if (!editor) return;
+    const { from, to } = editor.state.selection;
+    const quote = editor.state.doc.textBetween(from, to, ' ').replace(/\s+/g, ' ').trim();
+    if (!quote) {
+      setStatusMessage('Selecciona texto en el documento para anclar el comentario.');
+      return;
+    }
+    setCommentAnchor({ from, to, quote: quote.slice(0, 300) });
+  };
+
   const createThread = async () => {
     try {
       const thread = await apiRequest<CommentThread>(
         `/api/v1/documents/${documentId}/comments/`,
-        { method: 'POST', body: JSON.stringify({ body: newComment }) },
+        { method: 'POST', body: JSON.stringify({ body: newComment, ...(commentAnchor ? { anchor: commentAnchor } : {}) }) },
       );
       setThreads((current) => [thread, ...current]);
       setNewComment('');
+      setCommentAnchor(null);
       setStatusMessage('Comentario agregado.');
     } catch (error) {
       setStatusMessage(error instanceof Error ? error.message : 'No se pudo agregar el comentario.');
@@ -787,10 +819,46 @@ export default function DocumentTools({
           <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4 sm:col-span-2">
             <h3 className="text-sm font-semibold">Enlace público de solo lectura</h3>
             <p className="mt-2 text-sm text-slate-400">
-              Cualquier persona con el enlace puede ver este documento sin iniciar sesión. Vence a los 30 días y podés revocarlo cuando quieras.
+              Cualquier persona con el enlace puede ver este documento sin iniciar sesión. Puedes elegir vencimiento, protegerlo con contraseña y decidir si acepta comentarios públicos.
             </p>
             {role === 'owner' || role === 'editor' ? (
               <div className="mt-3 space-y-3">
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <label className="block text-xs text-slate-400">
+                    Vencimiento
+                    <select
+                      aria-label="Vencimiento del enlace público"
+                      value={shareExpiryDays}
+                      onChange={(event) => setShareExpiryDays(Number(event.target.value))}
+                      className="input-base mt-1 py-1.5 text-sm"
+                    >
+                      <option value={7}>7 días</option>
+                      <option value={30}>30 días</option>
+                      <option value={90}>90 días</option>
+                      <option value={0}>Sin vencimiento</option>
+                    </select>
+                  </label>
+                  <label className="block text-xs text-slate-400">
+                    Contraseña (opcional)
+                    <input
+                      aria-label="Contraseña del enlace público"
+                      type="password"
+                      value={sharePassword}
+                      onChange={(event) => setSharePassword(event.target.value)}
+                      autoComplete="new-password"
+                      placeholder="Mín. 4 caracteres"
+                      className="input-base mt-1 py-1.5 text-sm"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 self-end text-xs text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={shareAllowComments}
+                      onChange={(event) => setShareAllowComments(event.target.checked)}
+                    />
+                    Permitir comentarios públicos
+                  </label>
+                </div>
                 {shareUrl ? (
                   <div className="flex flex-wrap gap-2">
                     <input
@@ -952,21 +1020,38 @@ export default function DocumentTools({
       <section className={(tab === 'comments' || layout === 'comments') ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Comentarios</h2>
         {canComment ? (
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <textarea
-              aria-label="Nuevo comentario"
-              value={newComment}
-              onChange={(event) => setNewComment(event.target.value)}
-              className="min-h-20 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
-            />
-            <button
-              type="button"
-              disabled={!newComment.trim()}
-              onClick={() => void createThread()}
-              className="h-fit btn-primary btn-sm disabled:opacity-45"
-            >
-              Comentar
-            </button>
+          <div className="mt-4 space-y-2">
+            {commentAnchor ? (
+              <div className="flex items-start justify-between gap-2 rounded-lg border border-[var(--app-accent)]/50 bg-[color-mix(in_srgb,var(--app-accent)_10%,transparent)] px-3 py-2 text-xs text-slate-200">
+                <span className="min-w-0">Comentario anclado a: «{commentAnchor.quote}»</span>
+                <button type="button" className="shrink-0 text-slate-400" onClick={() => setCommentAnchor(null)}>Quitar anclaje</button>
+              </div>
+            ) : null}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <textarea
+                aria-label="Nuevo comentario"
+                value={newComment}
+                onChange={(event) => setNewComment(event.target.value)}
+                placeholder="Escribe un comentario. Menciona con @correo para notificar."
+                className="min-h-20 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+              />
+              <div className="flex h-fit flex-col gap-2">
+                <button
+                  type="button"
+                  disabled={!newComment.trim()}
+                  onClick={() => void createThread()}
+                  className="btn-primary btn-sm disabled:opacity-45"
+                >
+                  Comentar
+                </button>
+                {editor ? (
+                  <button type="button" onClick={captureSelectionAnchor} className="btn-secondary btn-sm">
+                    Anclar a selección
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            <p className="text-xs text-slate-500">Menciona a alguien con @correo para enviarle una notificación.</p>
           </div>
         ) : (
           <p className="mt-3 text-sm text-slate-400">Tu rol permite leer, pero no comentar.</p>
@@ -974,6 +1059,26 @@ export default function DocumentTools({
         <div className="mt-5 space-y-4">
           {threads.map((thread) => (
             <article key={thread.id} className="rounded-xl border border-slate-800 p-4">
+              {thread.anchor?.quote ? (
+                <button
+                  type="button"
+                  className="mb-2 block w-full border-l-2 border-[var(--app-accent)] pl-2 text-left text-xs italic text-slate-400 hover:text-slate-200"
+                  onClick={() => {
+                    if (editor && typeof thread.anchor?.from === 'number' && typeof thread.anchor?.to === 'number') {
+                      try {
+                        const max = editor.state.doc.content.size;
+                        const from = Math.min(Math.max(0, thread.anchor.from), max);
+                        const to = Math.min(Math.max(from, thread.anchor.to), max);
+                        editor.chain().focus().setTextSelection({ from, to }).run();
+                      } catch {
+                        setStatusMessage('La selección original ya no está disponible en el documento.');
+                      }
+                    }
+                  }}
+                >
+                  «{thread.anchor.quote}»
+                </button>
+              ) : null}
               <div className="mb-3 flex items-center justify-between">
                 <span className="text-xs text-slate-400">
                   {thread.is_resolved ? 'Resuelto' : 'Abierto'}

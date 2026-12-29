@@ -310,6 +310,8 @@ class DocumentShareLink(models.Model):
         blank=True,
         related_name="created_share_links",
     )
+    password_hash = models.CharField(max_length=128, blank=True, default="")
+    allow_comments = models.BooleanField(default=True)
     expires_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
     last_viewed_at = models.DateTimeField(null=True, blank=True)
@@ -326,3 +328,50 @@ class DocumentShareLink(models.Model):
         import hashlib
 
         return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+class CollectionShareLink(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    collection = models.ForeignKey(
+        Collection,
+        on_delete=models.CASCADE,
+        related_name="share_links",
+    )
+    token_hash = models.CharField(max_length=64, unique=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_collection_share_links",
+    )
+    expires_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["collection", "revoked_at"], name="collection_share_active_idx"),
+        ]
+
+    @staticmethod
+    def hash_token(token: str) -> str:
+        import hashlib
+
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+class PublicShareComment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    share_link = models.ForeignKey(
+        DocumentShareLink,
+        on_delete=models.CASCADE,
+        related_name="public_comments",
+    )
+    author_name = models.CharField(max_length=80)
+    body = models.TextField(max_length=4000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]

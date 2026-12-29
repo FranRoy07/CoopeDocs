@@ -12,6 +12,7 @@ import {
   createGuestDocument,
   listGuestDocuments,
   removeGuestDocument,
+  takeGuestPendingHtml,
   updateGuestDocument,
   type GuestDocumentIndex,
 } from '../../lib/guestDocuments';
@@ -32,8 +33,11 @@ import { useToast } from '../../components/ToastProvider';
 import EditorToolbar from '../../components/EditorToolbar';
 import { compressImageFile } from '../../lib/image';
 import { extractXmlText } from '../../lib/importGuestDocuments';
+import { useI18n } from '../../lib/i18n';
+import { trackEvent } from '../../lib/analytics';
 
 interface DocumentEditorProps {
+  documentId: string;
   title: string;
   templateKey?: string;
   onTitleChange: (title: string) => void;
@@ -42,6 +46,7 @@ interface DocumentEditorProps {
 }
 
 function DocumentEditor({
+  documentId,
   title,
   templateKey,
   synced,
@@ -51,6 +56,7 @@ function DocumentEditor({
 }: DocumentEditorProps & { synced: boolean }) {
   const titleText = useMemo(() => ydoc.getText('title'), [ydoc]);
   const seededRef = useRef(false);
+  const pendingCheckedRef = useRef(false);
   const [moreToolsOpen, setMoreToolsOpen] = useState(false);
   const { showToast } = useToast();
 
@@ -91,7 +97,23 @@ function DocumentEditor({
       }),
     ],
     immediatelyRender: false,
+    editorProps: {
+      attributes: {
+        'aria-label': 'Contenido del documento',
+        'aria-multiline': 'true',
+      },
+    },
   });
+
+  useEffect(() => {
+    if (!editor || !synced || pendingCheckedRef.current) return;
+    pendingCheckedRef.current = true;
+    const pendingHtml = takeGuestPendingHtml(documentId);
+    if (pendingHtml) {
+      seededRef.current = true;
+      editor.commands.setContent(pendingHtml);
+    }
+  }, [documentId, editor, synced]);
 
   useEffect(() => {
     if (!editor || !synced || seededRef.current) return;
@@ -280,6 +302,11 @@ export default function GuestEditor({
   const [synced, setSynced] = useState(false);
   const [title, setTitle] = useState(document.title);
   const mountedRef = useRef(false);
+  const { t } = useI18n();
+
+  useEffect(() => {
+    trackEvent('guest_editor_used', { template: document.templateKey ?? 'free' });
+  }, [document.templateKey]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -390,42 +417,43 @@ export default function GuestEditor({
   return (
     <AppShell
       onHome={onHome}
-      subtitle="Editor invitado"
-      badge="Modo invitado"
+      subtitle={t('guest.editorSubtitle')}
+      badge={t('guest.mode')}
       actions={(
         <>
           <span role="status" aria-live="polite" className="text-xs text-slate-400 sm:text-right">
-            {synced ? 'Guardado en este dispositivo' : 'Cargando documento local…'}
+            {synced ? t('guest.savedLocal') : t('guest.loadingLocal')}
           </span>
-          <button type="button" onClick={onClose} className="btn-ghost btn-sm">Volver</button>
-          <button type="button" onClick={onDocuments} className="btn-secondary btn-sm">Mis documentos</button>
-          <button type="button" onClick={onLogin} className="btn-secondary btn-sm">Iniciar sesión</button>
-          <button type="button" onClick={onCreateAccount} className="btn-primary btn-sm">Crear cuenta</button>
+          <button type="button" onClick={onClose} className="btn-ghost btn-sm">{t('guest.back')}</button>
+          <button type="button" onClick={onDocuments} className="btn-secondary btn-sm">{t('guest.myDocs')}</button>
+          <button type="button" onClick={onLogin} className="btn-secondary btn-sm">{t('guest.login')}</button>
+          <button type="button" onClick={onCreateAccount} className="btn-primary btn-sm">{t('guest.register')}</button>
         </>
       )}
     >
-      <OnboardingTip id="guest-editor" title="Tu documento se guarda solo en este navegador">
-        <p>Puedes crear una cuenta cuando quieras para guardarlo en la nube, exportarlo y colaborar. Tus documentos locales se pueden importar después.</p>
+      <OnboardingTip id="guest-editor" title={t('guest.editorTipTitle')}>
+        <p>{t('guest.editorTipBody')}</p>
       </OnboardingTip>
       <div className="no-print mt-4 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-300">
         <div>
-          <p>¿Quieres guardar en la nube, exportar o compartir?</p>
+          <p>{t('guest.saveCloudLead')}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-slate-400">Descargar local:</span>
-            <button type="button" className="btn-ghost btn-xs" onClick={() => exportLocalDocument('md')}>Exportar .md</button>
-            <button type="button" className="btn-ghost btn-xs" onClick={() => exportLocalDocument('html')}>Exportar .html</button>
-            <button type="button" className="btn-ghost btn-xs" onClick={() => exportLocalDocument('json')}>Exportar .json</button>
+            <span className="text-xs text-slate-400">{t('guest.downloadLocal')}</span>
+            <button type="button" className="btn-ghost btn-xs" onClick={() => exportLocalDocument('md')}>{t('guest.exportMd')}</button>
+            <button type="button" className="btn-ghost btn-xs" onClick={() => exportLocalDocument('html')}>{t('guest.exportHtml')}</button>
+            <button type="button" className="btn-ghost btn-xs" onClick={() => exportLocalDocument('json')}>{t('guest.exportJson')}</button>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn-primary btn-sm" onClick={onCreateAccount}>Crear cuenta y guardar</button>
-          <button type="button" className="btn-secondary btn-sm" onClick={onLogin}>Ya tengo cuenta</button>
+          <button type="button" className="btn-primary btn-sm" onClick={onCreateAccount}>{t('guest.createAccountSave')}</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={onLogin}>{t('guest.haveAccount')}</button>
         </div>
       </div>
       <div className="document-print-area mt-4">
         {synced ? (
           <>
             <DocumentEditor
+              documentId={document.id}
               title={title}
               templateKey={document.templateKey}
               synced={synced}
@@ -451,7 +479,7 @@ export default function GuestEditor({
           </>
         ) : (
           <div className="rounded-2xl border border-slate-800 p-8 text-slate-400">
-            Cargando documento local…
+            {t('guest.loadingLocal')}
           </div>
         )}
       </div>
@@ -476,11 +504,14 @@ export function GuestWorkspace({
   const [selectedTemplate, setSelectedTemplate] = useState(initialTemplate);
   const [pendingDelete, setPendingDelete] = useState<GuestDocumentIndex | null>(null);
   const { showToast } = useToast();
+  const { t } = useI18n();
 
   const createDocument = (templateKey = selectedTemplate) => {
     const card = TEMPLATE_CARDS.find((item) => item.key === templateKey);
     const document = createGuestDocument(card?.sampleTitle ?? 'Documento sin título', templateKey);
     recordRecentTemplate(templateKey);
+    trackEvent('template_selected', { template: templateKey, source: 'guest_workspace' });
+    trackEvent('guest_doc_created', { template: templateKey, source: 'guest_workspace' });
     setDocuments(listGuestDocuments());
     onOpen(document);
   };
@@ -495,38 +526,38 @@ export function GuestWorkspace({
   return (
     <AppShell
       onHome={onClose}
-      subtitle="Sin cuenta"
-      badge="Modo invitado"
+      subtitle={t('guest.workspaceSubtitle')}
+      badge={t('guest.mode')}
       actions={(
         <>
-          <button type="button" onClick={onClose} className="btn-ghost btn-sm">Inicio</button>
-          <button type="button" onClick={onLogin} className="btn-secondary btn-sm">Iniciar sesión</button>
-          <button type="button" onClick={onCreateAccount} className="btn-primary btn-sm">Crear cuenta</button>
+          <button type="button" onClick={onClose} className="btn-ghost btn-sm">{t('guest.home')}</button>
+          <button type="button" onClick={onLogin} className="btn-secondary btn-sm">{t('guest.login')}</button>
+          <button type="button" onClick={onCreateAccount} className="btn-primary btn-sm">{t('guest.register')}</button>
         </>
       )}
     >
       <div className="space-y-6">
-        <OnboardingTip id="guest-workspace" title="Trabaja sin cuenta y decide después">
-          <p>Lo que crees aquí se guarda solo en este navegador. Si quieres continuar en otro dispositivo, exportar o compartir, crea una cuenta e importa tus documentos.</p>
+        <OnboardingTip id="guest-workspace" title={t('guest.workspaceTipTitle')}>
+          <p>{t('guest.workspaceTipBody')}</p>
         </OnboardingTip>
 
         <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b7cbbd]">Modo invitado</p>
-              <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">¿Para qué es tu documento?</h1>
-              <p className="mt-2 text-sm text-slate-400">Elige una plantilla o empieza en blanco. Se guarda solo en este navegador.</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b7cbbd]">{t('guest.mode')}</p>
+              <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">{t('guest.workspaceTitle')}</h1>
+              <p className="mt-2 text-sm text-slate-400">{t('guest.workspaceLead')}</p>
             </div>
-            <button type="button" onClick={() => createDocument('free')} className="btn-primary self-start">Empezar en blanco</button>
+            <button type="button" onClick={() => createDocument('free')} className="btn-primary self-start">{t('guest.startBlank')}</button>
           </div>
           <p className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
-            Estos documentos viven solo en este navegador. Si borras los datos del navegador, se perderán.
+            {t('guest.localWarning')}
           </p>
         </section>
 
         <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
-          <h2 className="text-lg font-semibold">Plantillas</h2>
-          <p className="mt-1 text-sm text-slate-400">Elige un punto de partida. La plantilla abre con su estructura lista para completar.</p>
+          <h2 className="text-lg font-semibold">{t('guest.templates')}</h2>
+          <p className="mt-1 text-sm text-slate-400">{t('guest.templatesLead')}</p>
           <div className="mt-4">
             <TemplateGallery onSelect={(key) => { setSelectedTemplate(key); createDocument(key); }} />
           </div>
@@ -535,14 +566,14 @@ export function GuestWorkspace({
         <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold">Mis documentos locales</h2>
-              <p className="mt-1 text-sm text-slate-400">Documentos guardados en este navegador.</p>
+              <h2 className="text-lg font-semibold">{t('guest.myLocalDocs')}</h2>
+              <p className="mt-1 text-sm text-slate-400">{t('guest.myLocalDocsLead')}</p>
             </div>
-            <span className="text-xs text-slate-400">{documents.length} documento(s)</span>
+            <span className="text-xs text-slate-400">{t('guest.docsCount', { count: documents.length })}</span>
           </div>
           {documents.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-slate-800 p-6 text-slate-400">
-              <p className="font-medium text-slate-200">Todavía no tienes documentos locales.</p>
+              <p className="font-medium text-slate-200">{t('guest.noDocsTitle')}</p>
               <p className="mt-2 text-sm">Elige una plantilla arriba para crear el primero, o usa “En blanco”.</p>
             </div>
           ) : (
@@ -552,7 +583,7 @@ export function GuestWorkspace({
                   <button type="button" onClick={() => onOpen(document)} className="block w-full text-left">
                     <h3 className="font-semibold">{document.title}</h3>
                     <p className="mt-2 text-xs text-slate-400">
-                      Solo local <span aria-hidden="true">·</span> {new Date(document.updatedAt).toLocaleString()}
+                      {t('guest.onlyLocal')} <span aria-hidden="true">·</span> {new Date(document.updatedAt).toLocaleString()}
                     </p>
                   </button>
                   <button
@@ -560,7 +591,7 @@ export function GuestWorkspace({
                     onClick={() => setPendingDelete(document)}
                     className="mt-3 text-xs text-rose-300"
                   >
-                    Eliminar
+                    {t('guest.delete')}
                   </button>
                 </article>
               ))}
@@ -574,8 +605,8 @@ export function GuestWorkspace({
             <p className="mt-1 text-sm text-slate-400">Crea una cuenta y te ayudamos a importar tus documentos locales.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-primary btn-sm" onClick={onCreateAccount}>Crear cuenta</button>
-            <button type="button" className="btn-secondary btn-sm" onClick={onLogin}>Iniciar sesión</button>
+            <button type="button" className="btn-primary btn-sm" onClick={onCreateAccount}>{t('guest.register')}</button>
+            <button type="button" className="btn-secondary btn-sm" onClick={onLogin}>{t('guest.login')}</button>
           </div>
         </section>
       </div>

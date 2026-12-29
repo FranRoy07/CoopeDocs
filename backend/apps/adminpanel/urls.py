@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.adminpanel.views import (
+    AdminAnalyticsView,
     AdminConfigView,
     AdminHealthView,
     AdminLogsView,
@@ -14,4 +15,5 @@ urlpatterns = [
     path("logs/", AdminLogsView.as_view(), name="admin-logs"),
     path("config/", AdminConfigView.as_view(), name="admin-config"),
     path("health/", AdminHealthView.as_view(), name="admin-health"),
+    path("analytics/", AdminAnalyticsView.as_view(), name="admin-analytics"),
 ]

@@ -71,3 +71,12 @@ def create_workspace_with_owner(*, owner, name: str) -> Workspace:
             },
         )
         return workspace
+
+
+def delete_workspace(workspace: Workspace) -> None:
+    """Elimina un workspace y sus documentos respetando las FK PROTECT de colecciones."""
+    from apps.documents.models import Document
+
+    with transaction.atomic():
+        Document.objects.filter(workspace_id=workspace.pk).delete()
+        workspace.delete()

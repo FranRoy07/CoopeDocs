@@ -259,7 +259,7 @@ export default function RegisterImport({
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 <li>Tener al menos 8 caracteres.</li>
                 <li>No ser demasiado común ni solo números (por ejemplo, “12345678” no se acepta).</li>
-                <li>No parecerse a tu nombre ni a tu correo: si te llamas Raúl, no uses “Raul” ni “raulcito”.</li>
+                <li>No parecerse a tu nombre ni a tu correo.</li>
                 <li>Mezclar mayúsculas, minúsculas, números o símbolos.</li>
               </ul>
             </div>

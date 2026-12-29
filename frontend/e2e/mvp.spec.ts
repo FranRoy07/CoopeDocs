@@ -179,15 +179,14 @@ test('nuevo flujo UX: registro directo, panel agrupado y secciones', async ({ pa
   await page.getByRole('button', { name: /Ver todas las plantillas/ }).click();
   await page.getByRole('button', { name: /Presupuesto/ }).first().click();
   await expect(page).toHaveURL(/\/app\/doc\//);
-  await expect(page.getByRole('heading', { name: 'Editar', exact: true })).toBeVisible();
   await expect(page.getByText('Datos de la plantilla')).toBeVisible();
   await page.getByLabel('Moneda').fill('ARS');
   await expect(page.getByLabel('Moneda')).toHaveValue('ARS');
-  await expect(page.getByRole('tab', { name: 'Ajustes' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Editar' }).click();
+  await expect(page.getByRole('heading', { name: 'Editar', exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Archivo' }).click();
   await page.getByRole('button', { name: 'Guardar como plantilla' }).click();
   await expect(page.getByText(/guardada en Mis plantillas/)).toBeVisible();
-  await page.getByRole('button', { name: /Más/ }).click();
   await page.getByRole('tab', { name: 'Ajustes' }).click();
   await expect(page.getByRole('heading', { name: 'Ajustes', exact: true })).toBeVisible();
 
@@ -277,8 +276,9 @@ test('invitado puede exportar su documento local', async ({ page }) => {
   await page.getByLabel('Título del documento').fill('Mi documento local');
   await page.locator('.ProseMirror').click();
   await page.keyboard.type('Contenido local exportable');
+  await page.getByRole('button', { name: 'Exportar', exact: true }).click();
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exportar .md' }).click();
+  await page.getByRole('menuitem', { name: 'Exportar .md' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.md$/);
 });

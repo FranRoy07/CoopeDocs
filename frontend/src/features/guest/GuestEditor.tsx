@@ -31,6 +31,12 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import OnboardingTip from '../../components/OnboardingTip';
 import { useToast } from '../../components/ToastProvider';
 import EditorToolbar from '../../components/EditorToolbar';
+import DocPaper from '../../components/DocPaper';
+import { FontSize } from '../../lib/fontSize';
+import { ArrowLeft, ChevronDown, DownloadIcon, ImageIcon, MinusIcon, PlusIcon } from '../../components/EditorIcons';
+import { BrandMark } from '../../components/Avatar';
+import ThemePicker from '../theme/ThemePicker';
+import LanguagePicker from '../../components/LanguagePicker';
 import { compressImageFile } from '../../lib/image';
 import { extractXmlText } from '../../lib/importGuestDocuments';
 import { useI18n } from '../../lib/i18n';
@@ -57,7 +63,6 @@ function DocumentEditor({
   const titleText = useMemo(() => ydoc.getText('title'), [ydoc]);
   const seededRef = useRef(false);
   const pendingCheckedRef = useRef(false);
-  const [moreToolsOpen, setMoreToolsOpen] = useState(false);
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -91,6 +96,7 @@ function DocumentEditor({
       Placeholder.configure({
         placeholder: 'Escribe aquí...',
       }),
+      FontSize,
       Collaboration.configure({
         document: ydoc,
         field: 'body',
@@ -238,43 +244,41 @@ function DocumentEditor({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="no-print space-y-2">
+    <div className="guest-document-editor">
+      <div className="doc-toolbar-sticky no-print">
         <EditorToolbar editor={editor} toolbarLabel="Herramientas del documento" />
-        <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
-          <button type="button" className="btn-secondary btn-sm" onClick={() => void insertImageFile()}>Insertar imagen local</button>
-          <button
-            type="button"
-            className="btn-ghost btn-sm"
-            aria-expanded={moreToolsOpen}
-            aria-controls="guest-more-tools"
-            onClick={() => setMoreToolsOpen((value) => !value)}
-          >
-            Más herramientas {moreToolsOpen ? '▾' : '▸'}
+        <div className="doc-toolbar-extra">
+          <button type="button" className="toolbar-btn" onClick={() => void insertImageFile()} title="Insertar imagen local">
+            <ImageIcon size={14} />
+            <span>Insertar imagen</span>
+          </button>
+          <span className="toolbar-sep" aria-hidden="true" />
+          <button type="button" className="toolbar-btn" onClick={shrinkSelectedImage} title="Selecciona una imagen y achícala" aria-label="Achicar imagen">
+            <MinusIcon />
+          </button>
+          <button type="button" className="toolbar-btn" onClick={enlargeSelectedImage} title="Selecciona una imagen y agrándala" aria-label="Agrandar imagen">
+            <PlusIcon />
+          </button>
+          <button type="button" className="toolbar-btn" onClick={resetSelectedImageSize} title="Selecciona una imagen para restaurar su tamaño">
+            Tamaño original
           </button>
         </div>
-        {moreToolsOpen ? (
-          <div id="guest-more-tools" className="flex flex-wrap gap-2 rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
-            <button type="button" className="btn-ghost btn-sm" onClick={shrinkSelectedImage} title="Selecciona una imagen y achícala">Achicar imagen</button>
-            <button type="button" className="btn-ghost btn-sm" onClick={enlargeSelectedImage} title="Selecciona una imagen y agrándala">Agrandar imagen</button>
-            <button type="button" className="btn-ghost btn-sm" onClick={resetSelectedImageSize} title="Selecciona una imagen para restaurar su tamaño">Tamaño original</button>
-          </div>
-        ) : null}
       </div>
-      <input
-        aria-label="Título del documento"
-        value={title}
-        onChange={(event) => onTitleChange(event.target.value)}
-        className="w-full border-0 bg-transparent text-3xl font-semibold outline-none sm:text-4xl"
-      />
-      <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/60">
+      <DocPaper editor={editor} className="doc-paper-main guest-doc-paper">
+        <input
+          aria-label="Título del documento"
+          value={title}
+          onChange={(event) => onTitleChange(event.target.value)}
+          className="doc-doc-title-input"
+          placeholder="Documento sin título"
+        />
         <EditorContent
           editor={editor}
-          className="min-h-[420px] px-6 py-5 text-slate-100 [&_.tiptap]:min-h-[380px] [&_.tiptap]:outline-none [&_.tiptap_img]:max-w-full [&_.tiptap_img]:rounded-lg [&_.tiptap_img.ProseMirror-selectednode]:ring-2 [&_.tiptap_img.ProseMirror-selectednode]:ring-[var(--app-accent)] [&_.tiptap_p.is-editor-empty:first-child::before]:pointer-events-none [&_.tiptap_p.is-editor-empty:first-child::before]:float-left [&_.tiptap_p.is-editor-empty:first-child::before]:h-0 [&_.tiptap_p.is-editor-empty:first-child::before]:text-slate-400 [&_.tiptap_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]"
+          className="doc-paper-editor doc-guest-editor [&_.tiptap_img]:max-w-full [&_.tiptap_img]:rounded-lg [&_.tiptap_img.ProseMirror-selectednode]:ring-2 [&_.tiptap_img.ProseMirror-selectednode]:ring-[var(--app-accent)] [&_.tiptap_p.is-editor-empty:first-child::before]:pointer-events-none [&_.tiptap_p.is-editor-empty:first-child::before]:float-left [&_.tiptap_p.is-editor-empty:first-child::before]:h-0 [&_.tiptap_p.is-editor-empty:first-child::before]:text-slate-400 [&_.tiptap_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]"
         />
-      </div>
-      <p className="no-print text-xs text-slate-400">
-        Modo invitado: puedes editar e insertar imágenes locales. Selecciona una imagen para achicarla o agrandarla desde “Más herramientas” o arrastrando el control.
+      </DocPaper>
+      <p className="no-print doc-guest-hint">
+        Modo invitado: se guarda en este navegador. Puedes insertar imágenes locales y ajustar su tamaño con la barra de herramientas.
       </p>
     </div>
   );
@@ -283,7 +287,6 @@ function DocumentEditor({
 export default function GuestEditor({
   document,
   onClose,
-  onHome,
   onCreateAccount,
   onLogin,
   onDocuments,
@@ -303,6 +306,24 @@ export default function GuestEditor({
   const [title, setTitle] = useState(document.title);
   const mountedRef = useRef(false);
   const { t } = useI18n();
+  const [exportOpen, setExportOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onDown = (event: MouseEvent) => {
+      if (!exportMenuRef.current?.contains(event.target as Node)) setExportOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExportOpen(false);
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [exportOpen]);
 
   useEffect(() => {
     trackEvent('guest_editor_used', { template: document.templateKey ?? 'free' });
@@ -415,43 +436,66 @@ export default function GuestEditor({
   );
 
   return (
-    <AppShell
-      onHome={onHome}
-      subtitle={t('guest.editorSubtitle')}
-      badge={t('guest.mode')}
-      actions={(
-        <>
-          <span role="status" aria-live="polite" className="text-xs text-slate-400 sm:text-right">
-            {synced ? t('guest.savedLocal') : t('guest.loadingLocal')}
+    <div className="doc-shell guest-shell min-h-screen">
+      <a className="skip-link" href="#main-content">{t('app.skip')}</a>
+      <header className="doc-topbar no-print">
+        <div className="doc-topbar-left">
+          <button type="button" onClick={onClose} className="doc-icon-btn" aria-label={t('guest.back')} title={t('guest.back')}>
+            <ArrowLeft />
+            <span className="hidden sm:inline">{t('guest.back')}</span>
+          </button>
+          <BrandMark size={26} />
+          <span className="doc-badge">{t('guest.mode')}</span>
+          <span className="hidden md:block">
+            <span role="status" aria-live="polite" className="doc-status">
+              <span className="doc-status-dot" aria-hidden="true" />
+              {synced ? t('guest.savedLocal') : t('guest.loadingLocal')}
+            </span>
           </span>
-          <button type="button" onClick={onClose} className="btn-ghost btn-sm">{t('guest.back')}</button>
-          <button type="button" onClick={onDocuments} className="btn-secondary btn-sm">{t('guest.myDocs')}</button>
-          <button type="button" onClick={onLogin} className="btn-secondary btn-sm">{t('guest.login')}</button>
-          <button type="button" onClick={onCreateAccount} className="btn-primary btn-sm">{t('guest.register')}</button>
-        </>
-      )}
-    >
-      <OnboardingTip id="guest-editor" title={t('guest.editorTipTitle')}>
-        <p>{t('guest.editorTipBody')}</p>
-      </OnboardingTip>
-      <div className="no-print mt-4 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-300">
-        <div>
-          <p>{t('guest.saveCloudLead')}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-slate-400">{t('guest.downloadLocal')}</span>
-            <button type="button" className="btn-ghost btn-xs" onClick={() => exportLocalDocument('md')}>{t('guest.exportMd')}</button>
-            <button type="button" className="btn-ghost btn-xs" onClick={() => exportLocalDocument('html')}>{t('guest.exportHtml')}</button>
-            <button type="button" className="btn-ghost btn-xs" onClick={() => exportLocalDocument('json')}>{t('guest.exportJson')}</button>
+        </div>
+        <div className="doc-topbar-right">
+          <span className="hidden sm:inline-flex"><LanguagePicker /></span>
+          <ThemePicker />
+          <div className="relative" ref={exportMenuRef}>
+            <button
+              type="button"
+              className="btn-ghost btn-xs"
+              aria-expanded={exportOpen}
+              aria-haspopup="menu"
+              aria-label="Exportar"
+              title="Exportar"
+              onClick={() => setExportOpen((value) => !value)}
+            >
+              <DownloadIcon size={14} />
+              <span className="hidden sm:inline">Exportar</span>
+              <ChevronDown size={12} />
+            </button>
+            {exportOpen ? (
+              <div className="doc-menu-panel" role="menu" aria-label="Exportar documento">
+                <button type="button" role="menuitem" className="doc-menu-item" onClick={() => { exportLocalDocument('md'); setExportOpen(false); }}>
+                  {t('guest.exportMd')}
+                </button>
+                <button type="button" role="menuitem" className="doc-menu-item" onClick={() => { exportLocalDocument('html'); setExportOpen(false); }}>
+                  {t('guest.exportHtml')}
+                </button>
+                <button type="button" role="menuitem" className="doc-menu-item" onClick={() => { exportLocalDocument('json'); setExportOpen(false); }}>
+                  {t('guest.exportJson')}
+                </button>
+              </div>
+            ) : null}
           </div>
+          <span className="hidden sm:inline-flex">
+            <button type="button" onClick={onDocuments} className="btn-ghost btn-xs">{t('guest.myDocs')}</button>
+          </span>
+          <span className="hidden sm:inline-flex">
+            <button type="button" onClick={onLogin} className="btn-ghost btn-xs">{t('guest.login')}</button>
+          </span>
+          <button type="button" onClick={onCreateAccount} className="btn-primary btn-xs">{t('guest.register')}</button>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn-primary btn-sm" onClick={onCreateAccount}>{t('guest.createAccountSave')}</button>
-          <button type="button" className="btn-secondary btn-sm" onClick={onLogin}>{t('guest.haveAccount')}</button>
-        </div>
-      </div>
-      <div className="document-print-area mt-4">
+      </header>
+      <main id="main-content" tabIndex={-1} className="doc-main guest-main">
         {synced ? (
-          <>
+          <div className="document-print-area doc-print-area">
             <DocumentEditor
               documentId={document.id}
               title={title}
@@ -461,29 +505,31 @@ export default function GuestEditor({
               onTitleObserved={handleTitleObserved}
               ydoc={ydoc}
             />
-            {showTemplateFields ? (
-              <div className="mt-6">
-                <TemplateFields ydoc={ydoc} templateKey={document.templateKey ?? 'free'} readOnly={false} />
+            {showTemplateFields || showRecipeFields || showWikiFields ? (
+              <div className="doc-fields">
+                {showTemplateFields ? (
+                  <TemplateFields ydoc={ydoc} templateKey={document.templateKey ?? 'free'} readOnly={false} />
+                ) : null}
+                {showRecipeFields ? (
+                  <div className={showTemplateFields ? 'mt-6' : ''}>
+                    <RecipeFields ydoc={ydoc} readOnly={false} />
+                  </div>
+                ) : null}
+                {showWikiFields ? (
+                  <div className={showTemplateFields || showRecipeFields ? 'mt-6' : ''}>
+                    <WikiFields ydoc={ydoc} readOnly={false} />
+                  </div>
+                ) : null}
               </div>
             ) : null}
-            {showRecipeFields ? (
-              <div className="mt-6">
-                <RecipeFields ydoc={ydoc} readOnly={false} />
-              </div>
-            ) : null}
-            {showWikiFields ? (
-              <div className="mt-6">
-                <WikiFields ydoc={ydoc} readOnly={false} />
-              </div>
-            ) : null}
-          </>
+          </div>
         ) : (
-          <div className="rounded-2xl border border-slate-800 p-8 text-slate-400">
+          <div className="doc-paper-loading">
             {t('guest.loadingLocal')}
           </div>
         )}
-      </div>
-    </AppShell>
+      </main>
+    </div>
   );
 }
 

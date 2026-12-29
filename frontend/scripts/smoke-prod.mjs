@@ -154,6 +154,7 @@ try {
   console.log('OK sync bidireccional');
 
   log('comentario con mención y notificación');
+  await pageB.getByRole('tab', { name: 'Comentarios' }).click();
   await pageB.getByLabel('Nuevo comentario').fill(`Hola @${ownerEmail} revisá esto`);
   await pageB.getByRole('button', { name: 'Comentar', exact: true }).click();
   await pageB.getByText(`Hola @${ownerEmail} revisá esto`).waitFor({ timeout: 30000 });

@@ -85,6 +85,8 @@ async function apiRequest<T>(
 
 type ActivityItem = { id: string; verb: string; label?: string; actor?: { email?: string; name?: string } | null; created_at?: string; createdAt?: string; metadata?: Record<string, unknown> };
 
+export type DocumentToolsTab = 'comments' | 'history' | 'export' | 'edit' | 'view' | 'insert' | 'share' | 'relations' | 'activity' | 'help' | 'settings';
+
 export default function DocumentTools({
   documentId,
   currentUserId,
@@ -101,6 +103,11 @@ export default function DocumentTools({
   onOpenWorkspace,
   onSaveAsTemplate,
   layout = 'full',
+  initialTab,
+  activeTab,
+  onTabChange,
+  hideNav = false,
+  onClosePanel,
 }: {
   documentId: string;
   currentUserId: string;
@@ -117,6 +124,11 @@ export default function DocumentTools({
   onOpenWorkspace?: () => void;
   onSaveAsTemplate?: () => void;
   layout?: 'full' | 'panel' | 'comments';
+  initialTab?: DocumentToolsTab;
+  activeTab?: DocumentToolsTab;
+  onTabChange?: (tab: DocumentToolsTab) => void;
+  hideNav?: boolean;
+  onClosePanel?: () => void;
 }) {
   const [threads, setThreads] = useState<CommentThread[]>([]);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
@@ -131,7 +143,13 @@ export default function DocumentTools({
   const [members, setMembers] = useState<Array<{ id: string; name?: string; email?: string; role?: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'docx' | 'csv'>('md');
-  const [tab, setTab] = useState<'comments' | 'history' | 'export' | 'edit' | 'view' | 'insert' | 'share' | 'relations' | 'activity' | 'help' | 'settings'>(() => (layout === 'panel' ? 'edit' : 'comments'));
+  const [internalTab, setInternalTab] = useState<DocumentToolsTab>(() => initialTab ?? (layout === 'panel' ? 'edit' : 'comments'));
+  const tab = activeTab ?? internalTab;
+  const selectTab = (next: DocumentToolsTab) => {
+    if (onTabChange) onTabChange(next);
+    else setInternalTab(next);
+    setMoreOpen(false);
+  };
   const [moreOpen, setMoreOpen] = useState(false);
   const [pendingRestore, setPendingRestore] = useState<Snapshot | null>(null);
   const [shareLinks, setShareLinks] = useState<Array<{ id: string; createdAt: string; expiresAt: string | null; lastViewedAt: string | null; hasPassword?: boolean; allowComments?: boolean }>>([]);
@@ -566,10 +584,18 @@ export default function DocumentTools({
   const showComments = layout !== 'panel';
 
   return (
-    <div className="no-print mt-8 space-y-6">
+    <div className="doc-tools no-print space-y-4">
       {showPanel ? (<>
+      {!hideNav ? (
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Panel del documento</p>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Panel del documento</p>
+          {onClosePanel ? (
+            <button type="button" className="btn-ghost btn-xs" aria-label="Cerrar panel" onClick={onClosePanel}>
+              Cerrar
+            </button>
+          ) : null}
+        </div>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Panel del documento">
           {([
             ['export', 'Archivo'],
@@ -583,15 +609,15 @@ export default function DocumentTools({
               type="button"
               role="tab"
               aria-selected={tab === id}
-              onClick={() => { setTab(id as typeof tab); setMoreOpen(false); }}
-              className={`rounded-lg border px-3 py-2 text-sm transition ${tab === id ? 'border-[#6f8f77] bg-[#5f7f67]/15 text-[#d7e5da]' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+              onClick={() => selectTab(id as DocumentToolsTab)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${tab === id ? 'border-[#6f8f77] bg-[#5f7f67]/15 text-[#d7e5da]' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
             >
               {label}
             </button>
           ))}
           <button
             type="button"
-            className={`rounded-lg border px-3 py-2 text-sm transition ${moreOpen || ['relations', 'activity', 'help', 'settings'].includes(tab) ? 'border-[#6f8f77] bg-[#5f7f67]/15 text-[#d7e5da]' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${moreOpen || ['relations', 'activity', 'help', 'settings'].includes(tab) ? 'border-[#6f8f77] bg-[#5f7f67]/15 text-[#d7e5da]' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
             aria-expanded={moreOpen}
             aria-controls="document-tools-more"
             onClick={() => setMoreOpen((value) => !value)}
@@ -611,8 +637,8 @@ export default function DocumentTools({
                   type="button"
                   role="tab"
                   aria-selected={tab === id}
-                  onClick={() => { setTab(id as typeof tab); setMoreOpen(false); }}
-                  className={`rounded-lg border px-3 py-2 text-sm transition ${tab === id ? 'border-[#6f8f77] bg-[#5f7f67]/15 text-[#d7e5da]' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+                  onClick={() => selectTab(id as DocumentToolsTab)}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${tab === id ? 'border-[#6f8f77] bg-[#5f7f67]/15 text-[#d7e5da]' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
                 >
                   {label}
                 </button>
@@ -621,8 +647,9 @@ export default function DocumentTools({
           ) : null}
         </div>
       </div>
+      ) : null}
 
-      <section className={tab === 'export' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+      <section className={tab === 'export' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Archivo</h2>
         <p className="mt-1 text-sm text-slate-400">Descarga, imprime o comparte el documento.</p>
 
@@ -694,7 +721,7 @@ export default function DocumentTools({
         </p>
       </section>
 
-      <section className={tab === 'edit' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+      <section className={tab === 'edit' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Editar</h2>
         <p className="mt-1 text-sm text-slate-400">Acciones rápidas de edición. También puedes usar atajos de teclado.</p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -760,7 +787,7 @@ export default function DocumentTools({
         <p className="mt-3 text-xs text-slate-400">Atajos: Ctrl+Z deshacer, Ctrl+Y rehacer, Ctrl+A seleccionar todo, Ctrl+F buscar, Ctrl+H reemplazar (navegador), Ctrl+Shift+V pegar sin formato.</p>
       </section>
 
-      <section className={tab === 'view' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+      <section className={tab === 'view' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Ver</h2>
         <p className="mt-1 text-sm text-slate-400">Ajustes visuales rápidos. El tema completo se cambia desde el botón “Tema”.</p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -771,7 +798,7 @@ export default function DocumentTools({
         <p className="mt-3 text-xs text-slate-400">Para modo enfoque/lectura, usa el tema “Papel/Claro”. La impresión del documento está disponible en Archivo.</p>
       </section>
 
-      <section className={tab === 'insert' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+      <section className={tab === 'insert' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Insertar</h2>
         <p className="mt-1 text-sm text-slate-400">Agrega elementos al documento.</p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -812,7 +839,7 @@ export default function DocumentTools({
         <p className="mt-3 text-xs text-slate-400">Selecciona una imagen del documento para achicarla o agrandarla. La subida de archivos al almacenamiento estará disponible cuando el servidor tenga almacenamiento configurado.</p>
       </section>
 
-      <section className={tab === 'share' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+      <section className={tab === 'share' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Compartir / Colaborar</h2>
         <p className="mt-1 text-sm text-slate-400">Comparte el acceso desde el espacio de trabajo. Los permisos se respetan por rol.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -922,7 +949,7 @@ export default function DocumentTools({
         </div>
       </section>
 
-      <section className={tab === 'relations' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+      <section className={tab === 'relations' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Mapa de relaciones</h2>
         <p className="mt-1 text-sm text-slate-400">Conexiones entre fichas/documentos. Se muestran solo relaciones permitidas.</p>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -966,7 +993,7 @@ export default function DocumentTools({
         </div>
       </section>
 
-      <section className={tab === 'activity' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+      <section className={tab === 'activity' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Actividad reciente</h2>
         <p className="mt-1 text-sm text-slate-400">Movimientos recientes del espacio (permisos aplicados).</p>
         <div className="mt-4 space-y-2">
@@ -980,7 +1007,7 @@ export default function DocumentTools({
         {onOpenWorkspace ? <button type="button" className="btn-ghost btn-sm mt-4" onClick={onOpenWorkspace}>Ver en el espacio</button> : null}
       </section>
 
-      <section className={tab === 'help' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+      <section className={tab === 'help' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Ayuda</h2>
         <ul className="mt-3 space-y-2 text-sm text-slate-300">
           <li><strong>Ctrl+K</strong>: abrir la paleta de comandos y atajos.</li>
@@ -992,7 +1019,7 @@ export default function DocumentTools({
         </ul>
       </section>
 
-            <section className={tab === 'settings' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+            <section className={tab === 'settings' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Ajustes</h2>
         <p className="mt-1 text-sm text-slate-400">Personaliza el aspecto. Los cambios se guardan en este navegador.</p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -1016,8 +1043,8 @@ export default function DocumentTools({
       </>) : null}
 
       {showComments ? (
-      <section className={tab === 'comments' || tab === 'history' || layout === 'comments' ? 'grid gap-6 lg:grid-cols-2' : 'hidden'}>
-      <section className={(tab === 'comments' || layout === 'comments') ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+      <>
+      <section className={(tab === 'comments' || layout === 'comments') ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Comentarios</h2>
         {canComment ? (
           <div className="mt-4 space-y-2">
@@ -1170,7 +1197,7 @@ export default function DocumentTools({
         </div>
       </section>
 
-      <section className={(tab === 'history' || layout === 'comments') ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-5' : 'hidden'}>
+      <section className={(tab === 'history' || layout === 'comments') ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Historial</h2>
           {role === 'owner' || role === 'editor' ? (
@@ -1248,9 +1275,9 @@ export default function DocumentTools({
           </div>
         ) : null}
       </section>
-      {status ? <p role="status" className="lg:col-span-2 text-sm text-slate-300">{status}</p> : null}
-      </section>
+      </>
       ) : null}
+      {status ? <p role="status" className="text-sm text-slate-300">{status}</p> : null}
       <ConfirmDialog
         open={Boolean(pendingRestore)}
         title="¿Restaurar esta versión?"

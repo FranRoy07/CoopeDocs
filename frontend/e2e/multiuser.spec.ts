@@ -119,14 +119,17 @@ test('ensayo multiusuario: 3 personas comparten, editan y comentan el mismo docu
     // Bruno crea un comentario anclado a una selección.
     await pageB.locator('.ProseMirror').click();
     await pageB.keyboard.press('Control+A');
+    await pageB.getByRole('tab', { name: 'Comentarios' }).click();
     await pageB.getByRole('button', { name: 'Anclar a selección' }).click();
     await expect(pageB.getByText(/Comentario anclado a:/)).toBeVisible();
     await pageB.getByLabel('Nuevo comentario').fill('Comentario anclado de Bruno');
     await pageB.getByRole('button', { name: 'Comentar', exact: true }).click();
     await expect(pageB.locator('article', { hasText: 'Comentario anclado de Bruno' })).toBeVisible();
+    await pageA.getByRole('tab', { name: 'Comentarios' }).click();
     await expect(pageA.getByText('Comentario anclado de Bruno')).toBeVisible({ timeout: 15_000 });
 
     // Carla comenta mencionando a Ana: Ana recibe la notificación.
+    await pageC.getByRole('tab', { name: 'Comentarios' }).click();
     await pageC.getByLabel('Nuevo comentario').fill(`Hola @${ownerEmail} revisá esto`);
     await pageC.getByRole('button', { name: 'Comentar', exact: true }).click();
     await expect(pageC.getByText(`Hola @${ownerEmail} revisá esto`)).toBeVisible();

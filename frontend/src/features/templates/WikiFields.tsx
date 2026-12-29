@@ -259,21 +259,21 @@ export default function WikiFields({
   );
 
   return (
-    <section className="mt-6 grid gap-6 rounded-2xl border border-slate-800 bg-slate-950/40 p-5 lg:grid-cols-2">
-      <div>
+    <section className="mt-6 grid min-w-0 gap-6 overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/40 p-4 sm:p-5 xl:grid-cols-2">
+      <div className="min-w-0">
         <h2 className="font-semibold">Atributos tipados</h2>
         <div className="mt-3 space-y-3">
           {attributes.map((attribute) => (
             <div
               key={attribute.id}
-              className="grid gap-2 sm:grid-cols-[1fr_100px_1fr_auto]"
+              className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_110px_minmax(0,1fr)_auto]"
             >
               <input
                 aria-label="Clave del atributo"
                 value={attribute.key}
                 disabled={readOnly}
                 onChange={(event) => updateAttribute(attribute.id, { key: event.target.value })}
-                className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
+                className="min-w-0 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
               />
               <select
                 aria-label="Tipo de atributo"
@@ -284,7 +284,7 @@ export default function WikiFields({
                     type: event.target.value as AttributeType,
                   })
                 }
-                className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
+                className="min-w-0 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
               >
                 {ATTRIBUTE_TYPES.map((type) => (
                   <option key={type} value={type}>
@@ -300,7 +300,7 @@ export default function WikiFields({
                   onChange={(event) =>
                     updateAttribute(attribute.id, { value: event.target.value })
                   }
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
+                  className="min-w-0 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
                 >
                   <option value="false">No</option>
                   <option value="true">Sí</option>
@@ -320,7 +320,7 @@ export default function WikiFields({
                   onChange={(event) =>
                     updateAttribute(attribute.id, { value: event.target.value })
                   }
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
+                  className="min-w-0 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
                 />
               )}
               <button
@@ -335,13 +335,13 @@ export default function WikiFields({
           ))}
         </div>
         {!readOnly ? (
-          <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_100px_1fr_auto]">
+          <div className="mt-4 grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_110px_minmax(0,1fr)_auto]">
             <input
               aria-label="Nueva clave de atributo"
               value={newKey}
               onChange={(event) => setNewKey(event.target.value)}
               placeholder="Ej. Nivel"
-              className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
+              className="min-w-0 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
             />
             <select
               aria-label="Nuevo tipo de atributo"
@@ -351,7 +351,7 @@ export default function WikiFields({
                 setNewType(type);
                 setNewValue(emptyValue(type));
               }}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
+              className="min-w-0 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
             >
               {ATTRIBUTE_TYPES.map((type) => (
                 <option key={type} value={type}>
@@ -364,7 +364,7 @@ export default function WikiFields({
               type={newType === 'number' ? 'number' : newType === 'date' ? 'date' : 'text'}
               value={newValue}
               onChange={(event) => setNewValue(event.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
+              className="min-w-0 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
             />
             <button
               type="button"
@@ -378,7 +378,7 @@ export default function WikiFields({
         ) : null}
       </div>
 
-      <div>
+      <div className="min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Relaciones entre fichas</h2>
           {canUseRelations ? (
@@ -428,12 +428,12 @@ export default function WikiFields({
               })}
             </div>
             {!readOnly ? (
-              <div className="mt-4 grid gap-2 sm:grid-cols-[100px_1fr_auto]">
+              <div className="mt-4 grid min-w-0 gap-2 sm:grid-cols-[minmax(0,110px)_minmax(0,1fr)_auto]">
                 <input
                   aria-label="Tipo de relación"
                   value={newRelationType}
                   onChange={(event) => setNewRelationType(event.target.value)}
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
+                  className="min-w-0 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
                 />
                 <input
                   aria-label="Identificador de la ficha destino"
@@ -441,7 +441,7 @@ export default function WikiFields({
                   value={newTargetId}
                   onChange={(event) => setNewTargetId(event.target.value)}
                   placeholder="ID de ficha de esta colección"
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
+                  className="min-w-0 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm"
                 />
                 <button
                   type="button"

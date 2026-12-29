@@ -164,10 +164,11 @@ test('móvil 360px y tablet: editor en la nube con panel inferior, tipografía y
     await page.keyboard.press('Enter');
   }
   await page.keyboard.type('Fin del documento largo');
-  await expect(page.locator('.doc-page-break').first()).toBeVisible();
+  await expect(page.locator('.doc-page-gap').first()).toBeVisible();
+  await expect(page.locator('.doc-page-gap').first()).toHaveAttribute('contenteditable', 'false');
   const pageBadge = page.locator('.doc-page-badge');
   await expect(pageBadge).toContainText(/Página \d+ de \d+/);
-  await expect(page.locator('.doc-page-break span').first()).toContainText('Página 2');
+  await expect(page.locator('.doc-page-gap-band').first()).toContainText('Página 2');
   await expectNoHorizontalOverflow(page, 'cloud editor 360 con hojas');
 
   // Tablet 768px: sin desbordes y panel lateral.

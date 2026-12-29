@@ -56,7 +56,7 @@ export default function AppShell({
         </header>
 
         {nav ? (
-          <nav aria-label={t('app.navAria')} className="no-print mt-4 flex flex-wrap items-center gap-2 border-b border-slate-800/80 pb-4">
+          <nav aria-label={t('app.navAria')} className="no-print app-nav mt-4">
             {nav}
           </nav>
         ) : null}

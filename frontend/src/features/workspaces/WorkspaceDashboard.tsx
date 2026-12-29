@@ -3,6 +3,7 @@ import CloudEditor from '../collaboration/CloudEditor';
 import CollectionDesigner from '../designer/CollectionDesigner';
 import type { CollectionDesign, TemplateSpec } from '../designer/designerModel';
 import { apiRequest } from '../../lib/api';
+import { readDocumentMeta, rememberDocumentMeta, type CachedDocumentMeta } from '../../lib/offlineCache';
 import { getPendingGuestDocuments } from '../../lib/importGuestDocuments';
 import { TEMPLATE_CARDS, recordRecentTemplate } from '../../lib/templateCatalog';
 import { invitationStatusLabel, roleLabel } from '../../lib/labels';
@@ -855,6 +856,19 @@ export default function WorkspaceDashboard({
   }, [designerRouteId, designer?.collection.id, navigate, notify]);
 
   useEffect(() => {
+    if (!activeDocument) return;
+    rememberDocumentMeta({
+      id: activeDocument.id,
+      title: activeDocument.title,
+      templateKey: activeDocument.templateKey,
+      workspaceId: activeDocument.workspaceId,
+      collectionId: activeDocument.collectionId,
+      workspaceName: workspaces.find((item) => item.id === activeDocument.workspaceId)?.name ?? workspace?.name,
+      collectionName: collections.find((item) => item.id === activeDocument.collectionId)?.name,
+    });
+  }, [activeDocument, workspaces, workspace, collections]);
+
+  useEffect(() => {
     if (!docRouteId) return;
     if (activeDocument?.id === docRouteId) return;
     if (documents.some((item) => item.id === docRouteId)) return;
@@ -873,6 +887,19 @@ export default function WorkspaceDashboard({
       })
       .catch((error) => {
         if (!active) return;
+        const cached: CachedDocumentMeta | null = readDocumentMeta(docRouteId);
+        const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        if (offline && cached) {
+          if (cached.workspaceId && !workspaceId) setWorkspaceId(cached.workspaceId);
+          setActiveDocument({
+            id: cached.id,
+            title: cached.title,
+            templateKey: cached.templateKey,
+            workspaceId: cached.workspaceId,
+            collectionId: cached.collectionId,
+          });
+          return;
+        }
         notify(error instanceof Error ? error.message : 'No se pudo abrir el documento.');
         navigate('/app', { replace: true });
       });
@@ -880,6 +907,31 @@ export default function WorkspaceDashboard({
       active = false;
     };
   }, [docRouteId, activeDocument?.id, documents, workspaceId, navigate, notify]);
+
+  // Al volver la conexión, reintentar abrir un documento que se abrió desde caché offline.
+  useEffect(() => {
+    const onOnline = () => {
+      if (!docRouteId) return;
+      if (activeDocument?.id === docRouteId) return;
+      if (documents.some((item) => item.id === docRouteId)) return;
+      const cached = readDocumentMeta(docRouteId);
+      if (!cached) return;
+      void apiRequest<DocumentRecord>(`/api/v1/documents/${docRouteId}/`)
+        .then((document) => {
+          if (document.workspace !== workspaceId) setWorkspaceId(document.workspace);
+          setActiveDocument({
+            id: document.id,
+            title: document.title,
+            templateKey: document.item_type,
+            workspaceId: document.workspace,
+            collectionId: document.collection,
+          });
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [docRouteId, activeDocument?.id, documents, workspaceId]);
 
   if (adminRoute && user.is_staff) {
     return <AdminPanel onClose={() => navigate('/app')} />;
@@ -939,8 +991,8 @@ export default function WorkspaceDashboard({
           templateKey={routedActiveDocument.templateKey}
           workspaceId={routedActiveDocument.workspaceId}
           collectionId={routedActiveDocument.collectionId}
-          workspaceName={workspaces.find((w) => w.id === routedActiveDocument.workspaceId)?.name ?? workspace?.name}
-          collectionName={collections.find((c) => c.id === routedActiveDocument.collectionId)?.name}
+          workspaceName={workspaces.find((w) => w.id === routedActiveDocument.workspaceId)?.name ?? workspace?.name ?? readDocumentMeta(routedActiveDocument.id)?.workspaceName}
+          collectionName={collections.find((c) => c.id === routedActiveDocument.collectionId)?.name ?? readDocumentMeta(routedActiveDocument.id)?.collectionName}
           currentUserId={user.id}
           currentUserName={user.name || user.email}
           initialState={routedActiveDocument.initialState}
@@ -1279,11 +1331,7 @@ export default function WorkspaceDashboard({
     ? documents.filter((document) => favoriteDocIds.includes(document.id))
     : documents;
 
-  const navClass = (active: boolean) =>
-    'rounded-lg px-3 py-2 text-sm font-medium transition ' +
-    (active
-      ? 'border border-[var(--app-accent)] bg-[color-mix(in_srgb,var(--app-accent)_15%,transparent)] text-[var(--app-text)]'
-      : 'border border-transparent text-slate-300 hover:border-slate-700 hover:text-slate-100');
+  const navClass = () => 'app-nav-item';
 
   return (
     <>
@@ -1292,11 +1340,11 @@ export default function WorkspaceDashboard({
         subtitle={workspace?.name ?? 'Tu espacio'}
         nav={(
           <>
-            <button type="button" className={navClass(showHome)} aria-current={showHome ? 'page' : undefined} onClick={() => navigate('/app')}>{t('dashboard.home')}</button>
-            <button type="button" className={navClass(documentsRoute || collectionsRoute)} aria-current={documentsRoute ? 'page' : undefined} onClick={() => navigate('/app/documentos')}>{t('dashboard.documents')}</button>
-            <button type="button" className={navClass(spacesRoute)} aria-current={spacesRoute ? 'page' : undefined} onClick={() => navigate('/app/espacios')}>{t('dashboard.spaces')}</button>
-            <button type="button" className={navClass(activityRoute)} aria-current={activityRoute ? 'page' : undefined} onClick={() => navigate('/app/actividad')}>{t('dashboard.activity')}</button>
-            <button type="button" className={navClass(profileRoute)} aria-current={profileRoute ? 'page' : undefined} onClick={() => navigate('/app/perfil')}>{t('dashboard.profile')}</button>
+            <button type="button" className={navClass()} aria-current={showHome ? 'page' : undefined} onClick={() => navigate('/app')}>{t('dashboard.home')}</button>
+            <button type="button" className={navClass()} aria-current={documentsRoute ? 'page' : undefined} onClick={() => navigate('/app/documentos')}>{t('dashboard.documents')}</button>
+            <button type="button" className={navClass()} aria-current={spacesRoute ? 'page' : undefined} onClick={() => navigate('/app/espacios')}>{t('dashboard.spaces')}</button>
+            <button type="button" className={navClass()} aria-current={activityRoute ? 'page' : undefined} onClick={() => navigate('/app/actividad')}>{t('dashboard.activity')}</button>
+            <button type="button" className={navClass()} aria-current={profileRoute ? 'page' : undefined} onClick={() => navigate('/app/perfil')}>{t('dashboard.profile')}</button>
             <button
               type="button"
               className="ml-auto btn-ghost btn-xs"

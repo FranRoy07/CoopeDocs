@@ -5,7 +5,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import { NodeSelection } from '@tiptap/pm/state';
 import { IndexeddbPersistence } from 'y-indexeddb';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import * as Y from 'yjs';
 
 import {
@@ -13,6 +13,7 @@ import {
   listGuestDocuments,
   removeGuestDocument,
   takeGuestPendingHtml,
+  touchGuestDocument,
   updateGuestDocument,
   type GuestDocumentIndex,
 } from '../../lib/guestDocuments';
@@ -33,7 +34,9 @@ import { useToast } from '../../components/ToastProvider';
 import EditorToolbar from '../../components/EditorToolbar';
 import DocPaper from '../../components/DocPaper';
 import { FontSize } from '../../lib/fontSize';
-import { ArrowLeft, ChevronDown, DownloadIcon, ImageIcon, MinusIcon, PlusIcon } from '../../components/EditorIcons';
+import { Pagination } from '../../lib/pagination';
+import { ArrowLeft, ChevronDown, CloseIcon, DownloadIcon, HistoryIcon, ImageIcon, MinusIcon, PlusIcon } from '../../components/EditorIcons';
+import { clearGuestHistory, listGuestVersions, restoreGuestVersion, saveGuestVersion, type GuestVersion } from '../../lib/guestHistory';
 import { BrandMark } from '../../components/Avatar';
 import ThemePicker from '../theme/ThemePicker';
 import LanguagePicker from '../../components/LanguagePicker';
@@ -46,7 +49,6 @@ interface DocumentEditorProps {
   documentId: string;
   title: string;
   templateKey?: string;
-  onTitleChange: (title: string) => void;
   onTitleObserved: (title: string) => void;
   ydoc: Y.Doc;
 }
@@ -56,7 +58,6 @@ function DocumentEditor({
   title,
   templateKey,
   synced,
-  onTitleChange,
   onTitleObserved,
   ydoc,
 }: DocumentEditorProps & { synced: boolean }) {
@@ -97,6 +98,7 @@ function DocumentEditor({
         placeholder: 'Escribe aquí...',
       }),
       FontSize,
+      Pagination,
       Collaboration.configure({
         document: ydoc,
         field: 'body',
@@ -265,13 +267,7 @@ function DocumentEditor({
         </div>
       </div>
       <DocPaper editor={editor} className="doc-paper-main guest-doc-paper">
-        <input
-          aria-label="Título del documento"
-          value={title}
-          onChange={(event) => onTitleChange(event.target.value)}
-          className="doc-doc-title-input"
-          placeholder="Documento sin título"
-        />
+        <h1 className="doc-print-title">{title || 'Documento sin título'}</h1>
         <EditorContent
           editor={editor}
           className="doc-paper-editor doc-guest-editor [&_.tiptap_img]:max-w-full [&_.tiptap_img]:rounded-lg [&_.tiptap_img.ProseMirror-selectednode]:ring-2 [&_.tiptap_img.ProseMirror-selectednode]:ring-[var(--app-accent)] [&_.tiptap_p.is-editor-empty:first-child::before]:pointer-events-none [&_.tiptap_p.is-editor-empty:first-child::before]:float-left [&_.tiptap_p.is-editor-empty:first-child::before]:h-0 [&_.tiptap_p.is-editor-empty:first-child::before]:text-slate-400 [&_.tiptap_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]"
@@ -306,8 +302,117 @@ export default function GuestEditor({
   const [title, setTitle] = useState(document.title);
   const mountedRef = useRef(false);
   const { t } = useI18n();
+  const { showToast } = useToast();
   const [exportOpen, setExportOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [versions, setVersions] = useState<GuestVersion[]>([]);
+  const [expandedVersion, setExpandedVersion] = useState<number | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<GuestVersion | null>(null);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const titleRef = useRef(title);
+
+  useEffect(() => {
+    titleRef.current = title;
+  }, [title]);
+
+  const refreshVersions = async () => {
+    try {
+      const list = await listGuestVersions(document.id);
+      setVersions(list);
+    } catch {
+      setVersions([]);
+    }
+  };
+
+  const saveManualVersion = async () => {
+    setHistoryBusy(true);
+    try {
+      const saved = await saveGuestVersion(document.id, ydoc, titleRef.current, 'manual');
+      await refreshVersions();
+      if (saved) {
+        setExpandedVersion(saved.id);
+        showToast('Versión guardada en este dispositivo.', 'success');
+      }
+    } catch {
+      showToast('No se pudo guardar la versión en este dispositivo.', 'error');
+    } finally {
+      setHistoryBusy(false);
+    }
+  };
+
+  const restoreVersion = async (version: GuestVersion) => {
+    setHistoryBusy(true);
+    try {
+      await saveGuestVersion(document.id, ydoc, titleRef.current, 'pre-restore');
+      await restoreGuestVersion(document.id, version);
+      updateGuestDocument(document.id, {
+        title: version.title || 'Documento sin título',
+        updatedAt: new Date().toISOString(),
+      });
+      showToast('Versión restaurada.', 'success');
+      window.setTimeout(() => window.location.reload(), 200);
+    } catch {
+      setHistoryBusy(false);
+      showToast('No se pudo restaurar la versión.', 'error');
+    }
+  };
+
+  const toggleHistory = () => {
+    const next = !historyOpen;
+    setHistoryOpen(next);
+    if (next) void refreshVersions();
+  };
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setHistoryOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [historyOpen]);
+
+  useEffect(() => {
+    if (!synced) return;
+    let cancelled = false;
+    let timer = 0;
+    let lastSaved = Date.now();
+    const snapshot = (reason: 'initial' | 'auto') => {
+      if (cancelled) return;
+      void saveGuestVersion(document.id, ydoc, titleRef.current, reason)
+        .then((saved) => {
+          if (!saved || cancelled) return;
+          lastSaved = Date.now();
+          if (historyOpen) void refreshVersions();
+        })
+        .catch(() => undefined);
+    };
+    void (async () => {
+      try {
+        const existing = await listGuestVersions(document.id);
+        if (!cancelled && existing.length === 0) snapshot('initial');
+      } catch {
+        // El historial es opcional.
+      }
+    })();
+    const queueAuto = () => {
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => snapshot('auto'), 20000);
+    };
+    const onUpdate = () => queueAuto();
+    ydoc.on('update', onUpdate);
+    const interval = window.setInterval(() => {
+      if (Date.now() - lastSaved >= 120000) snapshot('auto');
+    }, 120000);
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+      window.clearInterval(interval);
+      ydoc.off('update', onUpdate);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [document.id, synced, ydoc]);
 
   useEffect(() => {
     if (!exportOpen) return;
@@ -328,6 +433,21 @@ export default function GuestEditor({
   useEffect(() => {
     trackEvent('guest_editor_used', { template: document.templateKey ?? 'free' });
   }, [document.templateKey]);
+
+  useEffect(() => {
+    let timer = 0;
+    const onUpdate = () => {
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        touchGuestDocument(document.id);
+      }, 600);
+    };
+    ydoc.on('update', onUpdate);
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      ydoc.off('update', onUpdate);
+    };
+  }, [document.id, ydoc]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -445,7 +565,19 @@ export default function GuestEditor({
             <span className="hidden sm:inline">{t('guest.back')}</span>
           </button>
           <BrandMark size={26} />
-          <span className="doc-badge">{t('guest.mode')}</span>
+          <div className="doc-title-wrap">
+            <input
+              aria-label="Título del documento"
+              value={title}
+              onChange={(event) => handleTitleChange(event.target.value)}
+              className="doc-title-input"
+              placeholder="Documento sin título"
+            />
+            <p className="doc-breadcrumb hidden lg:flex">
+              <span className="doc-badge">{t('guest.mode')}</span>
+              <span className="truncate">{t('guest.editorSubtitle')}</span>
+            </p>
+          </div>
           <span className="hidden md:block">
             <span role="status" aria-live="polite" className="doc-status">
               <span className="doc-status-dot" aria-hidden="true" />
@@ -456,6 +588,17 @@ export default function GuestEditor({
         <div className="doc-topbar-right">
           <span className="hidden sm:inline-flex"><LanguagePicker /></span>
           <ThemePicker />
+          <button
+            type="button"
+            className={`doc-icon-btn ${historyOpen ? 'is-active' : ''}`}
+            onClick={toggleHistory}
+            aria-label="Historial"
+            title="Historial de versiones"
+            aria-expanded={historyOpen}
+          >
+            <HistoryIcon />
+            <span className="hidden sm:inline">Historial</span>
+          </button>
           <div className="relative" ref={exportMenuRef}>
             <button
               type="button"
@@ -501,7 +644,6 @@ export default function GuestEditor({
               title={title}
               templateKey={document.templateKey}
               synced={synced}
-              onTitleChange={handleTitleChange}
               onTitleObserved={handleTitleObserved}
               ydoc={ydoc}
             />
@@ -529,6 +671,125 @@ export default function GuestEditor({
           </div>
         )}
       </main>
+      {historyOpen ? (
+        <>
+          <div className="doc-drawer-backdrop no-print" aria-hidden="true" onClick={() => setHistoryOpen(false)} />
+          <aside className="doc-drawer no-print" role="dialog" aria-modal="true" aria-label="Historial de versiones">
+            <header className="doc-drawer-head">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="doc-drawer-icon" aria-hidden="true"><HistoryIcon /></span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">Historial de versiones</p>
+                  <p className="truncate text-[11px] text-[var(--app-muted)]">Guardado en este dispositivo</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="doc-icon-btn"
+                aria-label="Cerrar historial"
+                title="Cerrar"
+                onClick={() => setHistoryOpen(false)}
+              >
+                <CloseIcon />
+              </button>
+            </header>
+            <div className="doc-drawer-body">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-[var(--app-muted)]">Se guardan versiones automáticas y manuales de este documento.</p>
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  onClick={() => void saveManualVersion()}
+                  disabled={historyBusy}
+                >
+                  Guardar versión
+                </button>
+              </div>
+              {versions.length === 0 ? (
+                <p className="mt-4 text-sm text-[var(--app-muted)]">Todavía no hay versiones guardadas. Se creará una automáticamente mientras editás.</p>
+              ) : (
+                <ol className="doc-history-list mt-4">
+                  {versions.map((version, index) => {
+                    const day = new Date(version.createdAt).toLocaleDateString('es', {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                    });
+                    const previousDay = index > 0
+                      ? new Date(versions[index - 1]!.createdAt).toLocaleDateString('es', {
+                          weekday: 'long',
+                          day: 'numeric',
+                          month: 'long',
+                        })
+                      : null;
+                    const reasonLabels: Record<GuestVersion['reason'], string> = {
+                      initial: 'Versión inicial',
+                      auto: 'Guardado automático',
+                      manual: 'Versión manual',
+                      'pre-restore': 'Antes de restaurar',
+                    };
+                    return (
+                      <Fragment key={version.id}>
+                        {day !== previousDay ? <li className="doc-history-day">{day}</li> : null}
+                        <li className="doc-history-item">
+                          <span className="doc-history-dot" aria-hidden="true" />
+                          <div className="doc-history-card">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-sm font-semibold">
+                                {new Date(version.createdAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}
+                              </p>
+                              <span className="doc-history-tag">{reasonLabels[version.reason]}</span>
+                            </div>
+                            <p className="mt-1 truncate text-xs text-[var(--app-muted)]">{version.title}</p>
+                            {expandedVersion === version.id ? (
+                              <p className="doc-history-preview mt-2 whitespace-pre-wrap">
+                                {version.preview || 'Documento sin contenido de texto.'}
+                              </p>
+                            ) : (
+                              <p className="doc-history-preview mt-2 line-clamp-2">
+                                {version.preview || 'Documento sin contenido de texto.'}
+                              </p>
+                            )}
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                className="btn-ghost btn-xs"
+                                onClick={() => setExpandedVersion((current) => (current === version.id ? null : version.id))}
+                              >
+                                {expandedVersion === version.id ? 'Ocultar' : 'Ver'}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-secondary btn-xs"
+                                onClick={() => setPendingRestore(version)}
+                                disabled={historyBusy}
+                              >
+                                Restaurar
+                              </button>
+                            </div>
+                          </div>
+                        </li>
+                      </Fragment>
+                    );
+                  })}
+                </ol>
+              )}
+            </div>
+          </aside>
+        </>
+      ) : null}
+      <ConfirmDialog
+        open={Boolean(pendingRestore)}
+        title="¿Restaurar esta versión?"
+        message={pendingRestore ? `Se reemplazará el contenido actual por la versión del ${new Date(pendingRestore.createdAt).toLocaleString('es')}. Se guardará una copia de la versión actual antes de restaurar.` : ''}
+        confirmLabel="Restaurar versión"
+        onCancel={() => setPendingRestore(null)}
+        onConfirm={() => {
+          const version = pendingRestore;
+          setPendingRestore(null);
+          if (version) void restoreVersion(version);
+        }}
+      />
     </div>
   );
 }
@@ -564,6 +825,7 @@ export function GuestWorkspace({
 
   const deleteDocument = (document: GuestDocumentIndex) => {
     removeGuestDocument(document.id);
+    void clearGuestHistory(document.id);
     setDocuments(listGuestDocuments());
     setPendingDelete(null);
     showToast('Documento local eliminado.', 'success');

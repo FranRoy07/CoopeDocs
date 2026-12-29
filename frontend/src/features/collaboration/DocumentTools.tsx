@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import ThemePicker from '../theme/ThemePicker';
 import ConfirmDialog from '../../components/ConfirmDialog';
@@ -84,6 +84,39 @@ async function apiRequest<T>(
 }
 
 type ActivityItem = { id: string; verb: string; label?: string; actor?: { email?: string; name?: string } | null; created_at?: string; createdAt?: string; metadata?: Record<string, unknown> };
+
+const SNAPSHOT_REASON_LABELS: Record<string, string> = {
+  automatic: 'Automática',
+  manual: 'Manual',
+  pre_restore: 'Antes de restaurar',
+};
+
+function snapshotExcerpt(snapshot: Snapshot): string {
+  const projection = snapshot.projection ?? {};
+  const body = typeof projection.bodyText === 'string' ? projection.bodyText.trim() : '';
+  if (body) return body.slice(0, 280);
+  const fields = projection.fields;
+  if (fields && typeof fields === 'object' && !Array.isArray(fields)) {
+    const values = Object.entries(fields as Record<string, unknown>)
+      .map(([key, value]) => {
+        if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+          return `${key}: ${String(value)}`;
+        }
+        return '';
+      })
+      .filter(Boolean);
+    if (values.length > 0) return values.join(' · ').slice(0, 280);
+  }
+  return 'Sin texto de vista previa.';
+}
+
+function formatHistoryDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('es', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+}
 
 export type DocumentToolsTab = 'comments' | 'history' | 'export' | 'edit' | 'view' | 'insert' | 'share' | 'relations' | 'activity' | 'help' | 'settings';
 
@@ -1198,13 +1231,16 @@ export default function DocumentTools({
       </section>
 
       <section className={(tab === 'history' || layout === 'comments') ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">Historial</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Historial</h2>
+            <p className="mt-1 text-xs text-[var(--app-muted)]">Versiones guardadas automáticamente y manualmente.</p>
+          </div>
           {role === 'owner' || role === 'editor' ? (
             <button
               type="button"
               onClick={() => void createSnapshot()}
-              className="rounded-lg bg-[#5f7f67] hover:bg-[#6a8b72] px-3 py-2 text-sm font-semibold text-[#f3f7f4] border border-[#6f8f77] transition-colors"
+              className="btn-secondary btn-sm"
             >
               Guardar versión
             </button>
@@ -1215,48 +1251,66 @@ export default function DocumentTools({
             aria-label="Descripción de la versión"
             value={snapshotLabel}
             onChange={(event) => setSnapshotLabel(event.target.value)}
-            placeholder="Descripción opcional"
-            className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+            placeholder="Descripción opcional para la próxima versión"
+            className="input-base mt-3 py-2 text-sm"
           />
         ) : null}
-        <ol className="mt-4 space-y-3">
-          {snapshots.map((snapshot) => (
-            <li key={snapshot.id} className="rounded-xl border border-slate-800 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm font-medium">
-                    {snapshot.label || `Revisión ${snapshot.revision}`}
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    {snapshot.reason} · {snapshot.author ?? 'Sistema'} ·{' '}
-                    {new Date(snapshot.created_at).toLocaleString()}
-                  </p>
-                </div>
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => void compare(snapshot.id)}
-                    className="text-xs text-[#b7cbbd]"
-                  >
-                    Comparar
-                  </button>
-                  {role === 'owner' ? (
-                    <button
-                      type="button"
-                      onClick={() => setPendingRestore(snapshot)}
-                      className="text-xs text-amber-300"
-                    >
-                      Restaurar
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ol>
         {snapshots.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-400">No hay versiones guardadas.</p>
-        ) : null}
+          <p className="mt-4 text-sm text-slate-400">No hay versiones guardadas todavía. Las versiones automáticas aparecen mientras se edita y sincroniza el documento.</p>
+        ) : (
+          <ol className="doc-history-list mt-4">
+            {[...snapshots]
+              .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+              .map((snapshot, index, list) => {
+                const day = formatHistoryDay(snapshot.created_at);
+                const previousDay = index > 0 ? formatHistoryDay(list[index - 1]!.created_at) : null;
+                const createdAt = new Date(snapshot.created_at);
+                return (
+                  <Fragment key={snapshot.id}>
+                    {day !== previousDay ? <li className="doc-history-day">{day}</li> : null}
+                    <li className="doc-history-item">
+                      <span className="doc-history-dot" aria-hidden="true" />
+                      <div className="doc-history-card">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-semibold">
+                            {createdAt.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                          <span className="doc-history-tag">
+                            {SNAPSHOT_REASON_LABELS[snapshot.reason] ?? snapshot.reason}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm font-medium">
+                          {snapshot.label || `Revisión ${snapshot.revision}`}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[var(--app-muted)]">
+                          {snapshot.author ?? 'Sistema'} · rev. {snapshot.revision}
+                        </p>
+                        <p className="doc-history-preview mt-2 line-clamp-3">{snapshotExcerpt(snapshot)}</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void compare(snapshot.id)}
+                            className="btn-ghost btn-xs"
+                          >
+                            Comparar
+                          </button>
+                          {role === 'owner' ? (
+                            <button
+                              type="button"
+                              onClick={() => setPendingRestore(snapshot)}
+                              className="btn-secondary btn-xs text-amber-200"
+                            >
+                              Restaurar
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    </li>
+                  </Fragment>
+                );
+              })}
+          </ol>
+        )}
         {comparison ? (
           <div className="mt-5 rounded-xl border border-[#6f8f77]/40 bg-[#5f7f67]/8 p-3">
             <h3 className="text-sm font-semibold">
@@ -1264,12 +1318,12 @@ export default function DocumentTools({
             </h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {[comparison.from, comparison.to].map((version) => (
-                <pre
-                  key={version.label}
-                  className="max-h-60 overflow-auto whitespace-pre-wrap text-xs text-slate-300"
-                >
-                  {JSON.stringify(version.projection, null, 2)}
-                </pre>
+                <div key={version.label}>
+                  <p className="mb-1 text-xs font-medium text-[var(--app-muted)]">{version.label}</p>
+                  <pre className="max-h-60 overflow-auto whitespace-pre-wrap text-xs text-slate-300">
+                    {JSON.stringify(version.projection, null, 2)}
+                  </pre>
+                </div>
               ))}
             </div>
           </div>

@@ -27,8 +27,10 @@ import Avatar from '../../components/Avatar';
 import NotificationBell from '../../components/NotificationBell';
 import DocPaper from '../../components/DocPaper';
 import { FontSize } from '../../lib/fontSize';
-import { ArrowLeft, FocusIcon, MenuIcon, ShareIcon } from '../../components/EditorIcons';
+import { Pagination } from '../../lib/pagination';
+import { ArrowLeft, FocusIcon, HistoryIcon, MenuIcon, ShareIcon } from '../../components/EditorIcons';
 import { BrandMark } from '../../components/Avatar';
+import { readDocumentAccess, rememberDocumentAccess } from '../../lib/offlineCache';
 
 interface CloudToken {
   documentId: string;
@@ -99,17 +101,18 @@ export default function CloudEditor({
   const [relationsRevision, setRelationsRevision] = useState(0);
   const [copyStatus, setCopyStatus] = useState('');
   const [titleValue, setTitleValue] = useState(title);
-  const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(title);
   const [titleStatus, setTitleStatus] = useState('');
   const titleTimer = useRef<number | null>(null);
   const persistenceRef = useRef<IndexeddbPersistence | null>(null);
   const restoreCopyState = useRef<Uint8Array | null>(null);
+  const providerRef = useRef<HocuspocusProvider | null>(null);
+  const connectRef = useRef<(() => Promise<void>) | null>(null);
 
-  const saveTitle = async (nextDraft: string = titleDraft, closeAfter = true) => {
+  const saveTitle = async (nextDraft: string = titleDraft, syncDraft = false) => {
     const next = nextDraft.trim() || 'Documento sin título';
     if (next === titleValue) {
-      if (closeAfter) setEditingTitle(false);
+      if (syncDraft) setTitleDraft(next);
       setTitleStatus('');
       return;
     }
@@ -125,12 +128,10 @@ export default function CloudEditor({
       });
       if (!res.ok) throw new Error('No se pudo guardar el título.');
       setTitleValue(next);
-      if (closeAfter) setTitleDraft(next);
+      if (syncDraft) setTitleDraft(next);
       setTitleStatus('Título guardado.');
     } catch {
       setTitleStatus('No se pudo guardar el título.');
-    } finally {
-      if (closeAfter) setEditingTitle(false);
     }
   };
 
@@ -152,8 +153,10 @@ export default function CloudEditor({
   useEffect(() => {
     const onOffline = () =>
       setStatus((current) => (current === 'conflict' ? current : 'local'));
-    const onOnline = () =>
+    const onOnline = () => {
       setStatus((current) => (current === 'conflict' ? current : 'loading'));
+      if (!providerRef.current) void connectRef.current?.();
+    };
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
     return () => {
@@ -167,13 +170,19 @@ export default function CloudEditor({
     persistenceRef.current = persistence;
     let active = true;
     let hocuspocus: HocuspocusProvider | null = null;
+    let markReady: () => void = () => undefined;
+    const ready = new Promise<void>((resolve) => {
+      markReady = resolve;
+    });
 
     const connect = async () => {
+      await ready;
+      if (!active || hocuspocus) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setStatus((current) => (current === 'conflict' ? current : 'local'));
+        return;
+      }
       try {
-        if (!persistence.synced) {
-          await new Promise<void>((resolve) => persistence.once('synced', () => resolve()));
-        }
-        if (initialState) Y.applyUpdate(ydoc, initialState);
         const csrf = await fetch('/api/v1/auth/csrf/', {
           credentials: 'include',
           headers: { Accept: 'application/json' },
@@ -197,6 +206,7 @@ export default function CloudEditor({
         const tokenBody = (await response.json()) as CloudToken;
         if (!active) return;
         setRole(tokenBody.role);
+        rememberDocumentAccess(documentId, { role: tokenBody.role, readOnly: tokenBody.readOnly });
         setContentEpoch(tokenBody.contentEpoch);
         const storedEpoch = Number(
           window.localStorage.getItem(`coopedocs.contentEpoch.${documentId}`),
@@ -255,7 +265,6 @@ export default function CloudEditor({
                 revokedRef.current = true;
                 setAccessRevoked(true);
                 setReadOnly(true);
-                setEditingTitle(false);
                 setStatus('revoked');
                 hocuspocus?.disconnect();
                 return;
@@ -293,15 +302,48 @@ export default function CloudEditor({
             }
           },
         });
+        providerRef.current = hocuspocus;
         setProvider(hocuspocus);
       } catch {
-        if (active) setStatus('error');
+        if (active) {
+          const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+          setStatus(offline ? 'local' : 'error');
+        }
       }
     };
+    connectRef.current = connect;
 
-    void connect();
+    void (async () => {
+      try {
+        if (!persistence.synced) {
+          await new Promise<void>((resolve) => persistence.once('synced', () => resolve()));
+        }
+        if (!active) return;
+        if (initialState) Y.applyUpdate(ydoc, initialState);
+        const cachedAccess = readDocumentAccess(documentId);
+        if (cachedAccess) {
+          setRole(cachedAccess.role);
+          setReadOnly(cachedAccess.readOnly);
+        } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          setRole('viewer');
+          setReadOnly(true);
+        }
+        markReady();
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          setStatus('local');
+          return;
+        }
+        await connect();
+      } catch {
+        if (active) setStatus('error');
+        markReady();
+      }
+    })();
+
     return () => {
       active = false;
+      connectRef.current = null;
+      providerRef.current = null;
       hocuspocus?.destroy();
       persistence.destroy();
       if (persistenceRef.current === persistence) persistenceRef.current = null;
@@ -361,6 +403,7 @@ export default function CloudEditor({
         HTMLAttributes: { class: 'max-w-full h-auto rounded-lg' },
       }),
       FontSize,
+      Pagination,
       Collaboration.configure({
         document: ydoc,
         field: 'body',
@@ -645,28 +688,37 @@ export default function CloudEditor({
             <span className="hidden sm:inline">Volver</span>
           </button>
           <BrandMark size={26} />
-          <div className="min-w-0 flex-1">
-            {editingTitle ? (
-              <input
-                aria-label="Título del documento"
-                value={titleDraft}
-                onChange={(e) => handleTitleDraftChange(e.target.value)}
-                onBlur={() => { if (titleTimer.current) window.clearTimeout(titleTimer.current); void saveTitle(titleDraft, true); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (titleTimer.current) window.clearTimeout(titleTimer.current); void saveTitle(titleDraft, true); } if (e.key === 'Escape') { if (titleTimer.current) window.clearTimeout(titleTimer.current); setTitleDraft(titleValue); setEditingTitle(false); setTitleStatus(''); } }}
-                autoFocus
-                className="doc-title-input"
-              />
-            ) : (
-              <button
-                type="button"
-                className="doc-title-btn"
-                onClick={() => { if (canEditTitle) { setTitleDraft(titleValue); setEditingTitle(true); } }}
-                title={canEditTitle ? 'Clic para renombrar' : undefined}
-              >
-                {titleValue || 'Documento sin título'}
-              </button>
-            )}
-            <p className="doc-breadcrumb hidden md:flex">
+          <div className="doc-title-wrap">
+            <input
+              aria-label="Título del documento"
+              value={titleDraft}
+              readOnly={!canEditTitle}
+              onChange={(e) => { if (canEditTitle) handleTitleDraftChange(e.target.value); }}
+              onBlur={() => {
+                if (!canEditTitle) return;
+                if (titleTimer.current) window.clearTimeout(titleTimer.current);
+                void saveTitle(titleDraft, true);
+              }}
+              onKeyDown={(e) => {
+                if (!canEditTitle) return;
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (titleTimer.current) window.clearTimeout(titleTimer.current);
+                  void saveTitle(titleDraft, true);
+                  e.currentTarget.blur();
+                }
+                if (e.key === 'Escape') {
+                  if (titleTimer.current) window.clearTimeout(titleTimer.current);
+                  setTitleDraft(titleValue);
+                  setTitleStatus('');
+                  e.currentTarget.blur();
+                }
+              }}
+              className="doc-title-input"
+              placeholder="Documento sin título"
+              title={canEditTitle ? 'Renombrar documento' : 'Título del documento'}
+            />
+            <p className="doc-breadcrumb hidden lg:flex">
               <span className="truncate">{workspaceName || 'Espacio'}</span>
               <span aria-hidden="true">›</span>
               <span className="truncate">{collectionName || 'Colección'}</span>
@@ -702,6 +754,17 @@ export default function CloudEditor({
               if (url && url !== window.location.pathname) window.location.assign(url);
             }}
           />
+          <button
+            type="button"
+            className={`doc-icon-btn ${panelTab === 'history' ? 'is-active' : ''}`}
+            onClick={() => setPanelTab((current) => (current === 'history' ? null : 'history'))}
+            aria-label="Historial"
+            title="Historial de versiones"
+            aria-expanded={panelTab === 'history'}
+          >
+            <HistoryIcon />
+            <span className="hidden lg:inline">Historial</span>
+          </button>
           <button
             type="button"
             className="doc-icon-btn"

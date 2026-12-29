@@ -8,22 +8,40 @@ export interface GuestDocumentIndex {
 
 const GUEST_INDEX_KEY = 'coopedocs.guest.documents.v1';
 
+function sortByUpdatedAt(documents: GuestDocumentIndex[]): GuestDocumentIndex[] {
+  return [...documents].sort((a, b) => {
+    const aTime = Date.parse(a.updatedAt || '') || 0;
+    const bTime = Date.parse(b.updatedAt || '') || 0;
+    return bTime - aTime;
+  });
+}
+
 export function listGuestDocuments(): GuestDocumentIndex[] {
   const raw = localStorage.getItem(GUEST_INDEX_KEY);
   if (!raw) return [];
   try {
     const value = JSON.parse(raw) as unknown;
     if (!Array.isArray(value)) return [];
-    return value.filter(
-      (item): item is GuestDocumentIndex =>
-        typeof item === 'object' &&
-        item !== null &&
-        'id' in item &&
-        typeof item.id === 'string',
+    return sortByUpdatedAt(
+      value.filter(
+        (item): item is GuestDocumentIndex =>
+          typeof item === 'object' &&
+          item !== null &&
+          'id' in item &&
+          typeof item.id === 'string',
+      ),
     );
   } catch {
     return [];
   }
+}
+
+export function touchGuestDocument(id: string): void {
+  updateGuestDocument(id, { updatedAt: new Date().toISOString() });
+}
+
+export function getRecentGuestDocuments(limit = 4): GuestDocumentIndex[] {
+  return listGuestDocuments().slice(0, limit);
 }
 
 export function saveGuestDocumentIndex(documents: GuestDocumentIndex[]): void {

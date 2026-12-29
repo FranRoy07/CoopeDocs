@@ -50,6 +50,7 @@ from apps.documents.serializers import (
 )
 from apps.documents.snapshots import (
     AUTOMATIC_SNAPSHOT_INTERVAL,
+    AUTOMATIC_SNAPSHOT_INTERVAL_SECONDS,
     create_snapshot,
 )
 from apps.documents.templates import (
@@ -985,15 +986,15 @@ class CollabPersistView(APIView):
             previous_title = document.title
             document.title = title or document.title
             document.save(update_fields=["title", "updated_at"])
-            if document.title != previous_title:
-                from apps.accounts.models import User
+            from apps.accounts.models import User
 
-                actor = None
-                if isinstance(editor_user_id, str):
-                    try:
-                        actor = User.objects.filter(id=uuid.UUID(editor_user_id)).first()
-                    except ValueError:
-                        actor = None
+            actor = None
+            if isinstance(editor_user_id, str):
+                try:
+                    actor = User.objects.filter(id=uuid.UUID(editor_user_id)).first()
+                except ValueError:
+                    actor = None
+            if document.title != previous_title:
                 record_activity(
                     workspace=document.workspace,
                     actor=actor,
@@ -1012,20 +1013,28 @@ class CollabPersistView(APIView):
                     "source_revision": revision,
                 },
             )
-            if (
+            automatic_snapshots = DocumentSnapshot.objects.filter(
+                document=document,
+                reason=SnapshotReason.AUTOMATIC,
+            )
+            latest_automatic = automatic_snapshots.order_by("-created_at", "-id").first()
+            due_by_time = (
+                latest_automatic is not None
+                and (timezone.now() - latest_automatic.created_at).total_seconds()
+                >= AUTOMATIC_SNAPSHOT_INTERVAL_SECONDS
+            )
+            due_by_revision = (
                 revision % AUTOMATIC_SNAPSHOT_INTERVAL == 0
-                and not DocumentSnapshot.objects.filter(
-                    document=document,
-                    reason=SnapshotReason.AUTOMATIC,
-                    revision=revision,
-                ).exists()
-            ):
+                and not automatic_snapshots.filter(revision=revision).exists()
+            )
+            if due_by_revision or due_by_time:
                 create_snapshot(
                     document=document,
                     state_bytes=yjs_state,
                     revision=revision,
                     content_epoch=document.content_epoch,
                     reason=SnapshotReason.AUTOMATIC,
+                    author_id=actor.id if actor else None,
                 )
         return Response(
             {

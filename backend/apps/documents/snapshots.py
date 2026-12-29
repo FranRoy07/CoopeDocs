@@ -9,6 +9,7 @@ from apps.documents.models import (
 AUTOMATIC_SNAPSHOT_LIMIT = 30
 MANUAL_SNAPSHOT_LIMIT = 10
 AUTOMATIC_SNAPSHOT_INTERVAL = 50
+AUTOMATIC_SNAPSHOT_INTERVAL_SECONDS = 300
 
 
 def snapshot_config_context(document: Document) -> dict:

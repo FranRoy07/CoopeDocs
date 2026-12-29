@@ -3,7 +3,7 @@
 Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en colaboración real, persistencia en base de datos y trabajo offline.
 
 > **Estado actual (2026-12-29):** Fases 1, 2, 3, **Fase B (deploy demo en Render)** y **Entregas UX 1-3** completadas. Demo: https://coopedocs.onrender.com (API: https://coopedocs-api.onrender.com · colaboración WSS: wss://coopedocs-collaboration.onrender.com, plan free).  
-> **Validado localmente:** backend `151 passed` + `ruff` OK; frontend `10 tests` + build; collaboration `7 tests` + build; Playwright E2E `23/23`. **Smoke productivo (dominio nuevo + CSP enforce):** registro, edición colaborativa WSS con 2 usuarios, notificaciones, enlace público con contraseña/comentarios, correo real Brevo y portada en Neon Object Storage OK.  
+> **Validado localmente:** backend `151 passed` + `ruff` OK; frontend `10 tests` + build; collaboration `7 tests` + build; Playwright E2E `27/27`. **Smoke productivo (dominio nuevo + CSP enforce):** registro, edición colaborativa WSS con 2 usuarios, notificaciones, enlace público con contraseña/comentarios, correo real Brevo y portada en Neon Object Storage OK.  
 > **Pendiente / próximo:** dominio propio, Redis/Upstash para cuando se escale a plan pago, exportar tamaños de fuente en HTML/PDF/DOCX y promoción de staff para `/app/admin`; ver `docs/DEPLOY_RENDER.md` y `docs/AUDIT_2026-12-29.md`.
 
 ## Fuente de verdad documental
@@ -19,9 +19,10 @@ Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en col
 - **Workspaces y permisos:** workspaces, membresías, roles, invitaciones por correo y por enlace, gestión de miembros y control de acceso.
 - **Documentos y colecciones:** CRUD, colecciones, 26 plantillas con estructura inicial y campos tipados (receta, wiki, presupuesto, inventario, tareas, acta, CV, etc.), vista previa, favoritas y plantillas guardadas por el usuario; diseño de colección configurable.
 - **Editor local/cloud:** editor TipTap + Yjs, persistencia local (IndexedDB), modo invitado; rediseño estilo Google Docs con barra compacta, toolbar unificada (selector de estilo y tamaño A−/A+ con atajos de teclado), títulos h1-h3 con tamaños reales, panel lateral de iconos/drawer inferior en móvil y hojas A4 con separadores y número de página.
-- **Modo invitado + importación:** documentos locales invitado e importación a cuenta (flujo de registro/importación).
+- **Modo invitado + importación:** documentos locales invitado guardados en IndexedDB, sección "Documentos recientes" en el inicio para reabrirlos, historial de versiones local (automático/manual/restauración) e importación a cuenta (flujo de registro/importación).
+- **PWA / offline:** app instalable; online funciona todo; offline el shell se sirve desde caché, modo invitado completo e historial local, y documentos en la nube ya abiertos o con metadatos en caché se pueden abrir y editar sin conexión (IndexedDB) y sincronizar al volver.
 - **Colaboración:** JWT de colaboración, sincronización realtime (Hocuspocus/Yjs), persistencia y restauración de estado.
-- **Comentarios e historial:** comentarios/hilos y snapshots/restauración (Etapa 7).
+- **Comentarios e historial:** comentarios/hilos y versiones/restauración; historial tipo Google Docs accesible desde la barra superior del editor, con línea de tiempo agrupada por día, vista previa, versiones automáticas (cada 50 revisiones o 5 minutos) y manuales, y autor. En invitado el historial es local (IndexedDB) con restauración.
 - **Búsqueda avanzada:** filtros, resaltado, orden, paginación / cargar más.
 - **Papelera y actividad:** borrado lógico, restauración, purga, registro de actividad.
 - **Exportación:** Markdown/HTML/TXT/JSON/PDF/DOCX/CSV con campos estructurados, tablas, ingredientes, pasos y relaciones; CSV neutraliza fórmulas; impresión solo del documento; invitado puede exportar `.md`, `.html` y `.json`.
@@ -154,8 +155,9 @@ npx playwright test --reporter=list
 - **Deploy/demo en Render:** activo en https://coopedocs.onrender.com (ver [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md)); la URL histórica `coopedocs-frontend.onrender.com` quedó retirada (404).
 - **Exportación PDF/DOCX:** incluye campos estructurados, tablas, ingredientes/pasos y relaciones; el cuerpo rico se exporta como texto con párrafos (imágenes embebidas no incluidas aún). **Pendiente:** extender las exportaciones para conservar tamaños de fuente personalizados del editor.
 - **Escalado futuro:** Redis/Upstash para throttles/caché compartidos queda pendiente para cuando se pase a un plan pago con varios workers; y dominio propio más adelante (por ahora se mantiene el subdominio gratuito de Render).
+- **PWA offline:** en navegadores/plataformas con service worker se puede abrir sin conexión el shell, documentos invitados y documentos en la nube cacheados (con último usuario/sesión local y metadatos en `localStorage`); login, compartir, correos, exportaciones del servidor y comentarios siguen requiriendo conexión.
 - **Imágenes cloud/portadas:** requieren storage configurado; las URLs de assets ya son estables vía proxy autenticado.
-- **E2E:** 23 escenarios Playwright en verde localmente (16 funcionales + 2 de accesibilidad axe + 2 de ensayo multiusuario + 5 de responsive/móvil y editor).
+- **E2E:** 27 escenarios Playwright en verde localmente (16 funcionales + 2 de accesibilidad axe + 2 de ensayo multiusuario + 5 de responsive/móvil y editor + 3 de historial/guardado invitado + 1 de PWA offline con build de producción y service worker). `npm run test:e2e` compila antes de correr Playwright.
 - **Documentación:** `ERS-CoopeDocs.md` queda como especificación histórica local; el estado operativo está en `docs/PROJECT_PROGRESS.md`.
 - **Documentación**: esta etapa actualiza la documentación; seguir revisando coherencia al cerrar pendientes.
 

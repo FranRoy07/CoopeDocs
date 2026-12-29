@@ -12,7 +12,7 @@ import PublicCollectionPage from './features/share/PublicCollectionPage';
 import OpenFilePage from './features/import/OpenFilePage';
 import type { GuestDocumentIndex } from './lib/guestDocuments';
 import { getPendingGuestDocuments } from './lib/importGuestDocuments';
-import { createGuestDocument, listGuestDocuments, saveGuestPendingHtml, plainTextToHtml } from './lib/guestDocuments';
+import { createGuestDocument, getRecentGuestDocuments, listGuestDocuments, saveGuestPendingHtml, plainTextToHtml } from './lib/guestDocuments';
 import { useI18n } from './lib/i18n';
 import { trackEvent } from './lib/analytics';
 import AppShell from './components/AppShell';
@@ -53,11 +53,45 @@ function isAuthUserPayload(payload: unknown): payload is { user: AuthUser } {
 const isPublicAuthPath = (candidate: string) =>
   candidate === '/' || candidate === '/login' || candidate === '/register';
 
+const AUTH_CACHE_KEY = 'coopedocs.auth.user.v1';
+
+function isAuthUser(value: unknown): value is AuthUser {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    'email' in value &&
+    'name' in value &&
+    typeof (value as { id?: unknown }).id === 'string' &&
+    typeof (value as { email?: unknown }).email === 'string'
+  );
+}
+
+function readCachedAuthUser(): AuthUser | null {
+  try {
+    const raw = window.localStorage.getItem(AUTH_CACHE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isAuthUser(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedAuthUser(user: AuthUser | null): void {
+  try {
+    if (user) window.localStorage.setItem(AUTH_CACHE_KEY, JSON.stringify(user));
+    else window.localStorage.removeItem(AUTH_CACHE_KEY);
+  } catch {
+    // Si el almacenamiento no está disponible, la app sigue funcionando online.
+  }
+}
+
 export default function App() {
   const { t } = useI18n();
   const [path, setPath] = useState(() => window.location.pathname || '/');
-  const [authUser, setAuthUserState] = useState<AuthUser | null>(null);
-  const authUserRef = useRef<AuthUser | null>(null);
+  const [authUser, setAuthUserState] = useState<AuthUser | null>(() => readCachedAuthUser());
+  const authUserRef = useRef<AuthUser | null>(readCachedAuthUser());
   const [authChecked, setAuthChecked] = useState(false);
   const [authRefresh, setAuthRefresh] = useState(0);
   const [importForUser, setImportForUser] = useState<AuthUser | null>(null);
@@ -70,6 +104,7 @@ export default function App() {
   const setAuthUser = (next: AuthUser | null) => {
     authUserRef.current = next;
     setAuthUserState(next);
+    writeCachedAuthUser(next);
   };
 
   const navigate = useCallback((to: string, options: { replace?: boolean } = {}) => {
@@ -123,6 +158,7 @@ export default function App() {
         const nextUser = signedIn && isAuthUserPayload(payload) ? payload.user : null;
         authUserRef.current = nextUser;
         setAuthUserState(nextUser);
+        writeCachedAuthUser(nextUser);
         if (controller.signal.aborted) return;
         const currentPath = window.location.pathname || '/';
         const hasSharePayload = ['share_title', 'share_text', 'share_url'].some((key) =>
@@ -138,8 +174,15 @@ export default function App() {
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted && !isAbortError(error)) {
-          authUserRef.current = null;
-          setAuthUserState(null);
+          // Sin conexión: conservar la última sesión conocida para abrir documentos
+          // desde IndexedDB. Un 401 real (respuesta del servidor) sí limpia la sesión.
+          const cached = readCachedAuthUser();
+          const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+          if (!offline || !cached) {
+            authUserRef.current = null;
+            setAuthUserState(null);
+            if (!offline) writeCachedAuthUser(null);
+          }
         }
       })
       .finally(() => {
@@ -147,6 +190,14 @@ export default function App() {
       });
     return () => controller.abort();
   }, [authRefresh]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      if (authUserRef.current) setAuthRefresh((value) => value + 1);
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []);
 
   useEffect(() => {
     if (!authChecked || authUser) return;
@@ -449,6 +500,7 @@ export default function App() {
     if (guestDocument) {
       return (
         <GuestEditor
+          key={guestDocument.id}
           document={guestDocument}
           onClose={() => goBackOr('/guest', navigate)}
           onHome={() => navigate('/')}
@@ -512,6 +564,9 @@ export default function App() {
       </AppShell>
     );
   }
+
+  const recentGuestDocuments = getRecentGuestDocuments(4);
+  const recentGuestTemplateMap = new Map(TEMPLATE_CARDS.map((card) => [card.key, card]));
 
   return (
     <AppShell
@@ -581,11 +636,47 @@ export default function App() {
           </div>
         </section>
 
+        {recentGuestDocuments.length > 0 ? (
+          <section aria-labelledby="recent-docs-title" className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="recent-docs-title" className="text-lg font-semibold">Documentos recientes</h2>
+                <p className="mt-1 text-sm text-slate-400">Continúa donde lo dejaste. Estos documentos están guardados en este navegador.</p>
+              </div>
+              <button type="button" onClick={() => navigate('/guest')} className="btn-ghost btn-sm">
+                {t('landing.myLocalDocs')}
+              </button>
+            </div>
+            <div className="doc-recent-grid mt-4">
+              {recentGuestDocuments.map((doc) => {
+                const card = doc.templateKey ? recentGuestTemplateMap.get(doc.templateKey) : undefined;
+                return (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => navigate(`/guest/doc/${doc.id}`)}
+                    className="doc-recent-card"
+                  >
+                    <span className="doc-recent-icon" aria-hidden="true">{card?.icon ?? '📄'}</span>
+                    <span className="min-w-0 flex-1 text-left">
+                      <span className="block truncate text-sm font-semibold text-[var(--app-text)]">{doc.title || 'Documento sin título'}</span>
+                      <span className="mt-1 block text-xs text-[var(--app-muted)]">
+                        {card?.name ?? 'Documento'} · {new Date(doc.updatedAt).toLocaleString()}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs font-semibold text-[var(--app-accent)]">Abrir</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+
         <section aria-labelledby="templates-title" className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
           <h2 id="templates-title" className="text-lg font-semibold">{t('landing.templatesTitle')}</h2>
           <p className="mt-1 text-sm text-slate-400">{t('landing.templatesLead')}</p>
           <div className="mt-4">
-            <TemplateGallery onSelect={openGuestTemplate} />
+            <TemplateGallery onSelect={openGuestTemplate} recentTitle="Plantillas usadas recientemente" />
           </div>
         </section>
       </div>

@@ -2,9 +2,9 @@
 
 Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en colaboración real, persistencia en base de datos y trabajo offline.
 
-> **Estado actual (2026-12-29):** Fases 1, 2, 3 y **Fase B (deploy demo en Render)** completadas. Demo: https://coopedocs-frontend.onrender.com (API: https://coopedocs-api.onrender.com · colaboración WSS: wss://coopedocs-collaboration.onrender.com, plan free).  
-> **Validado localmente:** backend `151 passed` + `ruff` OK; frontend `10 tests` + build; collaboration `7 tests` + build; Playwright E2E `18/18`. **Smoke productivo:** registro, edición colaborativa WSS con 2 usuarios, notificaciones, enlace público con contraseña/comentarios, correo real Brevo y portada en Neon Object Storage OK.  
-> **Pendiente / próximo:** dominio propio, Redis/Upstash para throttles compartidos, CSP del frontend estático y promoción de staff para `/app/admin`; ver `docs/DEPLOY_RENDER.md` y `docs/AUDIT_2026-12-29.md`.
+> **Estado actual (2026-12-29):** Fases 1, 2, 3, **Fase B (deploy demo en Render)** y **Entregas UX 1-3** completadas. Demo: https://coopedocs.onrender.com (API: https://coopedocs-api.onrender.com · colaboración WSS: wss://coopedocs-collaboration.onrender.com, plan free).  
+> **Validado localmente:** backend `151 passed` + `ruff` OK; frontend `10 tests` + build; collaboration `7 tests` + build; Playwright E2E `23/23`. **Smoke productivo (dominio nuevo + CSP enforce):** registro, edición colaborativa WSS con 2 usuarios, notificaciones, enlace público con contraseña/comentarios, correo real Brevo y portada en Neon Object Storage OK.  
+> **Pendiente / próximo:** dominio propio, Redis/Upstash para cuando se escale a plan pago, exportar tamaños de fuente en HTML/PDF/DOCX y promoción de staff para `/app/admin`; ver `docs/DEPLOY_RENDER.md` y `docs/AUDIT_2026-12-29.md`.
 
 ## Fuente de verdad documental
 
@@ -18,7 +18,7 @@ Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en col
 - **Cuentas y acceso:** registro, login, logout, sesión, CSRF, recuperación de contraseña, cambio de contraseña, cambio de correo con token, exportar datos y eliminar cuenta (anonimización).
 - **Workspaces y permisos:** workspaces, membresías, roles, invitaciones por correo y por enlace, gestión de miembros y control de acceso.
 - **Documentos y colecciones:** CRUD, colecciones, 26 plantillas con estructura inicial y campos tipados (receta, wiki, presupuesto, inventario, tareas, acta, CV, etc.), vista previa, favoritas y plantillas guardadas por el usuario; diseño de colección configurable.
-- **Editor local/cloud:** editor TipTap + Yjs, persistencia local (IndexedDB), modo invitado.
+- **Editor local/cloud:** editor TipTap + Yjs, persistencia local (IndexedDB), modo invitado; rediseño estilo Google Docs con barra compacta, toolbar unificada (selector de estilo y tamaño A−/A+ con atajos de teclado), títulos h1-h3 con tamaños reales, panel lateral de iconos/drawer inferior en móvil y hojas A4 con separadores y número de página.
 - **Modo invitado + importación:** documentos locales invitado e importación a cuenta (flujo de registro/importación).
 - **Colaboración:** JWT de colaboración, sincronización realtime (Hocuspocus/Yjs), persistencia y restauración de estado.
 - **Comentarios e historial:** comentarios/hilos y snapshots/restauración (Etapa 7).
@@ -26,7 +26,7 @@ Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en col
 - **Papelera y actividad:** borrado lógico, restauración, purga, registro de actividad.
 - **Exportación:** Markdown/HTML/TXT/JSON/PDF/DOCX/CSV con campos estructurados, tablas, ingredientes, pasos y relaciones; CSV neutraliza fórmulas; impresión solo del documento; invitado puede exportar `.md`, `.html` y `.json`.
 - **Panel de administración (staff):** gestión básica de usuarios, logs (con export CSV), config y health.
-- **UI/UX:** AppShell compartido, 16 temas, accesibilidad base, responsividad, toasts/confirmaciones, perfil con avatar local e iniciales, dashboard por secciones y onboarding descartable.
+- **UI/UX:** AppShell compartido, 16 temas (selector adaptable con bottom sheet y scroll en móvil), accesibilidad, responsive auditado a 360/768 px, toasts/confirmaciones, perfil con avatar local e iniciales, dashboard por secciones y onboarding descartable.
 
 ## Estructura del repositorio
 
@@ -128,10 +128,11 @@ npx playwright test --reporter=list
 
 ## Deploy demo (Fase B, Render free)
 
-- Blueprint `render.yaml` con 3 servicios free: `coopedocs-api` (Django/gunicorn + migraciones al arrancar), `coopedocs-collaboration` (Hocuspocus/Yjs) y `coopedocs-frontend` (sitio estático con rewrite `/api/*` → API).
-- Guía y estado del deploy: [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md); smoke productivo reutilizable: `frontend/scripts/smoke-prod.mjs`.
-- Neon PostgreSQL (main), Neon Object Storage (`coopedocs-covers` con CORS restringido al origen del frontend) y Brevo SMTP por puerto 2525 (Render free bloquea 25/465/587).
-- Límites Render free: API y colaboración se duermen tras 15 min sin tráfico (despertar ~1 min); el frontend estático siempre está disponible.
+- Blueprint `render.yaml` con 3 servicios free: `coopedocs-api` (Django/gunicorn + migraciones al arrancar), `coopedocs-collaboration` (Hocuspocus/Yjs) y `coopedocs` (sitio estático en https://coopedocs.onrender.com con rewrite `/api/*` → API). Los secretos van declarados con `sync: false` y se cargan en Render.
+- Guía y estado del deploy: [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md); smoke productivo reutilizable: `frontend/scripts/smoke-prod.mjs` (por defecto contra https://coopedocs.onrender.com, configurable con `SMOKE_BASE`).
+- Neon PostgreSQL (main), Neon Object Storage (`coopedocs-covers` con CORS restringido a https://coopedocs.onrender.com + localhost) y Brevo SMTP por puerto 2525 (Render free bloquea 25/465/587).
+- CSP aplicada en el sitio estático (`Content-Security-Policy` en modo enforce) tras validar en `Report-Only` con cero violaciones en el smoke productivo completo.
+- Límites Render free: API y colaboración se duermen tras 15 min de inactividad (despertar ~1 min); el frontend estático siempre está disponible y no consume horas-instancia. Neon Free escala el compute a cero a los 5 min y despierta solo en la siguiente consulta (los datos no se borran; no usar keep-alive).
 
 ## Llegada (Fase 3)
 
@@ -150,10 +151,11 @@ npx playwright test --reporter=list
 
 ## Notas y limitaciones actuales
 
-- **Fase B (deploy/demo en Render):** Blueprint listo en `render.yaml` y guía en [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md); falta cargar secretos de producción y ejecutar el deploy (requiere `RENDER_API_KEY`).
-- **Exportación PDF/DOCX:** incluye campos estructurados, tablas, ingredientes/pasos y relaciones; el cuerpo rico se exporta como texto con párrafos (imágenes embebidas no incluidas aún).
+- **Deploy/demo en Render:** activo en https://coopedocs.onrender.com (ver [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md)); la URL histórica `coopedocs-frontend.onrender.com` quedó retirada (404).
+- **Exportación PDF/DOCX:** incluye campos estructurados, tablas, ingredientes/pasos y relaciones; el cuerpo rico se exporta como texto con párrafos (imágenes embebidas no incluidas aún). **Pendiente:** extender las exportaciones para conservar tamaños de fuente personalizados del editor.
+- **Escalado futuro:** Redis/Upstash para throttles/caché compartidos queda pendiente para cuando se pase a un plan pago con varios workers; y dominio propio más adelante (por ahora se mantiene el subdominio gratuito de Render).
 - **Imágenes cloud/portadas:** requieren storage configurado; las URLs de assets ya son estables vía proxy autenticado.
-- **E2E:** 18 escenarios Playwright en verde localmente (14 funcionales + 2 de accesibilidad axe + 2 de ensayo multiusuario); falta integrarlos como gate de CI en Fase B.
+- **E2E:** 23 escenarios Playwright en verde localmente (16 funcionales + 2 de accesibilidad axe + 2 de ensayo multiusuario + 5 de responsive/móvil y editor).
 - **Documentación:** `ERS-CoopeDocs.md` queda como especificación histórica local; el estado operativo está en `docs/PROJECT_PROGRESS.md`.
 - **Documentación**: esta etapa actualiza la documentación; seguir revisando coherencia al cerrar pendientes.
 

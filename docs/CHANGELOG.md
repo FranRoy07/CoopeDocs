@@ -1,16 +1,32 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-12-29 - Entregas UX 1-3: móvil, editor Google Docs, URL y CSP
+
+### Añadido / Cambiado
+- **Móvil/tablet (Entrega 1):** selector de tema con portal y bottom sheet scrollable en móvil / popover con scroll en escritorio (fin del recorte); auditoría responsive 360×800 y 768×1024 en landing, auth, invitado, dashboard, editor y páginas públicas; corrección de superposición en `WikiFields` ("Atributos tipados" vs "Relaciones entre fichas") con `min-w-0`/`minmax(0,1fr)` y apilado en pantallas medianas.
+- **Neon:** documentado que Free escala a cero a los 5 min y despierta solo sin borrar datos; sin keep-alive.
+- **Editor estilo Google Docs (Entrega 2):** barra superior compacta (título editable, guardado, presencia, campana, Compartir, enfoque); toolbar única con scroll horizontal; panel lateral de iconos con drawer (bottom sheet con pestañas en móvil); hoja A4 centrada con separadores y badge de página; modo invitado sin banners grandes (acciones y menú Exportar en la barra); campos de plantilla debajo del documento.
+- **Tipografía y tamaño de letra:** estilos reales para h1/h2/h3/p; extensión Tiptap `FontSize` compatible con Yjs; selector de tamaño y botones A−/A+; selector "Párrafo / Título" y tamaño con el mismo estilo que "Negrita".
+- **URL y deploy (Entrega 3):** frontend en **https://coopedocs.onrender.com** (servicio estático `coopedocs` recreado vía Blueprint; antiguo `coopedocs-frontend` retirado). Actualizados `render.yaml` (`sync: false` para secretos, URLs nuevas), variables de Render, rewrite `/api/*` y CORS de S3. `render.yaml` conserva secretos existentes en syncs.
+- **CSP:** `Content-Security-Policy-Report-Only` validada con 0 violaciones en el smoke completo y luego `Content-Security-Policy` en enforce (script/connect/img/style/worker/frame-ancestors); eliminada la cabecera Report-Only residual del servicio.
+- **Pendiente documentado:** exportar tamaños de fuente personalizados en HTML/PDF/DOCX; Redis/Upstash para plan pago; dominio propio.
+
+### Validación
+- Frontend: typecheck, lint, **10 tests** y build OK. Playwright E2E **23/23** (incluye `responsive.spec.ts` con móvil/tablet, editor, tipografía, hojas, WikiFields y panel autenticado/público).
+- Backend: 151 tests + ruff/format; collaboration: 7 tests + typecheck/lint/build.
+- Smoke productivo completo OK en https://coopedocs.onrender.com con CSP enforce (WSS, comentarios/notificación, enlace público, Brevo, portada S3) y limpieza de datos de prueba.
+
 ## [Sin publicar] - 2026-12-29 - Fase B: deploy demo en Render free
 
 ### Añadido / Cambiado
-- **Blueprint Render completo (`render.yaml`):** 3 servicios free (`coopedocs-api`, `coopedocs-collaboration`, `coopedocs-frontend` estático con rewrite `/api/*` y fallback SPA), health checks, migraciones al arrancar, headers de seguridad y variables de producción sin prompts.
+- **Blueprint Render completo (`render.yaml`):** 3 servicios free (`coopedocs-api`, `coopedocs-collaboration`, `coopedocs` estático con rewrite `/api/*` y fallback SPA), health checks, migraciones al arrancar, headers de seguridad y variables de producción sin prompts.
 - **Ajustes para producción:** servidor de colaboración soporta `PORT`/`COLLAB_PORT` y falla rápido si en producción faltan `COLLAB_JWT_PUBLIC_KEY` o `INTERNAL_SERVICE_SECRET`; build de colaboración instala devDependencies (`npm ci --include=dev`).
 - **SMTP Brevo en Render free:** puerto `2525` (Render bloquea 25/465/587 en free).
 - **Subida S3 prefirmada:** portada e imágenes inline envían `Cache-Control` requerido por la firma (`cache-control;content-type;host`).
 - **Guía de deploy:** `docs/DEPLOY_RENDER.md`; script de smoke productivo `frontend/scripts/smoke-prod.mjs`.
 
 ### Deploy demo
-- Frontend: https://coopedocs-frontend.onrender.com
+- Frontend: https://coopedocs.onrender.com
 - API: https://coopedocs-api.onrender.com (`/api/v1/health/ready/` OK)
 - Colaboración: wss://coopedocs-collaboration.onrender.com
 

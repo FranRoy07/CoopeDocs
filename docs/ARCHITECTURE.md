@@ -106,3 +106,10 @@ CoopeDocs es una app web colaborativa con:
 - **i18n:** `frontend/src/lib/i18n.ts` (`useI18n`, `t`, `LanguagePicker`), diccionarios ES/EN/PT; cobertura en superficies principales.
 - **Validación:** backend **151**, frontend **10**, collaboration **6**, Playwright **18/18**.
 - **Roles en vivo:** `access-changed` envía `role-changed` con `userId` solo a las conexiones del usuario afectado; los usuarios en solo lectura no mutan el Y.Doc local (título/seeds) y la revalidación periódica notifica cambios de `readOnly`.
+
+## Actualización 2026-12-29: editor, CSP y dominio
+
+- **Editor (cloud e invitado):** `CloudEditor` y `GuestEditor` comparten `EditorToolbar` (selector de estilo y tamaño con `ToolbarMenu`, extensión `FontSize` en `frontend/src/lib/fontSize.ts`), `DocPaper` (hoja A4 visual con separadores y badge de página) y estilos de tipografía en `styles/index.css`. `CloudEditor` usa `DocumentDrawer` (rail de iconos + drawer lateral en escritorio, bottom sheet en móvil) y `DocumentTools` con pestaña controlada; `GuestEditor` reemplaza banners por acciones en la barra superior y menú Exportar.
+- **Colaboración:** `FontSize` es un mark de Tiptap que serializa `style="font-size: ..."` dentro del árbol Yjs; sigue funcionando offline (IndexedDB) y con `CollaborationCaret`.
+- **Frontend producción:** https://coopedocs.onrender.com, sitio estático con proxy `/api/*` al API, CSP enforce definida en `render.yaml` y CORS de S3 restringido a ese origen.
+- **Base de datos:** Neon PostgreSQL con scale-to-zero de 5 min (Free) sin keep-alive; datos persistentes.

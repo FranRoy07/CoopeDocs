@@ -1,11 +1,12 @@
 # Coope Docs — Pruebas
 
-## Estado actual (2026-12-29, tras pendientes Fase 3 + auditoría)
+## Estado actual (2026-12-29, tras Entregas UX 1-3)
 
 - Backend (SQLite e2e): **151 tests en verde** (`pytest --ds=config.settings_e2e -q`).
 - Frontend: **typecheck + lint + 10 tests (3 archivos) + build en verde**.
-- Colaboraci�n: tests en verde.
-- Playwright E2E: **18/18 en verde** (14 funcionales + 2 axe accesibilidad + 2 ensayo multiusuario/offline) (`frontend`, Chromium).
+- Colaboración: **7 tests + typecheck/lint/build en verde**.
+- Playwright E2E: **23/23 en verde** (16 funcionales + 2 axe accesibilidad + 2 ensayo multiusuario/offline + 5 responsive/editor) (`frontend`, Chromium).
+- Smoke productivo: OK en https://coopedocs.onrender.com con CSP enforce.
 - CI ejecuta tests backend (`pytest --ds=config.settings_e2e`), frontend y collaboration.
 
 > Nota: la configuraci�n E2E levanta backend con `backend/run_e2e.bat`, que recrea `backend/e2e_test.sqlite3`.
@@ -41,21 +42,19 @@ npm run build
 npx playwright test --reporter=list
 ```
 
-## Cobertura E2E actual (básica)
+## Cobertura E2E actual
 
-- Carga de app + modo invitado local (crear/recargar documento local).
-- Registro + workspace + documento + dos contextos + token colaboración + revocación.
+- `mvp.spec.ts`: carga de app + modo invitado local, registro + workspace + contextos aislados, flujo UX/dashboard, plantilla invitado, importación + enlaces públicos/invitación, export invitado, enlace con contraseña/comentarios y colección compartida, exportar datos.
+- `fase2.spec.ts`: importación invitado→cuenta, búsqueda avanzada, exportaciones, papelera, admin, colaboración real/offline/restauración/revocación.
+- `multiuser.spec.ts`: ensayo de 3 usuarios (compartir, editar, comentar, roles en vivo, retirar acceso) y reconexión offline.
+- `a11y.spec.ts`: axe (landing, login, editor invitado, dashboard, documentos, perfil).
+- `responsive.spec.ts`: 360×800 y 768×1024 sin scroll horizontal en landing/auth/invitado/dashboard/páginas públicas; ThemePicker bottom sheet con los 16 temas y scroll; editor con panel inferior en móvil, rail/drawer en escritorio, tipografía h1-h3, tamaño de letra A−/A+, separadores y badge de páginas, y WikiFields sin solapamiento.
+- Smoke productivo (`frontend/scripts/smoke-prod.mjs`): salud, registro, documento UI, WSS 2 usuarios, presencia, comentario/notificación, enlace público con contraseña/comentarios, correo Brevo, portada S3; base configurable con `SMOKE_BASE`.
 
-## Pendiente de pruebas (siguiente etapa)
+## Pendiente de pruebas / mejoras futuras
 
-- Ampliar Playwright:
-  - importación de documento local (register/login)
-  - búsqueda avanzada (filtros/orden/paginación)
-  - exportación MD/HTML
-  - panel admin (staff/no staff)
-  - papelera/restauración
-- Validación en PostgreSQL/Neon real (migraciones recientes + smoke funcional).
-- Smoke test en despliegue.
+- Exportaciones HTML/PDF/DOCX que conserven tamaños de fuente personalizados del editor.
+- Pruebas de carga/escala con Redis/Upstash cuando se pase a plan pago.
 
 ## Incidencias resueltas en esta sesión
 

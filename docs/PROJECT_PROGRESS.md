@@ -5,7 +5,7 @@
 - **Fecha:** 2026-12-29
 - **Estado general:** Plan maestro UX/UI Fases 1, 2 y 3 (Confianza, Plantillas 2.0/editor y Crecimiento/llegada) ejecutadas localmente y validadas. Las secciones siguientes conservan el histórico de fases previas.
 - **Validación vigente:** backend 151 tests + ruff/format OK; frontend typecheck/lint/10 tests/build OK; collaboration 6 tests + build OK; Playwright E2E 18/18 (incluye axe y ensayo multiusuario). Auditoría: docs/AUDIT_2026-12-29.md.
-- **Despliegue:** **Fase B completada en Render free** — demo en https://coopedocs-frontend.onrender.com (API https://coopedocs-api.onrender.com, colaboración wss://coopedocs-collaboration.onrender.com). Smoke productivo completo OK; detalle en `docs/DEPLOY_RENDER.md`. Auditoría: `docs/AUDIT_2026-12-29.md`.
+- **Despliegue:** **Fase B completada en Render free** — demo en https://coopedocs.onrender.com (API https://coopedocs-api.onrender.com, colaboración wss://coopedocs-collaboration.onrender.com). Smoke productivo completo OK; detalle en `docs/DEPLOY_RENDER.md`. Auditoría: `docs/AUDIT_2026-12-29.md`.
 
 ## Reorganización de fases (acordada)
 
@@ -189,24 +189,49 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
 
 ## Fase B - Deploy demo en Render (2026-12-29)
 
-- **Servicios Render (Blueprint free):** `coopedocs-api` (srv-dcpk1ukipgvc73b2cdtg, Python), `coopedocs-collaboration` (srv-dcpk1ukipgvc73b2cdo0, Node) y `coopedocs-frontend` (srv-dcpk1ukipgvc73b2cdog, sitio estático con rewrite `/api/*` → API). URLs: https://coopedocs-frontend.onrender.com, https://coopedocs-api.onrender.com, wss://coopedocs-collaboration.onrender.com.
+- **Servicios Render (Blueprint free):** `coopedocs-api` (srv-dcpk1ukipgvc73b2cdtg, Python), `coopedocs-collaboration` (srv-dcpk1ukipgvc73b2cdo0, Node) y `coopedocs` (srv-dcq0rcsipgvc73cjip4g, sitio estático con rewrite `/api/*` → API; el antiguo `coopedocs-frontend` quedó retirado). URLs: https://coopedocs.onrender.com, https://coopedocs-api.onrender.com, wss://coopedocs-collaboration.onrender.com.
 - **Configuración aplicada vía API de Render (sin exponer secretos):** `DATABASE_URL`/`DATABASE_URL_DIRECT` (Neon main; se usó `DATABASE_URL_UNPOOLED` porque el `DATABASE_URL_DIRECT` local apuntaba a un endpoint viejo y se corrigió también en `.env`), `COLLAB_JWT_PRIVATE_KEY`/`PUBLIC_KEY` (par Ed25519 nuevo de producción), `INTERNAL_SERVICE_SECRET` (nuevo compartido), Brevo SMTP (`smtp-relay.brevo.com:2525`), bucket Neon Object Storage `coopedocs-covers` y credenciales S3, `DJANGO_SECRET_KEY` generado por Render.
 - **Fixes surgidos del deploy:**
   1. Colaboración fallaba build en Render porque `NODE_ENV=production` hacía que `npm ci` omitiera devDependencies (typescript/@types/node) → `npm ci --include=dev`.
   2. Render free bloquea salida SMTP 25/465/587 → Brevo en puerto `2525` (STARTTLS).
   3. Subida de portada/imagen a S3 daba 403 `SignatureDoesNotMatch` porque la URL prefirmada incluye `cache-control` en `X-Amz-SignedHeaders` → frontend ahora envía `Cache-Control: public, max-age=31536000, immutable` en los PUT (portada e imágenes inline).
-- **S3 CORS:** bucket existente con CORS wildcard; restringido a `https://coopedocs-frontend.onrender.com` (+ localhost) con métodos PUT/GET/HEAD.
+- **S3 CORS:** bucket existente con CORS wildcard; restringido a `https://coopedocs.onrender.com` (+ localhost) con métodos PUT/GET/HEAD.
 - **Smoke productivo (`frontend/scripts/smoke-prod.mjs`):** salud API/DB (`/api/v1/health/ready/`), proxy `/api` del frontend, robots/sitemap/manifest/plantillas, registro y dashboard, crear documento en UI, enlace de invitación, 2 usuarias editando en tiempo real por WSS con presencia, comentario con mención + notificación, enlace público con contraseña + comentario anónimo, invitación por correo real vía Brevo, subida de portada a Neon Object Storage y lectura por API. Limpieza de cuentas/workspaces de prueba OK.
 - **Pendiente / próximos pasos:** dominio propio, Redis/Upstash para throttles compartidos, CSP del frontend estático, promover un usuario a staff para `/app/admin`, y tener en cuenta que API/colaboración free se duermen tras 15 min sin tráfico (~1 min de despertar).
 
 ## Pendientes principales
 
-1. **Reejecutar Playwright E2E completo** (`mvp.spec.ts`/`fase2.spec.ts`) en entorno de pruebas; `fase2.spec.ts` colaboración real sigue flaky localmente.
-2. **QA manual fina** (móvil/teclado/accesibilidad, 2-3 usuarios) y validaciones con storage/email reales.
-3. **Commit/push** cuando se apruebe (sin `.env`, DBs, `test-results`, `mejoras-coope-docs.md`).
-4. **Fase B (última):** deploy/demo + smoke real (queda al final).
+1. **Dominio propio** más adelante (por ahora se mantiene https://coopedocs.onrender.com gratuito).
+2. **Redis/Upstash** cuando se escale a plan pago con varios workers (throttles/caché compartidos).
+3. **Exportaciones con tamaños de fuente** personalizados (HTML/PDF/DOCX) y cuerpo rico más completo.
+4. **Staff para `/app/admin`** y QA manual periódica con usuarios reales.
+5. **Commit/push** sin `.env`, DBs, `test-results` ni `mejoras-coope-docs.md`.
 
 ## Nota
 
 - Fase 4 avanzada en base funcional (sin deploy). Fase 5 sigue pendiente (deploy/demo/smoke real).
 - No subir `.env`, DBs, `frontend/test-results`, ni `mejoras-coope-docs.md`.
+
+## Entregas UX 1-3: móvil, editor estilo Google Docs, URL y CSP (2026-12-29)
+
+### Entrega 1 - Fixes y móvil/tablet
+- **ThemePicker responsive:** portal a `document.body`; en móvil es un bottom sheet con scroll interno, backdrop y cierre con Escape/tap afuera; en escritorio es un popover anclado al botón con `max-height` y scroll. Se ven los 16 temas sin recortes por `overflow-hidden`.
+- **Auditoría responsive:** pruebas a 360×800 y 768×1024 en landing, login, registro, modo invitado, editor invitado, dashboard (Inicio, Documentos, Colecciones, Espacios, Actividad, Perfil), editor en la nube y páginas públicas de documento/colección; sin scroll horizontal global.
+- **WikiFields:** columnas y campos con `min-w-0`/`minmax(0,1fr)`, grid de dos columnas solo en pantallas muy anchas (`xl`) y secciones apiladas en tablet/móvil; corregida la superposición entre “Atributos tipados” y “Relaciones entre fichas”.
+- **Neon:** documentado que Free escala el compute a cero a los 5 min y despierta solo (no borra datos); sin keep-alive para no consumir las 100 CU-hours/mes.
+
+### Entrega 2 - Rediseño del editor + tipografía + hojas
+- **Estilo Google Docs (cloud e invitado):** barra superior compacta con título editable, estado de guardado, presencia, notificaciones y Compartir; toolbar única con scroll horizontal en móvil; panel lateral derecho con rail de iconos (Comentarios, Historial, Archivo, Compartir, Editar, Insertar, Ver, Relaciones, Actividad, Ajustes, Ayuda) que se abre como drawer en escritorio y como bottom sheet con pestañas en móvil; documento centrado sobre hoja A4 visual.
+- **Tipografía real:** tamaños diferenciados para Párrafo (16px), Título 1 (30px), Título 2 (24px) y Título 3 (19px), consistentes en temas y print.
+- **Tamaño de letra:** extensión Tiptap `FontSize` (mark con `style="font-size"` sincronizado por Yjs) + selector de tamaños y botones A−/A+ en la toolbar; funciona en editor en la nube e invitado.
+- **Toolbar consistente:** “Párrafo / Título 1/2/3” y “Tamaño de letra” usan el mismo componente/botón y estilos que “Negrita” (dropdown accesible con listbox y teclado).
+- **Hojas:** `DocPaper` mide la altura del contenido y dibuja separadores entre páginas cada ~1123px con etiqueta “Página N” y badge de página actual; `@media print` ajustado para saltos y bloques.
+- **Invitado limpio:** aviso de nube/onboarding reemplazado por acciones en la barra superior y menú “Exportar” (`.md`, `.html`, `.json`); campos de plantilla debajo del documento en tarjetas.
+- **Pendiente documentado:** las exportaciones HTML/PDF/DOCX todavía no conservan los tamaños de fuente personalizados.
+
+### Entrega 3 - URL, CSP, sync y cierre productivo
+- **URL final:** https://coopedocs.onrender.com (servicio estático `coopedocs`, creado por el Blueprint; Render no cambia el subdominio al renombrar un servicio existente, por eso se recreó y se retiró el servicio legacy `coopedocs-frontend`, que devuelve 404).
+- **Variables actualizadas:** API (`DJANGO_ALLOWED_HOSTS`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`), frontend (`SITE_URL`), CORS de S3/Neon Object Storage y rewrite `/api/*`; `render.yaml` con `sync: false` para secretos (Render preserva los valores existentes en syncs).
+- **CSP:** primero `Content-Security-Policy-Report-Only` validada con 0 violaciones en el smoke productivo completo; luego `Content-Security-Policy` en modo enforce (`default-src 'self'`, `script-src 'self'`, `style-src 'self' 'unsafe-inline'`, `img-src`/`connect-src` con `*.neon.tech`, `wss://coopedocs-collaboration.onrender.com`, `frame-ancestors 'none'`, etc.). Se eliminó la cabecera Report-Only residual del servicio.
+- **Validación:** frontend typecheck/lint/10 tests/build OK; Playwright E2E **23/23** (incluye 5 nuevas pruebas responsive/editor); smoke productivo completo OK sobre el dominio nuevo con CSP enforce; limpieza de cuentas/workspaces de prueba OK.
+- **Pendiente:** Redis/Upstash cuando se escale a pago, exportar tamaños de fuente, dominio propio, staff para `/app/admin`.

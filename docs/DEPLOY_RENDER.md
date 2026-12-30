@@ -128,3 +128,10 @@ Con `RENDER_API_KEY` en `.env`:
 - **Health check de API falla:** `/api/v1/health/ready/` devuelve 503 si Neon no responde; revisar credenciales/rama de Neon.
 - **Imágenes no suben:** verificar CORS del bucket S3 para `PUT` desde `https://coopedocs.onrender.com` y que el bucket exista (`coopedocs-covers`).
 - **Correos no salen:** Render free bloquea salida a puertos SMTP 25/465/587; usar puerto `2525` de Brevo (ya configurado) o un backend HTTP API. Verificar credenciales SMTP de Brevo (la clave SMTP es distinta de la API key `xkeysib-...`) y que `DEFAULT_FROM_EMAIL` sea un remitente verificado en Brevo.
+
+## Consumo en uso real y offline (2026-12-30)
+
+- **Offline no consume Render ni Neon:** al usar la PWA sin conexión (service worker + IndexedDB), no hay requests a la API ni al servicio de colaboración ni a PostgreSQL; por lo tanto no se consumen horas-instancia ni CU-hours mientras está offline. El sitio estático (`coopedocs`) no consume horas-instancia; solo cuenta ancho de banda y minutos de build. Al volver online, la primera petición despierta API/colaboración/Neon.
+- **Render Free (Hobby):** 750 horas-instancia por workspace y mes, compartidas por los dos web services free (`coopedocs-api` y `coopedocs-collaboration`). Consumen solo mientras están despiertos; se duermen tras 15 min sin tráfico HTTP/WebSocket y despertar tarda ~1 min. También hay 5 GB de egreso/mes y 500 minutos de build/mes; sin método de pago, agotar horas o egreso suspende los servicios free hasta el mes siguiente (no hay cobro automático).
+- **Neon Free:** 100 CU-hours por proyecto y mes, 1 GB de storage, 5 GB de transferencia pública y scale-to-zero a los 5 min. Con el compute mínimo (0.25 CU) equivalen a ~400 horas activas/mes; si se agotan, el compute se suspende hasta el próximo mes sin borrar datos.
+- **Uso mensual esperado:** sesiones normales de portafolio (minutos u horas por día, con servicios que se duermen solos) quedan muy por debajo de ambos límites. Lo que sí agotaría cuotas es un keep-alive/ping constante o dejar una sesión de edición abierta 24/7; no se recomienda hacerlo en plan free.

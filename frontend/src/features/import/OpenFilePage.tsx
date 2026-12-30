@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import AppShell from '../../components/AppShell';
 import { trackEvent } from '../../lib/analytics';
 import {
@@ -7,27 +7,32 @@ import {
   storePendingParsedImport,
 } from '../../lib/fileImport';
 import { createGuestDocument, saveGuestPendingHtml } from '../../lib/guestDocuments';
+import {
+  subscribeLaunchFiles,
+  takePendingLaunchFiles,
+} from '../../lib/launchFiles';
 
 export default function OpenFilePage({
   authenticated,
+  authPending = false,
   onNavigate,
 }: {
   authenticated: boolean;
+  authPending?: boolean;
   onNavigate: (path: string, options?: { replace?: boolean }) => void;
 }) {
-  const [status, setStatus] = useState('Preparando archivo…');
+  const [status, setStatus] = useState('Preparando archivo.');
   const [error, setError] = useState('');
-  const processedRef = useRef(false);
 
-  const processFile = async (file: File) => {
+  const processFile = useCallback(async (file: File) => {
     setError('');
-    setStatus('Importando archivo…');
+    setStatus('Importando archivo.');
     try {
       if (authenticated) {
         const parsed = await parseImportFile(file);
         storePendingParsedImport(parsed);
         trackEvent('import_file_used', { source: 'file_handler', format: file.name.split('.').pop() ?? '' });
-        setStatus('Archivo listo. Abriendo tu espacio…');
+        setStatus('Archivo listo. Abriendo tu espacio.');
         onNavigate('/app/documentos', { replace: true });
         return;
       }
@@ -35,30 +40,38 @@ export default function OpenFilePage({
       const document = createGuestDocument(parsed.title, 'free');
       saveGuestPendingHtml(document.id, parsed.html);
       trackEvent('guest_doc_created', { source: 'file_handler' });
-      setStatus('Archivo listo. Abriendo el editor…');
+      setStatus('Archivo listo. Abriendo el editor.');
       onNavigate(`/guest/doc/${document.id}`, { replace: true });
     } catch (err) {
       setStatus('');
       setError(err instanceof Error ? err.message : 'No se pudo importar el archivo.');
     }
-  };
+  }, [authenticated, onNavigate]);
 
   useEffect(() => {
+    if (authPending) return;
+    let disposed = false;
+    const handleFiles = (files: File[]) => {
+      if (disposed || files.length === 0) return;
+      const file = files[0];
+      if (file) void processFile(file);
+    };
+    const unsubscribe = subscribeLaunchFiles(handleFiles);
     const timer = window.setTimeout(() => {
-      if (processedRef.current) return;
-      processedRef.current = true;
-      const pending = (window as Window & { __coopedocsPendingFiles?: File[] }).__coopedocsPendingFiles;
-      if (pending && pending.length > 0) {
-        const file = pending[0];
-        (window as Window & { __coopedocsPendingFiles?: File[] }).__coopedocsPendingFiles = [];
-        if (file) void processFile(file);
-        return;
+      if (disposed) return;
+      const initialFiles = takePendingLaunchFiles();
+      if (initialFiles.length > 0) {
+        handleFiles(initialFiles);
+      } else {
+        setStatus('');
       }
-      setStatus('');
     }, 0);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- procesa el archivo una sola vez al montar
-  }, []);
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [authPending, processFile]);
 
   return (
     <AppShell

@@ -7,6 +7,8 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { registerSW } from 'virtual:pwa-register';
 import { applyThemePrefs, loadThemePrefs } from './lib/themes';
 import { getLanguage } from './lib/i18n';
+import { queueLaunchFiles, resolveLaunchFiles, type LaunchFileEntry } from './lib/launchFiles';
+import { navigateTo } from './lib/navigation';
 import './styles/index.css';
 
 applyThemePrefs(loadThemePrefs());
@@ -32,20 +34,25 @@ createRoot(rootElement).render(
 registerSW({ immediate: true });
 
 interface LaunchParamsLike {
-  files?: File[];
+  files?: LaunchFileEntry[];
 }
 
 const launchWindow = window as Window & {
   launchQueue?: { setConsumer: (consumer: (params: LaunchParamsLike) => void) => void };
-  __coopedocsPendingFiles?: File[];
 };
 
 if (launchWindow.launchQueue) {
-  launchWindow.launchQueue.setConsumer((params) => {
+  launchWindow.launchQueue.setConsumer(async (params) => {
     if (!params.files || params.files.length === 0) return;
-    launchWindow.__coopedocsPendingFiles = params.files;
+    const files = await resolveLaunchFiles(params.files);
+    if (files.length === 0) return;
+    queueLaunchFiles(files);
     if (window.location.pathname !== '/open-file') {
-      window.location.assign('/open-file');
+      // Navegación SPA: un reload perdería los File recibidos del sistema operativo.
+      navigateTo('/open-file');
+      window.setTimeout(() => {
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }, 0);
     }
   });
 }

@@ -307,3 +307,13 @@ Toda decisión que cambie tecnologías, arquitectura, modelo de datos o segurida
 ### D-2026-12-30-07 - Verificación de Google Search Console servida desde el frontend estático
 - **Decisión:** versionar el archivo `frontend/public/googlea00b8345bc0aca00.html` para que el build de Render lo copie a `dist/` y quede disponible en la raíz del dominio. El `SITE_URL` de Render genera `robots.txt` y `sitemap.xml` con `https://coopedocs.onrender.com` en el build de producción.
 - **Motivo:** habilitar la verificación de propiedad por archivo HTML en Search Console sin tocar la API ni añadir rutas al backend.
+
+### D-2026-12-30-08 - Apertura directa de archivos desde el sistema operativo
+- **Decisión:** consumir `window.launchQueue` en `main.tsx`, normalizar `File`/`FileSystemFileHandle`, encolar en un módulo en memoria (`launchFiles.ts`) y navegar por SPA a `/open-file` con `navigateTo` + `popstate` (nunca `location.assign`). `OpenFilePage` se suscribe a nuevas aperturas, espera la resolución de sesión cuando no hay usuario cacheado y conserva la importación manual. Manifest PWA con `launch_handler.client_mode = "focus-existing"`.
+- **Motivo:** en la implementación anterior la recarga completa perdía los archivos en memoria y el montaje único de `OpenFilePage` no atendía lanzamientos tardíos; además el handle real de la API requiere `getFile()`.
+- **Alcance/limitación:** funciona con la PWA instalada en navegadores Chromium de escritorio; en pestañas normales el SO no puede inyectar archivos por seguridad. La importación manual sigue siendo el fallback y no cambia permisos, validaciones ni límites del backend.
+- **Icono de archivo en Windows:** el `DefaultIcon` del ProgId de la PWA es un ajuste del registro de Windows (se corrigió localmente para el equipo del usuario); no se versiona ni se modifica desde la app.
+
+### D-2026-12-30-09 - Uso offline y cuotas del plan gratuito
+- **Decisión:** documentar que el uso offline de la PWA (service worker + IndexedDB) no genera tráfico a Render/Neon y por lo tanto no consume horas-instancia ni CU-hours; el sitio estático no consume horas-instancia. El límite de Render Free es de 750 horas-instancia/mes por workspace, compartidas entre API y colaboración (que se duermen a los 15 min sin tráfico), más 5 GB de egreso/mes y 500 min de build/mes en Hobby. Neon Free otorga 100 CU-hours/proyecto/mes, 1 GB de storage y 5 GB de transferencia, con scale-to-zero a los 5 min.
+- **Motivo:** dejar explícito el consumo real para uso regular y evitar keep-alive/pings innecesarios; con uso normal de portafolio el consumo queda muy por debajo de los límites, pero dejar una sesión de edición abierta 24/7 o pings constantes sí puede agotar las horas.

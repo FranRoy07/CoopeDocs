@@ -454,3 +454,9 @@ Se completaron y verificaron los items de calidad y portfolio requeridos por la 
 
 - **Paginación móvil:** corregida la oscilación de páginas en documentos largos importados; `DocPaper` mide con la altura renderizada real de los gaps y evita la realimentación del `ResizeObserver` tras despachar saltos de página. Nueva prueba E2E de estabilidad en 390×844 (`pagination.spec.ts`), Playwright 34/34.
 - **SEO/verificación:** agregado `frontend/public/googlea00b8345bc0aca00.html` para verificación de Google Search Console en el dominio de Render.
+
+## [Sin publicar] - 2026-12-30 - Apertura directa de archivos desde el escritorio
+
+- **File Handling API:** abrir un `.md`/`.txt`/`.html`/`.docx` con Coope Docs instalada ahora importa directo el archivo sin volver a elegirlo. Se corrigieron la pérdida de archivos por recarga completa, la carrera de montaje de `/open-file`, el doble efecto de StrictMode y el soporte de `FileSystemFileHandle` (`getFile()`). Navegación SPA + cola en memoria (`launchFiles.ts`), `launch_handler: focus-existing` en el manifest y suscripción a nuevas aperturas; la importación manual existente se mantiene.
+- **Icono `.md` en Windows:** corregido localmente el `DefaultIcon` del ProgId de la PWA de Brave para mostrar el logo de Coope Docs en lugar de una hoja en blanco (ajuste de registro del equipo, no versionado).
+- **Pruebas:** frontend 17 tests (4 nuevos de `launchFiles`), Playwright 37/37 (3 nuevos en `open-file.spec.ts`). Documentación de cuotas de Render/Neon y del comportamiento offline actualizada en `PROJECT_PROGRESS.md`, `DECISIONS.md`, `TESTING.md` y `DEPLOY_RENDER.md`.

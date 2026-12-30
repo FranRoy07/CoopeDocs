@@ -360,7 +360,8 @@ export default function App() {
     return (
       <OpenFilePage
         authenticated={Boolean(authUser)}
-        onNavigate={(to, options) => navigate(to, options)}
+        authPending={!authChecked && !authUser}
+        onNavigate={navigate}
       />
     );
   }

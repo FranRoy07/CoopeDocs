@@ -48,6 +48,9 @@ export default defineConfig({
             },
           },
         ],
+        launch_handler: {
+          client_mode: 'focus-existing',
+        },
       },
       workbox: {
         navigateFallback: '/index.html',

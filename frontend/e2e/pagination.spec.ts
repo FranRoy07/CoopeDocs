@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { Buffer } from 'node:buffer';
 
 const CHUNK = 'Texto largo de prueba para comprobar que la paginación avanza de página correctamente. ';
 
@@ -72,4 +73,41 @@ test('paginación: párrafos normales y texto con Enter siguen avanzando de pág
   await expect(page.locator('.doc-page-badge')).toContainText(new RegExp(`Página \\d+ de ${gapCount + 1}`));
   await expect(editor).toContainText('Párrafo 1: contenido de prueba');
   await expect(editor).toContainText('Párrafo 40: contenido de prueba');
+});
+
+test('paginación móvil: documento importado largo queda estable y no oscila', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/open-file');
+  const paragraph = CHUNK.repeat(4);
+  const markdown = Array.from(
+    { length: 45 },
+    (_, index) => `## Sección ${index + 1}\n\n${paragraph}\n\n${paragraph}`,
+  ).join('\n\n');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'largo.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from(markdown, 'utf-8'),
+  });
+  await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.doc-page-gap').first()).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(1000);
+  const measure = () =>
+    page.evaluate(() => {
+      const paper = document.querySelector('.doc-paper')?.getBoundingClientRect();
+      const gaps = Array.from(document.querySelectorAll('.doc-page-gap')).map((element) =>
+        Math.round(element.getBoundingClientRect().top * 100) / 100,
+      );
+      return {
+        paperHeight: Math.round((paper?.height ?? 0) * 100) / 100,
+        paperTop: Math.round((paper?.top ?? 0) * 100) / 100,
+        gaps,
+        badge: document.querySelector('.doc-page-badge')?.textContent ?? '',
+      };
+    });
+  const first = await measure();
+  expect(first.gaps.length).toBeGreaterThanOrEqual(5);
+  await page.waitForTimeout(1500);
+  const second = await measure();
+  expect(second).toEqual(first);
 });

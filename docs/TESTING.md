@@ -73,10 +73,15 @@ npx playwright test --reporter=list
 - **Backend:** `pytest --ds=config.settings_e2e -q` → **161 tests** (nuevo `tests/test_stage21_security.py`: cuotas de creación, throttle por email entre IPs, `Content-Length` firmado y limpieza de asset inválido, rechazo 413 de Yjs, DOCX bomba/inválido, fail-fast de secreto, docs restringidas, purga de analytics, rate limit de admin, búsqueda con payload SQLi/HTML). `ruff check` y `ruff format --check` limpios.
 - **Frontend:** `npm run typecheck`, `npm run lint`, `npm test` → **13 tests** (nuevos `sanitizeHighlight.test.ts` con XSS/entidades) y `npm run build` OK. `npm audit --omit=dev` → 0 vulnerabilidades de producción (`vite-plugin-pwa` movido a devDependencies).
 - **Colaboración:** typecheck/lint → **7 tests** y build OK.
-- **Playwright E2E:** **33/33** con backend e2e + colaboración + Vite dev + preview PWA. Novedades en `responsive.spec.ts`:
+- **Playwright E2E:** **34/34** con backend e2e + colaboración + Vite dev + preview PWA. Novedades en `responsive.spec.ts`:
   - notificaciones con contenido largo en 320×568, 360×800, 800×360 y 1280×720: panel dentro del viewport, lista desplazable, cierre con Escape y backdrop en móvil;
   - vista previa de plantilla centrada y acotada en 320×568 y 800×360, cierre con Escape;
   - contexto táctil (`hasTouch`, `isMobile`) verifica `pointer: coarse` y objetivos ≥44px en cabecera/toolbar del editor;
   - rutas autenticadas a 320px (`/app`, `/app/espacios`, `/app/perfil`) sin overflow horizontal, además de 360 y 768.
 - **Matriz de auditoría de layout:** 222 mediciones en móviles (320×568, 360×800, 375×812, 390×844, 412×915, 430×932), tablets (600×960, 768×1024, 820×1180, 1024×768), landscape (800×360, 844×390, 915×412, 1024×600) y PC (1280×720, 1366×768, 1440×900, 1536×864, 1920×1080) sobre landing, auth, invitado, dashboard, editor, receta, diseñador y páginas públicas.
 - **Limitación declarada:** Playwright emula viewports/touch; no sustituye pruebas en iPhone/Android físicos con teclado virtual, safe areas reales ni PWA instalada. Tampoco se ejecutó pentest externo ni restauración real de Neon; esos puntos siguen en pendientes de `SECURITY_REVIEW.md`.
+
+### Regresión de paginación móvil (2026-12-30)
+
+- `pagination.spec.ts` agrega un caso que abre un Markdown largo mediante `/open-file` en 390×844 y comprueba que `paperHeight`, `paperTop`, posiciones de todos los `.doc-page-gap` y el badge de página no cambian entre dos mediciones separadas por 1,5 s (antes oscilaban por el redondeo de gaps + `ResizeObserver`).
+- Playwright **34/34**; typecheck/lint/build OK.

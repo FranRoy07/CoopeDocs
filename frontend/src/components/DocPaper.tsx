@@ -108,8 +108,10 @@ export default function DocPaper({
     if (!paper) return;
     let frame = 0;
     let disposed = false;
+    let suppressResizeUntil = 0;
 
     const scheduleMeasure = () => {
+      if (disposed) return;
       if (frame) cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         frame = 0;
@@ -125,6 +127,8 @@ export default function DocPaper({
           const padBottom = parseFloat(styles.paddingBottom) || 0;
           const usableHeight = DOC_PAGE_HEIGHT - padTop - padBottom;
           const current = paginationPluginKey.getState(editor.state)?.gaps ?? [];
+          const renderedGapHeight = (gap: PageGap) =>
+            Math.max(0, Math.round(gap.spacer)) + DOC_PAGE_GAP + padTop;
 
           const topNodes: Array<{ pos: number; size: number; dom: HTMLElement | null }> = [];
           editor.state.doc.forEach((node, offset) => {
@@ -166,7 +170,7 @@ export default function DocPaper({
           const gapHeightAt = (pos: number) => {
             let total = 0;
             for (const gap of existingGaps) {
-              if (gap.pos <= pos) total += gap.extra;
+              if (gap.pos <= pos) total += renderedGapHeight(gap);
               else break;
             }
             return total;
@@ -177,15 +181,20 @@ export default function DocPaper({
           const pageBottom = () => (page - 1) * (DOC_PAGE_HEIGHT + DOC_PAGE_GAP) + (DOC_PAGE_HEIGHT - padBottom);
           const nextContentTop = () => page * (DOC_PAGE_HEIGHT + DOC_PAGE_GAP) + padTop;
           const pushGap = (pos: number, kind: PageGap['kind'], referenceTop: number) => {
-            const extra = Math.max(DOC_PAGE_GAP + padTop, nextContentTop() - referenceTop);
+            const rawSpacer = Math.max(
+              0,
+              nextContentTop() - referenceTop - DOC_PAGE_GAP - padTop,
+            );
+            const spacer = Math.max(0, Math.round(rawSpacer));
+            const renderedHeight = spacer + DOC_PAGE_GAP + padTop;
             nextGaps.push({
               pos,
               page: page + 1,
-              extra,
-              spacer: Math.max(0, extra - DOC_PAGE_GAP - padTop),
+              extra: renderedHeight,
+              spacer,
               kind,
             });
-            shift += extra;
+            shift += renderedHeight;
             page += 1;
           };
 
@@ -194,7 +203,7 @@ export default function DocPaper({
             const existingInside = existingGaps.reduce(
               (total, gap) =>
                 gap.kind === 'inline' && gap.pos > block.pos && gap.pos < block.pos + block.nodeSize
-                  ? total + gap.extra
+                  ? total + renderedGapHeight(gap)
                   : total,
               0,
             );
@@ -230,6 +239,9 @@ export default function DocPaper({
           }
 
           if (!sameGaps(current, nextGaps)) {
+            // Evita que el ResizeObserver del papel se realimente con los
+            // widgets que acabamos de insertar y dispare un bucle de medición.
+            suppressResizeUntil = performance.now() + 120;
             const tr = editor.state.tr.setMeta(paginationPluginKey, nextGaps);
             view.dispatch(tr);
           }
@@ -250,7 +262,13 @@ export default function DocPaper({
     const onResize = () => scheduleMeasure();
     editor.on('transaction', onTransaction);
     window.addEventListener('resize', onResize);
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => scheduleMeasure()) : null;
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            if (performance.now() < suppressResizeUntil) return;
+            scheduleMeasure();
+          })
+        : null;
     observer?.observe(paper);
     void document.fonts?.ready.then(() => scheduleMeasure());
     scheduleMeasure();

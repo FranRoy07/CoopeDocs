@@ -299,3 +299,11 @@ Toda decisión que cambie tecnologías, arquitectura, modelo de datos o segurida
 ### D-2026-12-30-05 - Sanitización de búsqueda y limpieza offline al cerrar sesión
 - **Decisión:** el frontend sanitiza el HTML resaltado de búsqueda (`sanitizeHighlightHtml`: solo `<mark>` sin atributos) aunque el backend ya escape; al hacer logout o recibir 401 se borran metadatos e IndexedDB `coopedocs.cloud.*`, sin tocar `coopedocs.guest.*`/historial invitado.
 - **Motivo:** defensa en profundidad contra XSS y reducción de exposición de datos en dispositivos compartidos. Persisten riesgos de datos locales sin cifrado si el dispositivo es comprometido; se documenta como limitación aceptada.
+
+### D-2026-12-30-06 - Medición estable de paginación ante saltos de página
+- **Decisión:** calcular las alturas de los gaps a partir de su altura renderizada real (`Math.round(spacer) + DOC_PAGE_GAP + padTop`) y usar esa misma altura para descontar gaps existentes y acumular el desplazamiento de los nuevos; tras despachar una transacción de paginación se ignora el `ResizeObserver` del papel durante 120 ms.
+- **Motivo:** evitar que el redondeo CSS de los widgets y la realimentación del `ResizeObserver` generen un bucle de medición en documentos largos sobre pantallas angostas (oscilación de páginas observada en 390 px).
+
+### D-2026-12-30-07 - Verificación de Google Search Console servida desde el frontend estático
+- **Decisión:** versionar el archivo `frontend/public/googlea00b8345bc0aca00.html` para que el build de Render lo copie a `dist/` y quede disponible en la raíz del dominio. El `SITE_URL` de Render genera `robots.txt` y `sitemap.xml` con `https://coopedocs.onrender.com` en el build de producción.
+- **Motivo:** habilitar la verificación de propiedad por archivo HTML en Search Console sin tocar la API ni añadir rutas al backend.

@@ -449,3 +449,8 @@ Se completaron y verificaron los items de calidad y portfolio requeridos por la 
 - **Seguridad backend:** throttles por usuario/email (`write`, `create`, `upload`, `auth_email`, `analytics`) en endpoints autenticados/públicos; fail-fast de `DJANGO_SECRET_KEY`; `SECURE_SSL_REDIRECT` por defecto en producción y `render.yaml`; docs API restringidas por `ENABLE_API_DOCS`; rate limit de login admin; S3 firma `ContentLength` y limpia assets inválidos; límite de estado Yjs (413); validación anti zip-bomb en DOCX; purga de `AnalyticsEvent`; más tests `test_stage21_security.py` (backend 161).
 - **Dependencias y verificación:** `vite-plugin-pwa` a `devDependencies` (`npm audit --omit=dev`: 0); frontend 13 tests, collaboration 7, Playwright 33/33 con nuevas pruebas de overlays, táctil y rutas 320; documentación actualizada en `PROJECT_PROGRESS.md`, `DECISIONS.md`, `TESTING.md`, `SECURITY_REVIEW.md` y auditoría `AUDIT_RESPONSIVE_SECURITY_2026-12-30.md`.
 - **Pendiente:** validación física iOS/Android/teclado virtual, lifecycle S3, rol PostgreSQL/PITR de Neon, Redis/Upstash en pago, exportar tamaños de fuente personalizados, dominio propio y staff `/app/admin`.
+
+## [Sin publicar] - 2026-12-30 - Fix de paginación móvil y verificación de Google Search Console
+
+- **Paginación móvil:** corregida la oscilación de páginas en documentos largos importados; `DocPaper` mide con la altura renderizada real de los gaps y evita la realimentación del `ResizeObserver` tras despachar saltos de página. Nueva prueba E2E de estabilidad en 390×844 (`pagination.spec.ts`), Playwright 34/34.
+- **SEO/verificación:** agregado `frontend/public/googlea00b8345bc0aca00.html` para verificación de Google Search Console en el dominio de Render.

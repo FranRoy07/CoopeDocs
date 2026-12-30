@@ -9,6 +9,7 @@ import uuid
 
 from config.collaboration import notify_collaboration
 from config.exceptions import Conflict, ServiceUnavailable
+from config.throttling import CreationRateThrottle, MutationRateThrottle
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
@@ -217,6 +218,7 @@ class DocumentRelationsView(APIView):
 
 class DocumentCommentsView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle, CreationRateThrottle]
 
     def get(self, request, document_id):
         document = _member_document(request.user, document_id)
@@ -261,6 +263,7 @@ class DocumentCommentsView(APIView):
 
 class CommentReplyView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle, CreationRateThrottle]
 
     def post(self, request, document_id, thread_id):
         document = _member_document(request.user, document_id)
@@ -299,6 +302,7 @@ class CommentReplyView(APIView):
 
 class CommentDetailView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     def patch(self, request, document_id, comment_id):
         document = _member_document(request.user, document_id)
@@ -358,6 +362,7 @@ class CommentDetailView(APIView):
 
 class CommentThreadResolveView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     def post(self, request, document_id, thread_id):
         document = _member_document(request.user, document_id)
@@ -392,6 +397,7 @@ class CommentThreadResolveView(APIView):
 
 class DocumentSnapshotsView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle, CreationRateThrottle]
 
     def get(self, request, document_id):
         document = _member_document(request.user, document_id)
@@ -511,6 +517,7 @@ def _call_collaboration(path: str, payload: dict) -> dict:
 
 class SnapshotRestoreView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     def post(self, request, document_id, snapshot_id):
         document = _member_document(request.user, document_id)
@@ -704,6 +711,7 @@ class SnapshotRestoreCommitView(APIView):
 
 class DocumentDuplicateView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle, CreationRateThrottle]
 
     def post(self, request, document_id):
         document = _member_document(request.user, document_id)

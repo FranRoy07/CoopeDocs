@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface CommandAction {
   id: string;
@@ -31,8 +32,18 @@ export default function CommandPalette({ open, onClose, actions }: CommandPalett
   useEffect(() => {
     if (!open) return;
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
-    return () => window.clearTimeout(timer);
-  }, [open]);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -43,9 +54,9 @@ export default function CommandPalette({ open, onClose, actions }: CommandPalett
     action.onSelect();
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[95] flex items-start justify-center bg-black/60 p-4 pt-[10vh]"
+      className="fixed inset-0 z-[95] flex items-start justify-center overflow-y-auto bg-black/60 p-3 pt-[max(0.75rem,8dvh)] sm:p-4 sm:pt-[10vh]"
       role="presentation"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
@@ -54,7 +65,7 @@ export default function CommandPalette({ open, onClose, actions }: CommandPalett
         role="dialog"
         aria-modal="true"
         aria-label="Paleta de comandos"
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+        className="flex max-h-[min(86dvh,32rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
         onKeyDown={(event) => {
           if (event.key !== 'Tab' || !dialogRef.current) return;
           const focusable = Array.from(
@@ -93,9 +104,9 @@ export default function CommandPalette({ open, onClose, actions }: CommandPalett
             }
           }}
           placeholder="Escribe una acción o documento…"
-          className="w-full border-b border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none"
+          className="flex-none w-full border-b border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none"
         />
-        <ul role="listbox" aria-label="Resultados de acciones" className="max-h-80 overflow-auto p-2">
+        <ul role="listbox" aria-label="Resultados de acciones" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
           {filtered.map((action, index) => (
             <li key={action.id} role="option" aria-selected={index === safeIndex}>
               <button
@@ -116,11 +127,12 @@ export default function CommandPalette({ open, onClose, actions }: CommandPalett
             <li className="px-3 py-4 text-sm text-slate-400">No hay acciones que coincidan.</li>
           ) : null}
         </ul>
-        <div className="flex items-center justify-between border-t border-slate-800 px-4 py-2 text-[11px] text-slate-400">
+        <div className="flex flex-none flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-800 px-4 py-2 text-[11px] text-slate-400">
           <span>↑↓ navegar · Enter abrir · Esc cerrar</span>
           <span>Ctrl/Cmd + K</span>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

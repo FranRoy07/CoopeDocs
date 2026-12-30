@@ -67,3 +67,47 @@ export function readDocumentAccess(documentId: string): CachedDocumentAccess | n
     return null;
   }
 }
+
+const CLOUD_OFFLINE_PREFIXES = [
+  'coopedocs.doc.meta.',
+  'coopedocs.doc.access.',
+  'coopedocs.cloud.',
+];
+
+/** Borra metadatos y documentos de nube en caché local (no toca documentos invitado). */
+export async function clearCloudOfflineData(): Promise<void> {
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key && CLOUD_OFFLINE_PREFIXES.slice(0, 2).some((prefix) => key.startsWith(prefix))) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) window.localStorage.removeItem(key);
+  } catch {
+    // Sin almacenamiento disponible: nada que limpiar.
+  }
+  try {
+    const indexedDb = window.indexedDB;
+    if (indexedDb && typeof indexedDb.databases === 'function') {
+      const databases = await indexedDb.databases();
+      await Promise.all(
+        databases
+          .map((entry) => entry.name)
+          .filter((name): name is string => Boolean(name && name.startsWith('coopedocs.cloud.')))
+          .map(
+            (name) =>
+              new Promise<void>((resolve) => {
+                const request = indexedDb.deleteDatabase(name);
+                request.onsuccess = () => resolve();
+                request.onerror = () => resolve();
+                request.onblocked = () => resolve();
+              }),
+          ),
+      );
+    }
+  } catch {
+    // IndexedDB no disponible o bloqueado: continuar sin bloquear el cierre de sesión.
+  }
+}

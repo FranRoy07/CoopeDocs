@@ -3,7 +3,7 @@ import binascii
 import uuid
 
 from config.exceptions import Conflict
-from config.throttling import ImportRateThrottle
+from config.throttling import CreationRateThrottle, ImportRateThrottle, MutationRateThrottle
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from rest_framework import status
@@ -122,7 +122,7 @@ class DocumentImportView(APIView):
     """Importa un documento desde modo invitado a la base de datos."""
 
     permission_classes = [IsAuthenticated]
-    throttle_classes = [ImportRateThrottle]
+    throttle_classes = [ImportRateThrottle, MutationRateThrottle, CreationRateThrottle]
 
     def post(self, request, *args, **kwargs):
         yjs_state = request.data.get("yjsState")

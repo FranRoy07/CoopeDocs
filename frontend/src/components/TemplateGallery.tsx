@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { loadCustomTemplateCards, removeCustomTemplate } from '../lib/customTemplates';
 import {
   TEMPLATE_CARDS,
@@ -214,52 +215,57 @@ export default function TemplateGallery({
         </div>
       ) : null}
 
-      {preview ? (
-        <div
-          className="fixed inset-0 z-[90] grid place-items-center bg-black/60 p-4"
-          role="presentation"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) setPreview(null); }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="template-preview-title"
-            className="max-h-[85vh] w-full max-w-lg overflow-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-medium text-[#b7cbbd]">{preview.category}</p>
-                <h2 id="template-preview-title" className="mt-1 text-xl font-semibold">{preview.icon} {preview.name}</h2>
-              </div>
-              <button type="button" className="btn-ghost btn-xs" onClick={() => setPreview(null)} aria-label="Cerrar vista previa">Cerrar</button>
-            </div>
-            <p className="mt-3 text-sm text-slate-300">{preview.description}</p>
-            <p className="mt-3 text-xs text-slate-400">Título sugerido: {preview.sampleTitle}</p>
-            {preview.fields.length > 0 ? (
-              <div className="mt-4">
-                <h3 className="text-sm font-semibold text-slate-200">Datos que incluye</h3>
-                <ul className="mt-2 grid gap-1 text-sm text-slate-300 sm:grid-cols-2">
-                  {preview.fields.map((field) => (
-                    <li key={field.key}>• {field.label}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <p className="mt-4 text-sm text-slate-400">Documento de texto libre, sin campos adicionales.</p>
-            )}
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <button type="button" className="btn-secondary btn-sm" onClick={() => setPreview(null)}>Cancelar</button>
-              <button
-                type="button"
-                className="btn-primary btn-sm"
-                onClick={() => { const key = preview.key; setPreview(null); onSelect(key); }}
+      {preview
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-3 sm:p-4"
+              role="presentation"
+              onMouseDown={(event) => { if (event.target === event.currentTarget) setPreview(null); }}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="template-preview-title"
+                className="flex max-h-[min(88dvh,48rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
               >
-                Usar esta plantilla
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+                <div className="flex flex-none items-start justify-between gap-3 border-b border-slate-800 p-4 sm:p-5 sm:pb-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[#b7cbbd]">{preview.category}</p>
+                    <h2 id="template-preview-title" className="mt-1 text-lg font-semibold sm:text-xl">{preview.icon} {preview.name}</h2>
+                  </div>
+                  <button type="button" className="btn-ghost btn-xs shrink-0" onClick={() => setPreview(null)} aria-label="Cerrar vista previa">Cerrar</button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+                  <p className="text-sm text-slate-300">{preview.description}</p>
+                  <p className="mt-3 text-xs text-slate-400">Título sugerido: {preview.sampleTitle}</p>
+                  {preview.fields.length > 0 ? (
+                    <div className="mt-4">
+                      <h3 className="text-sm font-semibold text-slate-200">Datos que incluye</h3>
+                      <ul className="mt-2 grid gap-1 text-sm text-slate-300 sm:grid-cols-2">
+                        {preview.fields.map((field) => (
+                          <li key={field.key} className="min-w-0 break-words">• {field.label}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <p className="mt-4 text-sm text-slate-400">Documento de texto libre, sin campos adicionales.</p>
+                  )}
+                </div>
+                <div className="flex flex-none flex-wrap justify-end gap-2 border-t border-slate-800 p-4 sm:p-5 sm:pt-3">
+                  <button type="button" className="btn-secondary btn-sm" onClick={() => setPreview(null)}>Cancelar</button>
+                  <button
+                    type="button"
+                    className="btn-primary btn-sm"
+                    onClick={() => { const key = preview.key; setPreview(null); onSelect(key); }}
+                  >
+                    Usar esta plantilla
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

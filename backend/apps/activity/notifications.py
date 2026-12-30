@@ -1,5 +1,6 @@
 import re
 
+from config.throttling import MutationRateThrottle
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -98,6 +99,7 @@ class NotificationListView(APIView):
 
 class NotificationReadView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     def post(self, request, notification_id):
         item = Notification.objects.filter(id=notification_id, user=request.user).first()
@@ -111,6 +113,7 @@ class NotificationReadView(APIView):
 
 class NotificationReadAllView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     def post(self, request):
         Notification.objects.filter(user=request.user, read_at__isnull=True).update(

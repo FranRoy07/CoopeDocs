@@ -3,6 +3,7 @@ import CloudEditor from '../collaboration/CloudEditor';
 import CollectionDesigner from '../designer/CollectionDesigner';
 import type { CollectionDesign, TemplateSpec } from '../designer/designerModel';
 import { apiRequest } from '../../lib/api';
+import { sanitizeHighlightHtml } from '../../lib/sanitizeHighlight';
 import { readDocumentMeta, rememberDocumentMeta, type CachedDocumentMeta } from '../../lib/offlineCache';
 import { getPendingGuestDocuments } from '../../lib/importGuestDocuments';
 import { TEMPLATE_CARDS, recordRecentTemplate } from '../../lib/templateCatalog';
@@ -1735,7 +1736,7 @@ export default function WorkspaceDashboard({
                       <li key={result.id} className="py-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <p className="font-medium" dangerouslySetInnerHTML={{ __html: result.title }} />
+                            <p className="font-medium" dangerouslySetInnerHTML={{ __html: sanitizeHighlightHtml(result.title) }} />
                             <p className="text-xs text-slate-400">
                               {result.collection || 'Sin colección'} <span aria-hidden="true">·</span> {new Date(result.updatedAt).toLocaleString()}
                             </p>
@@ -1760,7 +1761,7 @@ export default function WorkspaceDashboard({
                           </button>
                         </div>
                         {result.snippet ? (
-                          <p className="mt-1 text-sm text-slate-300" dangerouslySetInnerHTML={{ __html: result.snippet }} />
+                          <p className="mt-1 text-sm text-slate-300" dangerouslySetInnerHTML={{ __html: sanitizeHighlightHtml(result.snippet) }} />
                         ) : null}
                       </li>
                     ))}
@@ -1785,15 +1786,15 @@ export default function WorkspaceDashboard({
             <OnboardingTip id="spaces" title="Gestiona tus espacios y colecciones">
               <p>Cada espacio tiene sus propios documentos y colaboradores. Crea uno nuevo o invita a otras personas para trabajar juntos.</p>
             </OnboardingTip>
-            <div className="grid gap-6 md:grid-cols-[1fr_2fr]">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+            <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+              <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
                 <h2 className="font-semibold">Espacios</h2>
                 <select aria-label="Espacio" value={workspaceId} onChange={(event) => handleWorkspaceChange(event.target.value)} className="input-base mt-3 py-2 text-sm">
                   <option value="">Selecciona un espacio</option>
                   {workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
-                <div className="mt-4 flex gap-2">
-                  <input aria-label="Nuevo espacio" value={newWorkspace} onChange={(event) => setNewWorkspace(event.target.value)} placeholder="Nombre del espacio" className="input-base py-2 text-sm" />
+                <div className="mt-4 flex min-w-0 gap-2">
+                  <input aria-label="Nuevo espacio" value={newWorkspace} onChange={(event) => setNewWorkspace(event.target.value)} placeholder="Nombre del espacio" className="input-base min-w-0 flex-1 py-2 text-sm" />
                   <button type="button" onClick={() => void createWorkspace()} className="btn-primary btn-sm">Crear</button>
                 </div>
                 <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/40 p-3 text-sm">
@@ -1806,12 +1807,12 @@ export default function WorkspaceDashboard({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+              <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
                 <h2 className="font-semibold">Invitar a {workspace?.name ?? 'un espacio'}</h2>
                 {workspace?.role === 'owner' ? (
                   <>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <input aria-label="Correo de invitación" type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="correo@ejemplo.com" className="input-base min-w-60 flex-1 py-2 text-sm" />
+                      <input aria-label="Correo de invitación" type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="correo@ejemplo.com" className="input-base min-w-0 flex-1 basis-full py-2 text-sm sm:basis-56" />
                       <select aria-label="Rol de invitación" value={inviteRole} onChange={(event) => setInviteRole(event.target.value)} className="input-base w-auto py-2 text-sm">
                         <option value="commenter">Comentarista</option>
                         <option value="viewer">Lector</option>
@@ -1967,12 +1968,12 @@ export default function WorkspaceDashboard({
           <section className="space-y-6">
             <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
+                <div className="flex min-w-0 items-center gap-4">
                   <Avatar name={profileName || user.name || user.email} src={profileAvatarUrl || user.avatar_url} size={64} />
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm text-slate-400">Mi perfil</p>
-                    <h2 className="text-xl font-semibold">{user.name || user.email}</h2>
-                    <p className="text-sm text-slate-400">{user.email}</p>
+                    <h2 className="break-words text-xl font-semibold">{user.name || user.email}</h2>
+                    <p className="break-words text-sm text-slate-400">{user.email}</p>
                   </div>
                 </div>
                 <button type="button" onClick={() => navigate('/app/espacios')} className="btn-secondary btn-sm">Gestionar espacios</button>

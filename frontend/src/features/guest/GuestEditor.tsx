@@ -605,11 +605,13 @@ export default function GuestEditor({
             </div>
           </div>
           <div className="doc-topbar-right">
-            <span role="status" aria-live="polite" className="doc-status hidden md:inline-flex">
-              <span className="doc-status-dot" aria-hidden="true" />
-              {synced ? t('guest.savedLocal') : t('guest.loadingLocal')}
+            <span className="hidden md:inline-flex">
+              <span role="status" aria-live="polite" className="doc-status">
+                <span className="doc-status-dot" aria-hidden="true" />
+                {synced ? t('guest.savedLocal') : t('guest.loadingLocal')}
+              </span>
             </span>
-            <span className="doc-badge hidden 2xl:inline-flex">{t('guest.mode')}</span>
+            <span className="hidden 2xl:inline-flex"><span className="doc-badge">{t('guest.mode')}</span></span>
             <span className="hidden 2xl:inline-flex"><LanguagePicker /></span>
             <ThemePicker />
           <button

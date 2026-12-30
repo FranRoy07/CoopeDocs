@@ -31,7 +31,7 @@ export default function AppShell({
   const resolvedHomeLabel = homeLabel ?? t('app.homeAria');
   const resolvedSubtitle = subtitle ?? t('app.subtitle');
   return (
-    <div className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-100">
+    <div className="relative min-h-screen bg-slate-950 text-slate-100">
       <a className="skip-link" href="#main-content">{t('app.skip')}</a>
 
       <div className={(maxWidth === '3xl' ? 'max-w-3xl' : maxWidth === '6xl' ? 'max-w-6xl' : 'max-w-5xl') + ' relative mx-auto flex min-h-screen w-full flex-col px-5 py-6 sm:px-6 sm:py-8'}>

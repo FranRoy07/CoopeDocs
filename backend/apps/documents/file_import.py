@@ -1,10 +1,12 @@
 import html
 import io
 import re
+import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 
-from config.throttling import ImportRateThrottle
+from config.throttling import ImportRateThrottle, UploadRateThrottle
+from django.conf import settings
 from django.utils.html import strip_tags
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -176,10 +178,33 @@ def _sanitize_html(raw_html: str) -> str:
     return sanitized or "<p></p>"
 
 
+def _validate_docx_archive(raw: bytes) -> None:
+    max_entries = getattr(settings, "DOCX_MAX_ENTRIES", 1500)
+    max_bytes = getattr(settings, "DOCX_MAX_UNCOMPRESSED_BYTES", 25 * 1024 * 1024)
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            infos = archive.infolist()
+            if len(infos) > max_entries:
+                raise ValidationError({"file": ["El DOCX tiene demasiadas entradas internas."]})
+            total_uncompressed = sum(max(0, int(info.file_size)) for info in infos)
+            if total_uncompressed > max_bytes:
+                raise ValidationError(
+                    {"file": ["El DOCX descomprimido supera el límite permitido."]}
+                )
+            if not any(info.filename == "word/document.xml" for info in infos):
+                raise ValidationError({"file": ["El DOCX no contiene un documento válido."]})
+    except zipfile.BadZipFile as exc:
+        raise ValidationError({"file": ["El archivo DOCX no es válido."]}) from exc
+
+
 def _docx_to_html(raw: bytes) -> tuple[str, str]:
     from docx import Document as DocxDocument
 
-    document = DocxDocument(io.BytesIO(raw))
+    _validate_docx_archive(raw)
+    try:
+        document = DocxDocument(io.BytesIO(raw))
+    except Exception as exc:
+        raise ValidationError({"file": ["No se pudo leer el archivo DOCX."]}) from exc
     parts: list[str] = []
     plain_parts: list[str] = []
     for paragraph in document.paragraphs:
@@ -214,7 +239,7 @@ def _docx_to_html(raw: bytes) -> tuple[str, str]:
 
 class DocumentFileParseView(APIView):
     permission_classes = [IsAuthenticated]
-    throttle_classes = [ImportRateThrottle]
+    throttle_classes = [ImportRateThrottle, UploadRateThrottle]
 
     def post(self, request):
         uploaded = request.FILES.get("file")

@@ -3,6 +3,7 @@ import uuid
 from config.collaboration import notify_collaboration
 from config.exceptions import Conflict
 from config.pagination import StandardResultsSetPagination
+from config.throttling import CreationRateThrottle, MutationRateThrottle
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
@@ -94,6 +95,7 @@ def _paginate(request, view, queryset, serializer_class):
 
 class WorkspaceListCreateView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle, CreationRateThrottle]
 
     @extend_schema(tags=["workspaces"], responses={200: PaginatedWorkspaceSerializer})
     def get(self, request):
@@ -125,6 +127,7 @@ class WorkspaceListCreateView(APIView):
 
 class WorkspaceDetailView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     @extend_schema(tags=["workspaces"], responses={200: WorkspaceSerializer})
     def get(self, request, workspace_id):
@@ -161,6 +164,7 @@ class WorkspaceDetailView(APIView):
 
 class WorkspaceMemberListCreateView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle, CreationRateThrottle]
 
     @extend_schema(tags=["members"], responses={200: PaginatedMemberSerializer})
     def get(self, request, workspace_id):
@@ -225,6 +229,7 @@ class WorkspaceMemberListCreateView(APIView):
 
 class WorkspaceMemberDetailView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     @extend_schema(
         tags=["members"],

@@ -441,3 +441,11 @@ Se completaron y verificaron los items de calidad y portfolio requeridos por la 
 - **D-7 vistas públicas**: Pendiente según ADR-003, "No en MVP ni V1".
 - **Arrastrar y soltar libre**: `[FUTURO]` conforme a ERS §10.4/§16.2.
 - **Matriz ERS §12.2/§15**: verificaciones amplias de concurrencia/seguridad no ejecutadas.
+
+## [Sin publicar] - 2026-12-30 - Etapa C: responsive crítico y hardening de seguridad
+
+- **Notificaciones y modales:** bottom sheet en móvil / popover acotado en tablet y escritorio mediante portal; backdrop, Escape, foco y `max-height` en función del viewport. Vista previa de plantilla, `ConfirmDialog` y `CommandPalette` pasan a portal con scroll interno y foco/Escape; se corrige animación que creaba containing block para `position: fixed`.
+- **Layout y táctil:** `AppShell` sin `overflow-hidden`; corregidos desbordes en Espacios y Mi perfil a 320px; cabecera móvil del editor compacta (184px a 320×568); objetivos táctiles ≥44px en `pointer: coarse`; `interactive-widget=resizes-content`; sanitización `sanitizeHighlightHtml` para resultados de búsqueda; limpieza de caché offline de nube al cerrar sesión/401.
+- **Seguridad backend:** throttles por usuario/email (`write`, `create`, `upload`, `auth_email`, `analytics`) en endpoints autenticados/públicos; fail-fast de `DJANGO_SECRET_KEY`; `SECURE_SSL_REDIRECT` por defecto en producción y `render.yaml`; docs API restringidas por `ENABLE_API_DOCS`; rate limit de login admin; S3 firma `ContentLength` y limpia assets inválidos; límite de estado Yjs (413); validación anti zip-bomb en DOCX; purga de `AnalyticsEvent`; más tests `test_stage21_security.py` (backend 161).
+- **Dependencias y verificación:** `vite-plugin-pwa` a `devDependencies` (`npm audit --omit=dev`: 0); frontend 13 tests, collaboration 7, Playwright 33/33 con nuevas pruebas de overlays, táctil y rutas 320; documentación actualizada en `PROJECT_PROGRESS.md`, `DECISIONS.md`, `TESTING.md`, `SECURITY_REVIEW.md` y auditoría `AUDIT_RESPONSIVE_SECURITY_2026-12-30.md`.
+- **Pendiente:** validación física iOS/Android/teclado virtual, lifecycle S3, rol PostgreSQL/PITR de Neon, Redis/Upstash en pago, exportar tamaños de fuente personalizados, dominio propio y staff `/app/admin`.

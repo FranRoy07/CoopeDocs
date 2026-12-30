@@ -1,6 +1,6 @@
 # Auditoría responsive y de seguridad — Etapa A/B (2026-12-30)
 
-Estado: **inspección y diagnóstico completados**. No se modificó código de la aplicación todavía; las correcciones corresponden a la Etapa C.
+Estado: **Etapa A/B (inspección y diagnóstico) y Etapa C (correcciones) completadas el 2026-12-30**; verificación en Etapa D registrada en `docs/TESTING.md` y detalle en `docs/PROJECT_PROGRESS.md`.
 
 ## Metodología
 
@@ -61,4 +61,4 @@ También verificado sin defectos: ThemePicker bottom sheet/scroll en móvil; Con
 
 - No se probó en dispositivos físicos iOS/Android; las pruebas usan viewports/touch emulados en Chromium. Teclado virtual real, safe areas físicas y PWA instalada en dispositivo quedan pendientes de validación física.
 - No se ejecutó auditoría externa ni test de penetración; hallazgos de seguridad son revisión estática + controles automatizados existentes.
-- No se modificó código de producción en esta etapa (solo este informe).
+- Las correcciones de la Etapa C se implementaron y validaron el mismo día (ver `docs/PROJECT_PROGRESS.md` y `docs/TESTING.md`).

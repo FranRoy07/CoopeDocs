@@ -3,7 +3,7 @@ import smtplib
 from datetime import timedelta
 
 from config.exceptions import Conflict, ServiceUnavailable
-from config.throttling import AuthRateThrottle
+from config.throttling import AuthRateThrottle, CreationRateThrottle, MutationRateThrottle
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
@@ -47,7 +47,7 @@ def _invitation_data(invitation: WorkspaceInvitation) -> dict:
 
 class WorkspaceInvitationListCreateView(APIView):
     permission_classes = [IsAuthenticated]
-    throttle_classes = [AuthRateThrottle]
+    throttle_classes = [AuthRateThrottle, MutationRateThrottle, CreationRateThrottle]
 
     def get(self, request, workspace_id):
         workspace = _workspace_or_404(request.user, workspace_id)
@@ -117,7 +117,7 @@ class WorkspaceInvitationListCreateView(APIView):
 
 class WorkspaceInvitationRevokeView(APIView):
     permission_classes = [IsAuthenticated]
-    throttle_classes = [AuthRateThrottle]
+    throttle_classes = [AuthRateThrottle, MutationRateThrottle]
 
     def delete(self, request, workspace_id, invitation_id):
         workspace = _workspace_or_404(request.user, workspace_id)

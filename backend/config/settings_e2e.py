@@ -35,3 +35,6 @@ REST_FRAMEWORK = {
     **REST_FRAMEWORK,
     "DEFAULT_THROTTLE_RATES": {"auth": "1000/min", "import": "1000/min", "public": "10000/min"},
 }
+
+SECURE_SSL_REDIRECT = False
+ENABLE_API_DOCS = True

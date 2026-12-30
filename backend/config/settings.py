@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -48,8 +49,27 @@ def env_list(name: str, default: list[str]) -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-insecure-secret-key-change-me")
 DEBUG = env_bool("DJANGO_DEBUG", False)
+INSECURE_DEV_SECRET_KEY = "dev-insecure-secret-key-change-me"
+
+
+def resolve_secret_key(debug: bool, raw_value: str | None) -> str:
+    value = (raw_value or "").strip()
+    if debug:
+        return value or INSECURE_DEV_SECRET_KEY
+    if not value or value == INSECURE_DEV_SECRET_KEY:
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY es obligatoria y no puede usar el valor de desarrollo "
+            "cuando DJANGO_DEBUG=false."
+        )
+    if len(value) < 32:
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY debe tener al menos 32 caracteres en producción."
+        )
+    return value
+
+
+SECRET_KEY = resolve_secret_key(DEBUG, os.getenv("DJANGO_SECRET_KEY"))
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", ["localhost", "127.0.0.1", "testserver"])
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", [FRONTEND_URL])
@@ -65,7 +85,7 @@ SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SECURE = SECURE_COOKIES
 CSRF_COOKIE_SAMESITE = "Lax"
-SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", False)
+SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", default=not DEBUG)
 SECURE_HSTS_SECONDS = env_non_negative_int("DJANGO_HSTS_SECONDS", 0)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("DJANGO_HSTS_INCLUDE_SUBDOMAINS", False)
 SECURE_HSTS_PRELOAD = env_bool("DJANGO_HSTS_PRELOAD", False)
@@ -102,6 +122,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "config.middleware.AdminLoginRateLimitMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -175,6 +196,11 @@ def env_positive_int(name: str, default: int) -> int:
 TRASH_RETENTION_DAYS = env_positive_int("TRASH_RETENTION_DAYS", 30)
 ACTIVITY_RETENTION_DAYS = env_positive_int("ACTIVITY_RETENTION_DAYS", 90)
 IMPORT_MAX_YJS_STATE_CHARS = env_positive_int("IMPORT_MAX_YJS_STATE_CHARS", 1_500_000)
+COLLAB_MAX_YJS_STATE_BYTES = env_positive_int("COLLAB_MAX_YJS_STATE_BYTES", 8 * 1024 * 1024)
+DOCX_MAX_UNCOMPRESSED_BYTES = env_positive_int("DOCX_MAX_UNCOMPRESSED_BYTES", 25 * 1024 * 1024)
+DOCX_MAX_ENTRIES = env_positive_int("DOCX_MAX_ENTRIES", 1500)
+ANALYTICS_RETENTION_DAYS = env_positive_int("ANALYTICS_RETENTION_DAYS", 90)
+ENABLE_API_DOCS = env_bool("DJANGO_ENABLE_API_DOCS", default=DEBUG)
 
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
@@ -188,7 +214,16 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "config.exceptions.api_exception_handler",
-    "DEFAULT_THROTTLE_RATES": {"auth": "10/min", "import": "20/min", "public": "120/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": "10/min",
+        "auth_email": "5/min",
+        "import": "20/min",
+        "public": "120/min",
+        "analytics": "30/min",
+        "write": "180/min",
+        "create": "30/min",
+        "upload": "20/min",
+    },
 }
 
 SPECTACULAR_SETTINGS = {

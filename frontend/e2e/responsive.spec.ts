@@ -285,6 +285,13 @@ test('móvil y tablet: panel autenticado y páginas públicas sin desbordes', as
   expect(docResponse.status(), await docResponse.text()).toBe(201);
   const doc = (await docResponse.json()) as { id: string };
 
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const route of ['/app', '/app/espacios', '/app/perfil']) {
+    await page.goto(route);
+    await page.waitForSelector('main');
+    await page.waitForTimeout(350);
+    await expectNoHorizontalOverflow(page, `${route} 320`);
+  }
   await page.setViewportSize({ width: 360, height: 800 });
   for (const route of ['/app', '/app/documentos', '/app/colecciones', '/app/espacios', '/app/actividad', '/app/perfil']) {
     await page.goto(route);
@@ -374,4 +381,110 @@ test('cabecera unificada del editor invitado: sin solapamiento al hacer scroll y
   const titleCenter = boxes.title!.top + boxes.title!.height / 2;
   const statusCenter = boxes.status!.top + boxes.status!.height / 2;
   expect(Math.abs(titleCenter - statusCenter)).toBeLessThanOrEqual(4);
+});
+
+test('overlays críticos: notificaciones y vista previa de plantilla dentro del viewport', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const csrf = await registerViaApi(page, `overlays-${Date.now()}@example.com`, 'Overlays');
+  await page.request.post('/api/v1/workspaces/', {
+    data: { name: `Overlays ${Date.now()}` },
+    headers: { 'X-CSRFToken': csrf },
+  });
+  const longText = 'Una persona con un nombre muy largo te mencionó en un documento de prueba. '.repeat(4);
+  await page.route('**/api/v1/notifications/', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        results: [1, 2, 3, 4, 5, 6].map((index) => ({
+          id: `n-${index}`,
+          verb: 'mentioned',
+          message: `Notificación ${index}: ${longText}`,
+          url: '/app',
+          read: index === 2,
+          createdAt: new Date(Date.now() - index * 3600_000).toISOString(),
+          actor: { id: `u-${index}`, name: 'Persona con nombre extremadamente largo' },
+        })),
+        unreadCount: 5,
+      }),
+    }),
+  );
+
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 360, height: 800 },
+    { width: 800, height: 360 },
+    { width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/app');
+    await page.waitForSelector('main');
+    await page.getByRole('button', { name: 'Abrir notificaciones' }).click();
+    const panel = page.getByRole('dialog', { name: 'Notificaciones' });
+    await expect(panel).toBeVisible();
+    const box = await panel.boundingBox();
+    expect(box, `panel sin caja en ${viewport.width}x${viewport.height}`).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(-1);
+    expect(box!.y).toBeGreaterThanOrEqual(-1);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width + 1);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height + 1);
+    const scrollable = await panel.locator('.notif-list').evaluate((el) => el.scrollHeight > el.clientHeight);
+    expect(scrollable, `lista no desplazable en ${viewport.width}x${viewport.height}`).toBeTruthy();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expectNoHorizontalOverflow(page, `/app con notificaciones ${viewport.width}`);
+  }
+
+  // Backdrop cierra el bottom sheet en móvil.
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/app');
+  await page.waitForSelector('main');
+  await page.getByRole('button', { name: 'Abrir notificaciones' }).click();
+  await expect(page.getByRole('dialog', { name: 'Notificaciones' })).toBeVisible();
+  await page.locator('.notif-backdrop').click({ position: { x: 6, y: 6 } });
+  await expect(page.getByRole('dialog', { name: 'Notificaciones' })).toHaveCount(0);
+
+  // Vista previa de plantilla: modal portal centrado y cerrable con Escape.
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 800, height: 360 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await page.getByRole('button', { name: /Vista previa de/ }).first().click();
+    const preview = page.locator('[role="dialog"][aria-labelledby="template-preview-title"]');
+    await expect(preview).toBeVisible();
+    const box = await preview.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(-1);
+    expect(box!.y).toBeGreaterThanOrEqual(-1);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width + 1);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height + 1);
+    await page.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
+  }
+});
+
+test('táctil: controles principales cumplen objetivo mínimo de 44px', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 360, height: 800 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Empezar en blanco' }).click();
+  await expect(page.locator('.ProseMirror')).toBeVisible();
+  const coarse = await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches);
+  expect(coarse).toBeTruthy();
+  const headerButton = page.locator('.doc-header .doc-icon-btn').first();
+  const headerBox = await headerButton.boundingBox();
+  expect(headerBox).not.toBeNull();
+  expect(headerBox!.height).toBeGreaterThanOrEqual(44);
+  const actionBox = await page.locator('.doc-toolbar-bar .toolbar-btn').first().boundingBox();
+  expect(actionBox).not.toBeNull();
+  expect(actionBox!.height).toBeGreaterThanOrEqual(44);
+  await context.close();
 });

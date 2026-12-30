@@ -1,4 +1,4 @@
-from config.throttling import PublicRateThrottle
+from config.throttling import AnalyticsRateThrottle, PublicRateThrottle
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -30,7 +30,7 @@ def _clean_metadata(value) -> dict:
 class AnalyticsEventsView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
-    throttle_classes = [PublicRateThrottle]
+    throttle_classes = [PublicRateThrottle, AnalyticsRateThrottle]
 
     def post(self, request):
         payload = request.data

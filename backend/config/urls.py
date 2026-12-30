@@ -6,12 +6,19 @@ from apps.activity.notifications import (
 )
 from apps.documents.v1 import SnapshotRestoreCommitView, SnapshotRestoreContextView
 from apps.documents.views import CollabAccessResolveView, CollabPersistView
+from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, BasePermission
 
 from config.health import health_liveness, health_readiness
+
+
+class ApiDocsEnabled(BasePermission):
+    def has_permission(self, request, view):
+        return bool(getattr(settings, "ENABLE_API_DOCS", False))
+
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -57,7 +64,7 @@ urlpatterns = [
         "api/v1/schema/",
         SpectacularAPIView.as_view(
             authentication_classes=[],
-            permission_classes=[AllowAny],
+            permission_classes=[AllowAny, ApiDocsEnabled],
         ),
         name="schema",
     ),
@@ -66,7 +73,7 @@ urlpatterns = [
         SpectacularSwaggerView.as_view(
             url_name="schema",
             authentication_classes=[],
-            permission_classes=[AllowAny],
+            permission_classes=[AllowAny, ApiDocsEnabled],
         ),
         name="swagger-ui",
     ),

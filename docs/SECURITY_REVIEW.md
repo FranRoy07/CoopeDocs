@@ -31,3 +31,21 @@ Esta revisión es operativa y no sustituye una auditoría externa.
 - Probar C2/C3 contra Hocuspocus desplegado.
 - Ejecutar una revisión de secretos y dependencias en CI.
 - Publicar solo después de aprobar el flujo 16.4 contra la demo externa.
+
+## Actualización Etapa C — 2026-12-30
+
+Controles añadidos y verificados con tests automáticos (ver `backend/tests/test_stage21_security.py` y `frontend/src/lib/sanitizeHighlight.test.ts`):
+
+- **Cuotas y anti-bots:** throttles por usuario/email normalizado en auth, mutaciones, creación, uploads y analytics; login de `/admin/` limitado a 5 POST/min por IP; `purge_expired` elimina `AnalyticsEvent` fuera de retención.
+- **Configuración segura:** fail-fast de `DJANGO_SECRET_KEY` en producción (mínimo 32 caracteres, sin valor de desarrollo); `SECURE_SSL_REDIRECT` activo por defecto en producción y en `render.yaml`; OpenAPI/Swagger bloqueados salvo `ENABLE_API_DOCS=true` (por defecto solo DEBUG/e2e).
+- **Uploads y contenido:** URLs prefirmadas S3 firman `ContentLength` (además de tipo/cache); confirmación inválida borra objeto y registro; límite de 8 MB para estado Yjs en servicio interno; validación de DOCX comprimido (entradas y bytes descomprimidos) para mitigar zip bombs; límites de assets/imágenes existentes mantenidos.
+- **Frontend:** sanitización de HTML de búsqueda a solo `<mark>`; limpieza de caché offline de nube (localStorage + IndexedDB) al cerrar sesión/401; `vite-plugin-pwa` fuera de dependencias de producción (`npm audit --omit=dev` en 0).
+- **Controles previos re-verificados:** ORM sin SQL dinámico, CSRF, aislamiento por workspace/permisos directos, JWT EdDSA con audiencia/documento/epoch, revocación viva, tokens de share/invitación hasheados, headers CSP/HSTS, `pip check` limpio, tests de SQLi/XSS/roles/CSV existentes.
+
+### Pendientes recomendados (no bloquean Render free)
+
+- Configurar lifecycle en S3 para objetos `pending` no confirmados y verificar preflight CORS con `Content-Length` en el proveedor.
+- Verificar/definir rol PostgreSQL de mínimo privilegio distinto del de migraciones en Neon y probar restauración/PITR en una rama de prueba.
+- Mover throttles a Redis/Upstash al pasar a plan pago (hoy `LocMem`, válido con 1 worker).
+- Evaluar cifrado/expiración de datos offline y limpieza automática de IndexedDB de invitado si el dispositivo es compartido.
+- Auditoría externa/pentest y validación física en iOS/Android reales (teclado virtual, safe areas, PWA instalada).

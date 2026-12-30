@@ -1,5 +1,6 @@
 from config.exceptions import Conflict
 from config.pagination import StandardResultsSetPagination
+from config.throttling import CreationRateThrottle, MutationRateThrottle
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
@@ -27,6 +28,7 @@ from apps.workspaces.models import WorkspaceMembership, WorkspaceRole
 
 class WorkspaceTrashView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     @extend_schema(tags=["trash"])
     def get(self, request, workspace_id):
@@ -65,6 +67,7 @@ class WorkspaceTrashView(APIView):
 
 class DocumentTrashRestoreView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     @extend_schema(tags=["trash"])
     def post(self, request, document_id):
@@ -91,6 +94,7 @@ class DocumentTrashRestoreView(APIView):
 
 class DocumentPurgeView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     @extend_schema(tags=["trash"], responses={204: None})
     def delete(self, request, document_id):
@@ -133,6 +137,7 @@ class WorkspaceSearchView(APIView):
 
 class DocumentPermissionsView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle, CreationRateThrottle]
 
     @extend_schema(tags=["permissions"])
     def get(self, request, document_id):
@@ -209,6 +214,7 @@ class DocumentPermissionsView(APIView):
 
 class DocumentPermissionDeleteView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     @extend_schema(tags=["permissions"], responses={204: None})
     def delete(self, request, document_id, user_id):

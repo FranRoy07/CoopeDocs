@@ -2,7 +2,7 @@ import secrets
 from datetime import timedelta
 
 from config.authentication import enforce_csrf
-from config.throttling import PublicRateThrottle
+from config.throttling import CreationRateThrottle, MutationRateThrottle, PublicRateThrottle
 from django.contrib.auth.hashers import check_password, make_password
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -145,6 +145,7 @@ def _invalid_password():
 
 class DocumentShareLinkView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle, CreationRateThrottle]
 
     def _document(self, request, document_id):
         document = get_object_or_404(accessible_documents(request.user), id=document_id)
@@ -199,6 +200,7 @@ class DocumentShareLinkView(APIView):
 
 class DocumentShareLinkRevokeView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     def delete(self, request, document_id, link_id):
         enforce_csrf(request)
@@ -335,6 +337,7 @@ class PublicDocumentCommentsView(APIView):
 
 class CollectionShareLinkView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle, CreationRateThrottle]
 
     def _collection(self, request, workspace_id, collection_id):
         role = require_member(request.user, workspace_id)
@@ -388,6 +391,7 @@ class CollectionShareLinkView(APIView):
 
 class CollectionShareLinkRevokeView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     def delete(self, request, workspace_id, collection_id, link_id):
         enforce_csrf(request)

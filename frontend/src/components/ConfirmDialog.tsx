@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -36,14 +37,14 @@ export default function ConfirmDialog({
 
   if (!open) return null;
 
-  return (
-    <div className="fixed inset-0 z-[90] grid place-items-center bg-black/60 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
+  return createPortal(
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
-        className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl"
+        className="flex max-h-[min(88dvh,36rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
         onKeyDown={(event) => {
           if (event.key !== 'Tab' || !dialogRef.current) return;
           const focusable = Array.from(
@@ -61,9 +62,11 @@ export default function ConfirmDialog({
           }
         }}
       >
-        <h2 id="confirm-dialog-title" className="text-lg font-semibold">{title}</h2>
-        <p className="mt-2 text-sm text-slate-300">{message}</p>
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
+          <h2 id="confirm-dialog-title" className="text-lg font-semibold">{title}</h2>
+          <p className="mt-2 break-words text-sm text-slate-300">{message}</p>
+        </div>
+        <div className="flex flex-none flex-wrap justify-end gap-2 border-t border-slate-800 p-4 sm:px-5">
           <button type="button" className="btn-secondary btn-sm" onClick={onCancel}>{cancelLabel}</button>
           <button
             ref={confirmRef}
@@ -75,6 +78,7 @@ export default function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

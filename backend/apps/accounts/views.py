@@ -4,7 +4,7 @@ import uuid
 from config.authentication import enforce_csrf
 from config.collaboration import notify_collaboration
 from config.exceptions import ServiceUnavailable
-from config.throttling import AuthRateThrottle
+from config.throttling import AuthEmailRateThrottle, AuthRateThrottle, MutationRateThrottle
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.core import signing
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -99,7 +99,7 @@ class CsrfTokenView(APIView):
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
-    throttle_classes = [AuthRateThrottle]
+    throttle_classes = [AuthRateThrottle, AuthEmailRateThrottle]
 
     @extend_schema(
         tags=["auth"],
@@ -142,7 +142,7 @@ class RegisterView(APIView):
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
-    throttle_classes = [AuthRateThrottle]
+    throttle_classes = [AuthRateThrottle, AuthEmailRateThrottle]
 
     @extend_schema(
         tags=["auth"],
@@ -172,6 +172,7 @@ class LoginView(APIView):
 
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     @extend_schema(tags=["auth"], request=None, responses={200: CsrfTokenSerializer})
     def post(self, request):
@@ -267,7 +268,7 @@ class PasswordChangeView(APIView):
 
 class EmailChangeRequestView(APIView):
     permission_classes = [IsAuthenticated]
-    throttle_classes = [AuthRateThrottle]
+    throttle_classes = [AuthRateThrottle, AuthEmailRateThrottle]
 
     @extend_schema(tags=["auth"], request=None, responses={200: dict})
     def post(self, request):
@@ -348,7 +349,7 @@ class EmailChangeConfirmView(APIView):
 
 class PasswordResetRequestView(APIView):
     permission_classes = [AllowAny]
-    throttle_classes = [AuthRateThrottle]
+    throttle_classes = [AuthRateThrottle, AuthEmailRateThrottle]
 
     @extend_schema(tags=["auth"], request=None, responses={200: dict})
     def post(self, request):
@@ -486,7 +487,7 @@ class AccountExportView(APIView):
 
 class AccountDeleteView(APIView):
     permission_classes = [IsAuthenticated]
-    throttle_classes = [AuthRateThrottle]
+    throttle_classes = [AuthRateThrottle, MutationRateThrottle]
 
     @extend_schema(tags=["auth"], request=None, responses={204: None})
     def post(self, request):

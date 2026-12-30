@@ -15,6 +15,7 @@ import { getPendingGuestDocuments } from './lib/importGuestDocuments';
 import { createGuestDocument, getRecentGuestDocuments, listGuestDocuments, saveGuestPendingHtml, plainTextToHtml } from './lib/guestDocuments';
 import { useI18n } from './lib/i18n';
 import { trackEvent } from './lib/analytics';
+import { clearCloudOfflineData } from './lib/offlineCache';
 import AppShell from './components/AppShell';
 import TemplateGallery from './components/TemplateGallery';
 import OnboardingTip from './components/OnboardingTip';
@@ -159,6 +160,7 @@ export default function App() {
         authUserRef.current = nextUser;
         setAuthUserState(nextUser);
         writeCachedAuthUser(nextUser);
+        if (!nextUser) void clearCloudOfflineData();
         if (controller.signal.aborted) return;
         const currentPath = window.location.pathname || '/';
         const hasSharePayload = ['share_title', 'share_text', 'share_url'].some((key) =>
@@ -181,7 +183,10 @@ export default function App() {
           if (!offline || !cached) {
             authUserRef.current = null;
             setAuthUserState(null);
-            if (!offline) writeCachedAuthUser(null);
+            if (!offline) {
+              writeCachedAuthUser(null);
+              void clearCloudOfflineData();
+            }
           }
         }
       })
@@ -486,6 +491,7 @@ export default function App() {
         path={path}
         onNavigate={navigate}
         onLogout={() => {
+          void clearCloudOfflineData();
           setAuthUser(null);
           navigate('/', { replace: true });
         }}

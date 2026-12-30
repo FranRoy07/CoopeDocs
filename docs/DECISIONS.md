@@ -276,3 +276,26 @@ Toda decisión que cambie tecnologías, arquitectura, modelo de datos o segurida
 - **Decisión:** permitir lectura de actividad a usuarios con permiso directo sobre documentos del workspace, pero sin exponer eventos admin sensibles a no owners.
 - **Motivo:** corregir fallo CI y mantener principio de mínimo privilegio.
 
+## D. Decisiones de sesión 2026-12-30 (Etapa C — seguridad y responsive)
+
+### D-2026-12-30-01 - Throttles por usuario/email y cuotas de mutación
+- **Decisión:** sumar throttles DRF reutilizables en `config/throttling.py` con scopes `write` (180/min), `create` (30/min), `upload` (20/min), `auth_email` (5/min, hash de email normalizado) y `analytics` (30/min/IP), aplicados solo a métodos mutantes y con respaldo por IP. `AuthEmailRateThrottle` complementa (no reemplaza) el límite por IP.
+- **Motivo:** frenar bots/cuentas autenticadas que crean datos o suben assets en masa sin afectar lecturas normales; las tasas tienen fallback para suites con `override_settings` parciales.
+- **Nota operativa:** la caché actual es `LocMem` con 1 worker en Render free; al escalar a pago migrar a Redis/Upstash para límites compartidos entre instancias.
+
+### D-2026-12-30-02 - Fail-fast de configuración y superficie de documentación/admin
+- **Decisión:** con `DJANGO_DEBUG=false`, `DJANGO_SECRET_KEY` es obligatoria, distinta del valor de desarrollo y de al menos 32 caracteres (`resolve_secret_key`). `SECURE_SSL_REDIRECT` queda activo por defecto en producción y explícito en `render.yaml` (desactivado en `settings_e2e.py` para pruebas HTTP locales). `/api/v1/schema/` y `/api/v1/docs/` requieren `ENABLE_API_DOCS` (por defecto solo con DEBUG; `True` en e2e). El login de Django admin tiene límite de 5 POST/min por IP mediante middleware.
+- **Motivo:** evitar arranques productivos con secreto conocido o sin HTTPS, reducir enumeración de API y fuerza bruta al admin sin añadir dependencias.
+
+### D-2026-12-30-03 - Endurecimiento de uploads S3, Yjs y DOCX
+- **Decisión:** las URLs prefirmadas `put_object` incluyen `ContentLength` firmado (el navegador lo envía automáticamente al hacer PUT del Blob); si `AssetConfirmView` detecta tamaño inválido o MIME distinto, borra el objeto en S3 y elimina el registro pendiente. `CollabPersistView` rechaza con 413 estados Yjs mayores a `COLLAB_MAX_YJS_STATE_BYTES`; la importación DOCX rechaza archivos con más de `DOCX_MAX_ENTRIES` entradas o más de `DOCX_MAX_UNCOMPRESSED_BYTES` descomprimidos antes de parsear.
+- **Motivo:** evitar objetos huérfanos o abuso de almacenamiento/CPU/RAM por parte de usuarios autenticados o servicios internos.
+- **Pendiente recomendado:** regla de lifecycle en el bucket para limpiar objetos `pending` no confirmados y probar CORS con `Content-Length` en preflight si el proveedor lo exige.
+
+### D-2026-12-30-04 - Patrón de overlays y objetivos táctiles
+- **Decisión:** overlays fuera del árbol con `createPortal(..., document.body)`, sin ancestros con `transform` persistente; notificaciones como bottom sheet en móvil (<640px) y popover con `max-height` limitado por viewport en el resto; modales con cabecera/cuerpo scrollable/pie fijo, Escape y clic afuera; `AppShell` sin `overflow-hidden`; en `pointer: coarse` los controles principales tienen `min-height: 44px`.
+- **Motivo:** evitar recortes y modales fuera de pantalla causados por containing blocks de `transform`/`overflow`, y mejorar uso táctil real. El teclado virtual queda a merced de `interactive-widget=resizes-content` en Chromium y requiere validación física en iOS/Android.
+
+### D-2026-12-30-05 - Sanitización de búsqueda y limpieza offline al cerrar sesión
+- **Decisión:** el frontend sanitiza el HTML resaltado de búsqueda (`sanitizeHighlightHtml`: solo `<mark>` sin atributos) aunque el backend ya escape; al hacer logout o recibir 401 se borran metadatos e IndexedDB `coopedocs.cloud.*`, sin tocar `coopedocs.guest.*`/historial invitado.
+- **Motivo:** defensa en profundidad contra XSS y reducción de exposición de datos en dispositivos compartidos. Persisten riesgos de datos locales sin cifrado si el dispositivo es comprometido; se documenta como limitación aceptada.

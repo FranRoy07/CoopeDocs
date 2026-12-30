@@ -9,6 +9,8 @@ from botocore.config import Config
 from config.authentication import enforce_csrf
 from config.exceptions import Conflict
 from config.pagination import StandardResultsSetPagination
+from config.throttling import CreationRateThrottle, MutationRateThrottle, UploadRateThrottle
+from django.conf import settings
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Q
 from django.http import Http404, StreamingHttpResponse
@@ -99,6 +101,7 @@ def accessible_documents(user):
 
 class CollectionListCreateView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle, CreationRateThrottle]
 
     @extend_schema(tags=["collections"], responses={200: CollectionSerializer(many=True)})
     def get(self, request, workspace_id):
@@ -150,6 +153,7 @@ class CollectionListCreateView(APIView):
 
 class DocumentListCreateView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle, CreationRateThrottle]
 
     @extend_schema(
         tags=["documents"],
@@ -235,6 +239,7 @@ class DocumentListCreateView(APIView):
 
 class DocumentDetailView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     @extend_schema(tags=["documents"], responses={200: DocumentSerializer})
     def get(self, request, document_id):
@@ -330,6 +335,7 @@ class TemplateCatalogView(APIView):
 
 class CollectionDetailView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     @extend_schema(tags=["collections"], responses={200: CollectionSerializer})
     def get(self, request, collection_id):
@@ -414,6 +420,7 @@ class CollectionDetailView(APIView):
 
 class CollectionDesignView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     @extend_schema(tags=["collections"], responses={200: CollectionSerializer})
     def put(self, request, collection_id):
@@ -464,6 +471,7 @@ class CollectionDesignView(APIView):
 
 class CollectionDesignResetView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     @extend_schema(
         tags=["collections"],
@@ -538,6 +546,7 @@ def _storage_client():
 
 class CoverUploadView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [UploadRateThrottle]
 
     @extend_schema(tags=["assets"], responses={200: dict})
     def post(self, request, document_id):
@@ -577,6 +586,7 @@ class CoverUploadView(APIView):
                 "Bucket": bucket,
                 "Key": storage_key,
                 "ContentType": data["mime_type"],
+                "ContentLength": data["size"],
                 "CacheControl": "public, max-age=31536000, immutable",
             },
             ExpiresIn=300,
@@ -627,6 +637,7 @@ class CoverReadView(APIView):
 
 class DocumentImageUploadView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [UploadRateThrottle]
 
     @extend_schema(tags=["assets"], responses={200: dict})
     def post(self, request, document_id):
@@ -660,6 +671,7 @@ class DocumentImageUploadView(APIView):
                 "Bucket": bucket,
                 "Key": storage_key,
                 "ContentType": data["mime_type"],
+                "ContentLength": data["size"],
                 "CacheControl": "public, max-age=31536000, immutable",
             },
             ExpiresIn=300,
@@ -730,31 +742,47 @@ class AssetContentView(APIView):
 
 class AssetConfirmView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [UploadRateThrottle]
 
     @extend_schema(tags=["assets"], responses={200: dict})
     def post(self, request, asset_id):
         asset = get_object_or_404(Asset, id=asset_id)
         require_editor(request.user, asset.workspace_id)
+        if asset.status == AssetStatus.READY:
+            return Response(
+                {
+                    "assetId": str(asset.id),
+                    "status": "ready",
+                    "size": asset.size,
+                }
+            )
         if not _storage_configured():
             raise ValidationError(
                 {"storage": ["Neon Object Storage no está configurado en este entorno."]}
             )
         client = _storage_client()
+        bucket = _storage_settings()["bucket"]
         try:
-            metadata = client.head_object(
-                Bucket=_storage_settings()["bucket"],
-                Key=asset.storage_key,
-            )
+            metadata = client.head_object(Bucket=bucket, Key=asset.storage_key)
         except Exception as exc:
             raise Conflict("La portada todavía no está disponible.") from exc
         size = int(metadata.get("ContentLength", 0))
         content_type = str(metadata.get("ContentType", "")).lower()
-        if size > 5 * 1024 * 1024:
-            raise ValidationError({"size": ["La portada supera los 5 MB."]})
-        if content_type != asset.mime_type:
-            raise ValidationError(
-                {"mime_type": ["El tipo real no coincide con la portada declarada."]}
-            )
+        max_bytes = 5 * 1024 * 1024
+        invalid_key = None
+        if size > max_bytes or size <= 0:
+            invalid_key = "size"
+            invalid_message = "La portada supera los 5 MB o está vacía."
+        elif content_type != asset.mime_type:
+            invalid_key = "mime_type"
+            invalid_message = "El tipo real no coincide con la portada declarada."
+        if invalid_key is not None:
+            try:
+                client.delete_object(Bucket=bucket, Key=asset.storage_key)
+            except Exception:
+                pass
+            asset.delete()
+            raise ValidationError({invalid_key: [invalid_message]})
         asset.size = size
         asset.status = AssetStatus.READY
         asset.save(update_fields=["size", "status", "updated_at"])
@@ -789,6 +817,7 @@ def _effective_role(user_id, document):
 
 class CollabTokenView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MutationRateThrottle]
 
     def post(self, request, document_id):
         enforce_csrf(request)
@@ -943,12 +972,33 @@ class CollabPersistView(APIView):
                 {"error": {"code": "validation_error", "message": "Datos inválidos."}},
                 status=400,
             )
+        max_yjs_bytes = getattr(settings, "COLLAB_MAX_YJS_STATE_BYTES", 8 * 1024 * 1024)
+        if len(yjs_state_value) > (max_yjs_bytes * 4 // 3) + 8:
+            return Response(
+                {
+                    "error": {
+                        "code": "payload_too_large",
+                        "message": "El estado Yjs supera el límite permitido.",
+                    }
+                },
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
         try:
             yjs_state = base64.b64decode(yjs_state_value, validate=True)
         except (ValueError, binascii.Error):
             return Response(
                 {"error": {"code": "validation_error", "message": "Estado Yjs inválido."}},
                 status=400,
+            )
+        if len(yjs_state) > max_yjs_bytes:
+            return Response(
+                {
+                    "error": {
+                        "code": "payload_too_large",
+                        "message": "El estado Yjs supera el límite permitido.",
+                    }
+                },
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             )
 
         with transaction.atomic():

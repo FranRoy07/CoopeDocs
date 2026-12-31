@@ -1,8 +1,3 @@
-import { generateJSON, getSchema } from '@tiptap/core';
-import Image from '@tiptap/extension-image';
-import StarterKit from '@tiptap/starter-kit';
-import { prosemirrorJSONToYDoc } from '@tiptap/y-tiptap';
-import * as Y from 'yjs';
 import { plainTextToHtml } from './guestDocuments';
 
 export interface ParsedImportFile {
@@ -18,6 +13,19 @@ export interface ImportedFileDocument {
 }
 
 const PENDING_PARSED_KEY = 'coopedocs.pendingParsedImport';
+export const MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024;
+
+const SUPPORTED_LOCAL_EXTENSIONS = ['.txt', '.md', '.markdown', '.html', '.htm', '.docx'];
+
+function extensionOf(name: string): string {
+  const lower = name.toLowerCase();
+  const dot = lower.lastIndexOf('.');
+  return dot >= 0 ? lower.slice(dot) : '';
+}
+
+function titleFromFilename(name: string): string {
+  return name.replace(/\.[^.]+$/, '').trim().slice(0, 200) || 'Documento importado';
+}
 
 async function getCsrf(): Promise<string> {
   const response = await fetch('/api/v1/auth/csrf/', {
@@ -54,6 +62,28 @@ function errorMessage(payload: unknown, fallback: string): string {
   return fallback;
 }
 
+/** Limpia HTML importado de scripts, estilos, manejadores inline y URLs peligrosas. */
+function sanitizeImportedHtml(raw: string, options: { stripImages?: boolean } = {}): {
+  html: string;
+  plainText: string;
+} {
+  const doc = new DOMParser().parseFromString(raw, 'text/html');
+  doc.querySelectorAll('script, style, iframe, object, embed, link, meta').forEach((node) => node.remove());
+  if (options.stripImages) doc.querySelectorAll('img').forEach((node) => node.remove());
+  doc.querySelectorAll('*').forEach((element) => {
+    for (const attribute of Array.from(element.attributes)) {
+      const name = attribute.name.toLowerCase();
+      if (name.startsWith('on') || name === 'style' || (name === 'href' && /^\s*javascript:/i.test(attribute.value))) {
+        element.removeAttribute(attribute.name);
+      }
+    }
+  });
+  return {
+    html: doc.body.innerHTML || '<p></p>',
+    plainText: (doc.body.textContent || '').trim(),
+  };
+}
+
 export async function parseImportFile(file: File): Promise<ParsedImportFile> {
   const csrf = await getCsrf();
   const formData = new FormData();
@@ -69,34 +99,40 @@ export async function parseImportFile(file: File): Promise<ParsedImportFile> {
   return payload as ParsedImportFile;
 }
 
-/**
- * Parseo local para invitados (sin sesión): TXT, MD simple y HTML sanitizado.
- * DOCX requiere iniciar sesión porque se procesa en el backend.
- */
-export async function parseClientTextFile(file: File): Promise<ParsedImportFile> {
-  const lower = file.name.toLowerCase();
-  const extension = lower.slice(lower.lastIndexOf('.'));
-  if (!['.txt', '.md', '.markdown', '.html', '.htm'].includes(extension)) {
-    throw new Error('Inicia sesión para importar archivos DOCX.');
+async function parseDocxLocalFile(file: File): Promise<ParsedImportFile> {
+  if (file.size > MAX_IMPORT_FILE_BYTES) {
+    throw new Error('El archivo supera el máximo de 2 MB.');
   }
-  if (file.size > 2 * 1024 * 1024) {
+  const mammoth = (await import('mammoth')).default;
+  const arrayBuffer = await file.arrayBuffer();
+  const result = await mammoth.convertToHtml({ arrayBuffer });
+  const sanitized = sanitizeImportedHtml(result.value || '<p></p>', { stripImages: true });
+  return {
+    title: titleFromFilename(file.name),
+    html: sanitized.html,
+    plainText: sanitized.plainText,
+    filename: file.name,
+  };
+}
+
+/**
+ * Parseo local sin backend: TXT, MD/Markdown, HTML y DOCX (mammoth.js cargado bajo demanda).
+ * Suficiente para invitados y para abrir archivos antes de que la API responda.
+ */
+export async function parseLocalFile(file: File): Promise<ParsedImportFile> {
+  const extension = extensionOf(file.name);
+  if (!SUPPORTED_LOCAL_EXTENSIONS.includes(extension)) {
+    throw new Error('Formato no soportado. Usa MD, TXT, HTML o DOCX.');
+  }
+  if (extension === '.docx') return parseDocxLocalFile(file);
+  if (file.size > MAX_IMPORT_FILE_BYTES) {
     throw new Error('El archivo supera el máximo de 2 MB.');
   }
   const raw = await file.text();
-  const title = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 200) || 'Documento importado';
+  const title = titleFromFilename(file.name);
   if (extension === '.html' || extension === '.htm') {
-    const doc = new DOMParser().parseFromString(raw, 'text/html');
-    doc.querySelectorAll('script, style, iframe, object, embed, link, meta').forEach((node) => node.remove());
-    doc.querySelectorAll('*').forEach((element) => {
-      for (const attribute of Array.from(element.attributes)) {
-        const name = attribute.name.toLowerCase();
-        if (name.startsWith('on') || name === 'style' || (name === 'href' && /^\s*javascript:/i.test(attribute.value))) {
-          element.removeAttribute(attribute.name);
-        }
-      }
-    });
-    const plainText = (doc.body.textContent || '').trim();
-    return { title, html: doc.body.innerHTML || '<p></p>', plainText, filename: file.name };
+    const sanitized = sanitizeImportedHtml(raw);
+    return { title, html: sanitized.html, plainText: sanitized.plainText, filename: file.name };
   }
   const lines = raw.replace(/\r\n/g, '\n').split('\n');
   let html: string;
@@ -148,7 +184,19 @@ export function takePendingParsedImport(): ParsedImportFile | null {
   }
 }
 
-export function htmlToYjsState(html: string): string {
+/**
+ * Convierte HTML a estado Yjs. El motor de TipTap/Yjs se importa dinámicamente para
+ * no incluirlo en el bundle inicial de la app.
+ */
+export async function htmlToYjsState(html: string): Promise<string> {
+  const [{ generateJSON, getSchema }, { default: Image }, { default: StarterKit }, { prosemirrorJSONToYDoc }, Y] =
+    await Promise.all([
+      import('@tiptap/core'),
+      import('@tiptap/extension-image'),
+      import('@tiptap/starter-kit'),
+      import('@tiptap/y-tiptap'),
+      import('yjs'),
+    ]);
   const extensions = [StarterKit, Image];
   const schema = getSchema(extensions);
   const json = generateJSON(html, extensions);
@@ -165,7 +213,7 @@ export async function importParsedToCloud(
   target: { workspaceId: string; collectionId: string },
 ): Promise<ImportedFileDocument> {
   const csrf = await getCsrf();
-  const yjsState = htmlToYjsState(parsed.html || '<p></p>');
+  const yjsState = await htmlToYjsState(parsed.html || '<p></p>');
   const baseTitle = (parsed.title || parsed.filename.replace(/\.[^.]+$/, '') || 'Documento importado').slice(0, 200);
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -198,6 +246,6 @@ export async function importFileToCloud(
   file: File,
   target: { workspaceId: string; collectionId: string },
 ): Promise<ImportedFileDocument> {
-  const parsed = await parseImportFile(file);
+  const parsed = await parseLocalFile(file);
   return importParsedToCloud(parsed, target);
 }

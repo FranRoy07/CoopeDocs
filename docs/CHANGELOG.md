@@ -1,5 +1,16 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-12-31 - CI, apertura de archivos liviana y Web Share Target
+
+### Corregido
+- **CI backend:** `config.settings` exige `DJANGO_SECRET_KEY` cuando no hay `DJANGO_DEBUG=true`, y en GitHub no existe `.env` (gitignoreado). El workflow ahora define `DJANGO_DEBUG=true` + `DJANGO_SECRET_KEY` de CI y ejecuta `manage.py check --settings=config.settings_e2e`. Se agregaron caché de pip/npm y `concurrency` para cancelar runs duplicados.
+
+### Cambiado / Añadido
+- **Bundle inicial liviano (PC):** code-splitting por ruta con `React.lazy` (editores, dashboard, auth, páginas públicas, `/open-file`). El chunk inicial bajó de **1.231 kB** (363 kB gzip) a **~319 kB** (97 kB gzip); TipTap/Yjs/mammoth se cargan bajo demanda. `fileImport` importa dinámicamente el motor TipTap/Yjs al convertir HTML a Yjs.
+- **DOCX en cliente:** `mammoth` (import dinámico) convierte DOCX a HTML/Texto en el navegador (hasta 2 MB) tanto para invitados como con sesión iniciada; si el parseo local falla con cuenta, hay fallback al endpoint `parse-file/`. Ya no depende de que la API esté despierta para abrir un DOCX.
+- **Android Web Share Target con archivos:** se migró a service worker custom (`strategies: 'injectManifest'`, `frontend/src/sw.ts`), `share_target` POST `multipart/form-data` en `/share-target` que guarda archivos en IndexedDB (`shareTargetStore.ts`) y redirige a `/open-file?shared=1`; texto/URL compartidos siguen usando `share_title/share_text/share_url`. Se mantiene `file_handlers`/`launchQueue` de escritorio y la importación manual. **Limitación:** iOS/Safari no soporta Web Share Target de archivos; allí queda el flujo de importar dentro de la app.
+- **Pruebas:** E2E nuevos para DOCX local (`open-file.spec.ts`) y Web Share Target (`pwa.spec.ts`). Validación local: Playwright **39/39**, frontend typecheck/lint/17 tests/build, backend ruff/check/161 tests, collaboration typecheck/lint/7 tests/build.
+
 ## [Sin publicar] - 2026-12-29 - Paginación de párrafos largos y contraste de temas claros
 
 ### Corregido

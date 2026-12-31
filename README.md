@@ -20,7 +20,8 @@ Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en col
 - **Documentos y colecciones:** CRUD, colecciones, 26 plantillas con estructura inicial y campos tipados (receta, wiki, presupuesto, inventario, tareas, acta, CV, etc.), vista previa, favoritas y plantillas guardadas por el usuario; diseño de colección configurable.
 - **Editor local/cloud:** editor TipTap + Yjs, persistencia local (IndexedDB), modo invitado; rediseño estilo Google Docs con barra compacta, toolbar unificada (selector de estilo y tamaño A−/A+ con atajos de teclado), títulos h1-h3 con tamaños reales, panel lateral de iconos/drawer inferior en móvil y hojas A4 con separadores y número de página.
 - **Modo invitado + importación:** documentos locales invitado guardados en IndexedDB, sección "Documentos recientes" en el inicio para reabrirlos, historial de versiones local (automático/manual/restauración) e importación a cuenta (flujo de registro/importación).
-- **PWA / offline:** app instalable; online funciona todo; offline el shell se sirve desde caché, modo invitado completo e historial local, y documentos en la nube ya abiertos o con metadatos en caché se pueden abrir y editar sin conexión (IndexedDB) y sincronizar al volver.
+- **PWA / offline:** app instalable; online funciona todo; offline el shell se sirve desde caché (service worker custom `src/sw.ts` con Workbox `injectManifest`), modo invitado completo e historial local, y documentos en la nube ya abiertos o con metadatos en caché se pueden abrir y editar sin conexión (IndexedDB) y sincronizar al volver.
+- **Abrir archivos del sistema:** en PC (Chrome/Edge) `file_handlers` + `launchQueue` abre MD/TXT/HTML/DOCX directo con `/open-file`; el parseo de DOCX es local con `mammoth` (hasta 2 MB) y no espera al backend. En Android, `share_target` POST (`/share-target` → `sw.ts` → IndexedDB → `/open-file`) permite "Compartir → Coope Docs" con archivos. En iOS no existe share target de archivos: se mantiene la importación manual desde la app. El bundle inicial se cargó por code-splitting (~319 kB vs 1.231 kB previos).
 - **Colaboración:** JWT de colaboración, sincronización realtime (Hocuspocus/Yjs), persistencia y restauración de estado.
 - **Comentarios e historial:** comentarios/hilos y versiones/restauración; historial tipo Google Docs accesible desde la barra superior del editor, con línea de tiempo agrupada por día, vista previa, versiones automáticas (cada 50 revisiones o 5 minutos) y manuales, y autor. En invitado el historial es local (IndexedDB) con restauración.
 - **Búsqueda avanzada:** filtros, resaltado, orden, paginación / cargar más.
@@ -142,7 +143,8 @@ npx playwright test --reporter=list
 - Enlaces públicos con vencimiento configurable, contraseña opcional y comentarios públicos; enlaces públicos de colecciones (`/c/:token/`).
 - Invitaciones por enlace, gestión de miembros, mover documentos entre colecciones, eliminar colecciones vacías y exportar/eliminar cuenta desde el perfil.
 - Notificaciones in-app (campana), comentarios anclados a selección y menciones `@correo`, presencia colaborativa con avatares.
-- Analítica de embudo anónima (eventos + resumen en panel admin), PWA con `share_target` y `file_handlers` (`/open-file`), i18n base ES/EN/PT y pruebas axe.
+- Analítica de embudo anónima (eventos + resumen en panel admin), PWA con `share_target` POST (archivos compartidos en Android) y `file_handlers` (`/open-file`), i18n base ES/EN/PT y pruebas axe.
+- PWA instalable con apertura directa de archivos: code-splitting por ruta (bundle inicial ~319 kB), parseo local de DOCX con `mammoth` para invitados y cuentas, service worker custom (`src/sw.ts`, Workbox `injectManifest`). En Android se puede **Compartir → Coope Docs** un archivo; en iOS no existe share target de archivos y se mantiene la importación manual.
 - Auditoría completa del proyecto: `docs/AUDIT_2026-12-29.md`.
 
 - Enlaces públicos de solo lectura para documentos (revocables, 30 días) con página pública `/s/:token/`.
@@ -159,7 +161,7 @@ npx playwright test --reporter=list
 - **Escalado futuro:** Redis/Upstash para throttles/caché compartidos queda pendiente para cuando se pase a un plan pago con varios workers; y dominio propio más adelante (por ahora se mantiene el subdominio gratuito de Render).
 - **PWA offline:** en navegadores/plataformas con service worker se puede abrir sin conexión el shell, documentos invitados y documentos en la nube cacheados (con último usuario/sesión local y metadatos en `localStorage`); login, compartir, correos, exportaciones del servidor y comentarios siguen requiriendo conexión.
 - **Imágenes cloud/portadas:** requieren storage configurado; las URLs de assets ya son estables vía proxy autenticado.
-- **E2E:** 27 escenarios Playwright en verde localmente (16 funcionales + 2 de accesibilidad axe + 2 de ensayo multiusuario + 5 de responsive/móvil y editor + 3 de historial/guardado invitado + 1 de PWA offline con build de producción y service worker). `npm run test:e2e` compila antes de correr Playwright.
+- **E2E:** 39 escenarios Playwright en verde localmente (incluye accesibilidad axe, ensayo multiusuario, responsive/móvil, historial/guardado invitado, apertura directa de archivos con `launchQueue`, DOCX local con `mammoth`, PWA offline y Web Share Target con build de producción y service worker). `npm run test:e2e` compila antes de correr Playwright.
 - **Documentación:** `ERS-CoopeDocs.md` queda como especificación histórica local; el estado operativo está en `docs/PROJECT_PROGRESS.md`.
 - **Documentación**: esta etapa actualiza la documentación; seguir revisando coherencia al cerrar pendientes.
 

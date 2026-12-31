@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import AppShell from '../../components/AppShell';
 import { trackEvent } from '../../lib/analytics';
 import {
-  parseClientTextFile,
   parseImportFile,
+  parseLocalFile,
   storePendingParsedImport,
 } from '../../lib/fileImport';
 import { createGuestDocument, saveGuestPendingHtml } from '../../lib/guestDocuments';
@@ -11,6 +11,7 @@ import {
   subscribeLaunchFiles,
   takePendingLaunchFiles,
 } from '../../lib/launchFiles';
+import { takeSharedTargetFiles } from '../../lib/shareTargetStore';
 
 export default function OpenFilePage({
   authenticated,
@@ -29,14 +30,24 @@ export default function OpenFilePage({
     setStatus('Importando archivo.');
     try {
       if (authenticated) {
-        const parsed = await parseImportFile(file);
+        let parsed;
+        try {
+          parsed = await parseLocalFile(file);
+        } catch (localError) {
+          // Fallback al backend solo si el parseo local no pudo con el archivo.
+          try {
+            parsed = await parseImportFile(file);
+          } catch {
+            throw localError;
+          }
+        }
         storePendingParsedImport(parsed);
         trackEvent('import_file_used', { source: 'file_handler', format: file.name.split('.').pop() ?? '' });
         setStatus('Archivo listo. Abriendo tu espacio.');
         onNavigate('/app/documentos', { replace: true });
         return;
       }
-      const parsed = await parseClientTextFile(file);
+      const parsed = await parseLocalFile(file);
       const document = createGuestDocument(parsed.title, 'free');
       saveGuestPendingHtml(document.id, parsed.html);
       trackEvent('guest_doc_created', { source: 'file_handler' });
@@ -62,9 +73,22 @@ export default function OpenFilePage({
       const initialFiles = takePendingLaunchFiles();
       if (initialFiles.length > 0) {
         handleFiles(initialFiles);
-      } else {
-        setStatus('');
+        return;
       }
+      // Archivos recibidos por Web Share Target (Android) vía service worker.
+      void takeSharedTargetFiles()
+        .catch(() => [] as File[])
+        .then((sharedFiles) => {
+          if (disposed) return;
+          if (sharedFiles.length > 0) {
+            handleFiles(sharedFiles);
+            return;
+          }
+          setStatus('');
+          if (new URLSearchParams(window.location.search).get('share_error')) {
+            setError('No se pudo recibir el archivo compartido. Intenta importarlo manualmente.');
+          }
+        });
     }, 0);
     return () => {
       disposed = true;
@@ -84,7 +108,10 @@ export default function OpenFilePage({
         <p className="mt-2 text-sm text-slate-400">
           {authenticated
             ? 'Puedes importar MD, TXT, HTML o DOCX de hasta 2 MB a tu espacio.'
-            : 'Sin cuenta puedes abrir TXT, MD y HTML. Para DOCX, inicia sesión.'}
+            : 'Sin cuenta puedes abrir TXT, MD, HTML o DOCX de hasta 2 MB.'}
+        </p>
+        <p className="mt-1 text-xs text-slate-500">
+          En Android también puedes compartir un archivo con Coope Docs desde el gestor de archivos o desde otra app.
         </p>
         <label className="btn-primary btn-sm mt-5 cursor-pointer">
           Elegir archivo

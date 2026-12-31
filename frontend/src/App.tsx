@@ -1,18 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import GuestEditor, {
-  GuestWorkspace,
-} from './features/guest/GuestEditor';
-import RegisterImport from './features/auth/RegisterImport';
-import LoginForm from './features/auth/LoginForm';
-import WorkspaceDashboard from './features/workspaces/WorkspaceDashboard';
-import InvitationResponse from './features/workspaces/InvitationResponse';
-import InviteLinkResponse from './features/workspaces/InviteLinkResponse';
-import PublicSharePage from './features/share/PublicSharePage';
-import PublicCollectionPage from './features/share/PublicCollectionPage';
-import OpenFilePage from './features/import/OpenFilePage';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { GuestDocumentIndex } from './lib/guestDocuments';
-import { getPendingGuestDocuments } from './lib/importGuestDocuments';
-import { createGuestDocument, getRecentGuestDocuments, listGuestDocuments, saveGuestPendingHtml, plainTextToHtml } from './lib/guestDocuments';
+import {
+  createGuestDocument,
+  getPendingGuestDocuments,
+  getRecentGuestDocuments,
+  listGuestDocuments,
+  plainTextToHtml,
+  saveGuestPendingHtml,
+} from './lib/guestDocuments';
 import { useI18n } from './lib/i18n';
 import { trackEvent } from './lib/analytics';
 import { clearCloudOfflineData } from './lib/offlineCache';
@@ -21,6 +16,31 @@ import TemplateGallery from './components/TemplateGallery';
 import OnboardingTip from './components/OnboardingTip';
 import { TEMPLATE_CARDS, recordRecentTemplate } from './lib/templateCatalog';
 import { goBackOr, navigateTo } from './lib/navigation';
+
+// Code-splitting por ruta: el editor (TipTap/Yjs) y los paneles pesados se cargan
+// solo cuando se navega a su pantalla, dejando un bundle inicial liviano.
+const GuestEditor = lazy(() =>
+  import('./features/guest/GuestEditor').then((module) => ({ default: module.default })),
+);
+const GuestWorkspace = lazy(() =>
+  import('./features/guest/GuestEditor').then((module) => ({ default: module.GuestWorkspace })),
+);
+const RegisterImport = lazy(() => import('./features/auth/RegisterImport'));
+const LoginForm = lazy(() => import('./features/auth/LoginForm'));
+const WorkspaceDashboard = lazy(() => import('./features/workspaces/WorkspaceDashboard'));
+const InvitationResponse = lazy(() => import('./features/workspaces/InvitationResponse'));
+const InviteLinkResponse = lazy(() => import('./features/workspaces/InviteLinkResponse'));
+const PublicSharePage = lazy(() => import('./features/share/PublicSharePage'));
+const PublicCollectionPage = lazy(() => import('./features/share/PublicCollectionPage'));
+const OpenFilePage = lazy(() => import('./features/import/OpenFilePage'));
+
+function AppLoading() {
+  return (
+    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen w-full max-w-5xl px-6 py-10">
+      <p className="text-sm text-slate-400" role="status">Cargando…</p>
+    </main>
+  );
+}
 
 interface AuthUser {
   id: string;
@@ -88,7 +108,7 @@ function writeCachedAuthUser(user: AuthUser | null): void {
   }
 }
 
-export default function App() {
+function AppContent() {
   const { t } = useI18n();
   const [path, setPath] = useState(() => window.location.pathname || '/');
   const [authUser, setAuthUserState] = useState<AuthUser | null>(() => readCachedAuthUser());
@@ -688,5 +708,13 @@ export default function App() {
         </section>
       </div>
     </AppShell>
+  );
+}
+
+export default function App() {
+  return (
+    <Suspense fallback={<AppLoading />}>
+      <AppContent />
+    </Suspense>
   );
 }

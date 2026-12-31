@@ -102,7 +102,7 @@ CoopeDocs es una app web colaborativa con:
 - **Presencia:** `CollabAccessResolveView` devuelve `name`/`avatarUrl` (solo usuarios activos) y el servidor de colaboración los inyecta al sanitizar awareness.
 - **Colaboración endurecida:** auth interna antes de leer body, máximo 1 MB en endpoints internos (413), comparación `timingSafeEqual` en todas las rutas internas.
 - **Seguridad configurable:** `DJANGO_SECURE_SSL_REDIRECT`, `DJANGO_HSTS_SECONDS`, `DJANGO_HSTS_INCLUDE_SUBDOMAINS`, `DJANGO_HSTS_PRELOAD`, `SECURE_PROXY_SSL_HEADER`.
-- **PWA:** manifest con `share_target` (GET params `share_title/share_text/share_url`) y `file_handlers` (`/open-file`, cola `launchQueue`); parseo local invitado TXT/MD/HTML y parseo backend autenticado (incluye DOCX).
+- **PWA:** manifest con `share_target` POST (`/share-target` → `frontend/src/sw.ts` → IndexedDB → `/open-file?shared=1`, archivos en Android y texto/URL con `share_title/share_text/share_url`) y `file_handlers` (`/open-file`, cola `launchQueue`); parseo local TXT/MD/HTML/DOCX (mammoth) para invitados y cuentas, con fallback al backend.
 - **i18n:** `frontend/src/lib/i18n.ts` (`useI18n`, `t`, `LanguagePicker`), diccionarios ES/EN/PT; cobertura en superficies principales.
 - **Validación:** backend **151**, frontend **10**, collaboration **6**, Playwright **18/18**.
 - **Roles en vivo:** `access-changed` envía `role-changed` con `userId` solo a las conexiones del usuario afectado; los usuarios en solo lectura no mutan el Y.Doc local (título/seeds) y la revalidación periódica notifica cambios de `readOnly`.

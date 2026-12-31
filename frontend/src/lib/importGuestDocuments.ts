@@ -1,6 +1,8 @@
 ﻿import * as Y from 'yjs';
 import { IndexeddbPersistence } from 'y-indexeddb';
-import { listGuestDocuments, updateGuestDocument, type GuestDocumentIndex } from './guestDocuments';
+import { getPendingGuestDocuments, updateGuestDocument, type GuestDocumentIndex } from './guestDocuments';
+
+export { getPendingGuestDocuments };
 
 export interface GuestImportTarget {
   workspaceId: string;
@@ -106,6 +108,3 @@ export async function importGuestDocuments(
   return { imported, skipped, failed };
 }
 
-export function getPendingGuestDocuments(): GuestDocumentIndex[] {
-  return listGuestDocuments().filter((doc) => !doc.imported);
-}

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 interface FakeLaunchWindow extends Window {
@@ -85,6 +86,18 @@ test('abrir en frío con /open-file procesa el archivo aunque launchQueue llegue
   );
   await expect(page).toHaveURL(/\/guest\/doc\//, { timeout: 15_000 });
   await expect(page.locator('.ProseMirror')).toContainText('Contenido recibido tras montar la página.');
+});
+
+test('abrir un DOCX local sin sesión lo parsea en el cliente', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/open-file');
+  await expect(page.getByRole('heading', { name: 'Abrir un archivo con Coope Docs' })).toBeVisible();
+  await page
+    .locator('input[type=file]')
+    .setInputFiles(path.resolve(import.meta.dirname, 'fixtures/ejemplo.docx'));
+  await expect(page).toHaveURL(/\/guest\/doc\//, { timeout: 20_000 });
+  await expect(page.locator('.ProseMirror')).toContainText('Informe importado DOCX', { timeout: 20_000 });
+  await expect(page.locator('.ProseMirror')).toContainText('Contenido de prueba para apertura local sin servidor.');
 });
 
 test('abrir un .md desde el sistema con sesión activa lo importa directo a la nube', async ({ page }) => {

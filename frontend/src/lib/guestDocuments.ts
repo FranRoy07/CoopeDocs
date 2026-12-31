@@ -108,6 +108,10 @@ export function takeGuestPendingHtml(id: string): string | null {
   }
 }
 
+export function getPendingGuestDocuments(): GuestDocumentIndex[] {
+  return listGuestDocuments().filter((doc) => !doc.imported);
+}
+
 export function plainTextToHtml(text: string): string {
   const paragraphs = (text || '')
     .replace(/\r\n/g, '\n')

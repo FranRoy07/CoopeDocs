@@ -8,6 +8,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'og-image.png'],
       manifest: {
@@ -34,9 +37,31 @@ export default defineConfig({
           { name: 'Catálogo de plantillas', short_name: 'Plantillas', url: '/plantillas/', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
         ],
         share_target: {
-          action: '/',
-          method: 'GET',
-          params: { title: 'share_title', text: 'share_text', url: 'share_url' },
+          action: '/share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: {
+            title: 'title',
+            text: 'text',
+            url: 'url',
+            files: [
+              {
+                name: 'files',
+                accept: [
+                  'text/plain',
+                  'text/markdown',
+                  'text/html',
+                  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                  '.txt',
+                  '.md',
+                  '.markdown',
+                  '.html',
+                  '.htm',
+                  '.docx',
+                ],
+              },
+            ],
+          },
         },
         file_handlers: [
           {
@@ -52,8 +77,7 @@ export default defineConfig({
           client_mode: 'focus-existing',
         },
       },
-      workbox: {
-        navigateFallback: '/index.html',
+      injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
       },
     }),

@@ -1,5 +1,9 @@
 # Coope Docs
 
+Link de la página --> https://coopedocs.onrender.com
+
+
+
 Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en colaboración real, persistencia en base de datos y trabajo offline.
 
 > **Estado actual (2026-12-29):** Fases 1, 2, 3, **Fase B (deploy demo en Render)** y **Entregas UX 1-3** completadas. Demo: https://coopedocs.onrender.com (API: https://coopedocs-api.onrender.com · colaboración WSS: wss://coopedocs-collaboration.onrender.com, plan free).  

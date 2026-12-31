@@ -29,6 +29,7 @@
     "@tiptap/starter-kit": "^3.35.3",
     "@tiptap/y-tiptap": "^3.3.3",
     "mammoth": "^1.13.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "^7.94.0",

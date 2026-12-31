@@ -1,5 +1,19 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2026-12-31 - Apertura Android v2: PDF, TXT compartido y MIME ampliados
+
+### Añadido / Cambiado
+- **PDF en cliente:** `pdfjs-dist` (import dinámico, worker precacheado) extrae el texto por página y lo importa como documento editable (invitado o nube), hasta 10 MB y 100 páginas; PDFs escaneados/sin texto muestran error claro. También se agregó `application/pdf`/`.pdf` a `file_handlers` de escritorio y a `share_target`.
+- **`share_target` Android:** accept ampliado con `application/msword`, `application/pdf` y `application/octet-stream` (+ `.pdf`, `.doc`), para cubrir Google Drive y file managers que comparten `.md`/`.txt`/`.pdf`/`.docx` con MIME genérico o incorrecto.
+- **`.doc` legado:** se acepta en el manifest para que la app aparezca en Compartir, y al abrirlo muestra “El formato .doc (Word antiguo) no está soportado. Conviértelo a .docx…” (ni mammoth ni python-docx parsean `.doc`).
+- **Fallback al backend:** ahora solo se intenta para `.docx`; PDF/MD/TXT/HTML se resuelven localmente.
+- **UX `/open-file`:** copy de formatos/tamaños actualizado; input acepta `.pdf`.
+- **Docs:** comentario en `vite.config.ts` aclarando que `file_handlers` es desktop-only y que Android usa `share_target` (el “Abrir con” nativo requeriría un TWA/APK aparte).
+
+### Pruebas
+- E2E nuevos: PDF local invitado, error claro de `.doc`, y `.txt` compartido como `application/octet-stream` por Web Share Target.
+- Validación local: Playwright **42/42** (foco open-file/PWA **9/9**), frontend typecheck/lint/build OK.
+
 ## [Sin publicar] - 2026-12-31 - CI, apertura de archivos liviana y Web Share Target
 
 ### Corregido

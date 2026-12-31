@@ -100,6 +100,30 @@ test('abrir un DOCX local sin sesión lo parsea en el cliente', async ({ page })
   await expect(page.locator('.ProseMirror')).toContainText('Contenido de prueba para apertura local sin servidor.');
 });
 
+test('abrir un PDF local sin sesión extrae el texto en el cliente', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/open-file');
+  await expect(page.getByRole('heading', { name: 'Abrir un archivo con Coope Docs' })).toBeVisible();
+  await page
+    .locator('input[type=file]')
+    .setInputFiles(path.resolve(import.meta.dirname, 'fixtures/ejemplo.pdf'));
+  await expect(page).toHaveURL(/\/guest\/doc\//, { timeout: 30_000 });
+  await expect(page.locator('.ProseMirror')).toContainText('Informe importado PDF', { timeout: 30_000 });
+  await expect(page.locator('.ProseMirror')).toContainText(
+    'Contenido de prueba extraido sin servidor desde un PDF.',
+  );
+});
+
+test('abrir un .doc legado muestra un error claro', async ({ page }) => {
+  await page.goto('/open-file');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'antiguo.doc',
+    mimeType: 'application/msword',
+    buffer: Buffer.from('documento binario legado'),
+  });
+  await expect(page.getByRole('alert')).toContainText('Conviértelo a .docx');
+});
+
 test('abrir un .md desde el sistema con sesión activa lo importa directo a la nube', async ({ page }) => {
   test.setTimeout(120_000);
   await installFakeLaunchQueue(page);

@@ -34,7 +34,8 @@ export default function OpenFilePage({
         try {
           parsed = await parseLocalFile(file);
         } catch (localError) {
-          // Fallback al backend solo si el parseo local no pudo con el archivo.
+          // Fallback al backend solo para DOCX (el backend no parsea PDF ni .doc).
+          if (!/\.docx$/i.test(file.name)) throw localError;
           try {
             parsed = await parseImportFile(file);
           } catch {
@@ -107,8 +108,8 @@ export default function OpenFilePage({
         <h1 className="text-2xl font-semibold">Abrir un archivo con Coope Docs</h1>
         <p className="mt-2 text-sm text-slate-400">
           {authenticated
-            ? 'Puedes importar MD, TXT, HTML o DOCX de hasta 2 MB a tu espacio.'
-            : 'Sin cuenta puedes abrir TXT, MD, HTML o DOCX de hasta 2 MB.'}
+            ? 'Puedes importar MD, TXT, HTML o DOCX (hasta 2 MB) y PDF con texto (hasta 10 MB) a tu espacio.'
+            : 'Sin cuenta puedes abrir TXT, MD, HTML o DOCX (hasta 2 MB) y PDF con texto (hasta 10 MB).'}
         </p>
         <p className="mt-1 text-xs text-slate-500">
           En Android también puedes compartir un archivo con Coope Docs desde el gestor de archivos o desde otra app.
@@ -117,7 +118,7 @@ export default function OpenFilePage({
           Elegir archivo
           <input
             type="file"
-            accept=".md,.markdown,.txt,.html,.htm,.docx"
+            accept=".md,.markdown,.txt,.html,.htm,.docx,.pdf"
             className="sr-only"
             onChange={(event) => {
               const file = event.target.files?.[0];

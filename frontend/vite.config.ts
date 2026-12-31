@@ -51,24 +51,34 @@ export default defineConfig({
                   'text/plain',
                   'text/markdown',
                   'text/html',
+                  'application/pdf',
+                  'application/msword',
                   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                  // Drive y varios file managers comparten .md/.txt/.pdf con MIME genérico.
+                  'application/octet-stream',
                   '.txt',
                   '.md',
                   '.markdown',
                   '.html',
                   '.htm',
+                  '.pdf',
+                  '.doc',
                   '.docx',
                 ],
               },
             ],
           },
         },
+        // Desktop-only (Chrome/Edge en PC): Android ignora file_handlers en PWAs.
+        // En Android la vía de entrada es share_target (hoja de Compartir; ver /share-target
+        // y src/sw.ts). El "Abrir con" nativo requeriría un wrapper TWA/APK aparte.
         file_handlers: [
           {
             action: '/open-file',
             accept: {
               'text/plain': ['.txt', '.md', '.markdown'],
               'text/html': ['.html', '.htm'],
+              'application/pdf': ['.pdf'],
               'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
             },
           },

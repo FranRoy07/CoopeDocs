@@ -78,6 +78,23 @@ test('PWA: archivo compartido por Web Share Target se recibe y abre en /open-fil
   await expect(page.locator('.ProseMirror')).toContainText('Texto recibido por share target.', { timeout: 20_000 });
 });
 
+test('PWA: .txt compartido como application/octet-stream se recibe por Web Share Target', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto(`${PREVIEW_BASE}/`);
+  await ensureServiceWorkerController(page);
+  await page.evaluate(async () => {
+    const form = new FormData();
+    form.append(
+      'files',
+      new File(['Nota compartida como binario.'], 'nota.txt', { type: 'application/octet-stream' }),
+    );
+    await fetch('/share-target', { method: 'POST', body: form, redirect: 'manual' });
+  });
+  await page.goto(`${PREVIEW_BASE}/open-file?shared=1`);
+  await expect(page).toHaveURL(/\/guest\/doc\//, { timeout: 20_000 });
+  await expect(page.locator('.ProseMirror')).toContainText('Nota compartida como binario.', { timeout: 20_000 });
+});
+
 test('PWA: documento en la nube y modo invitado funcionan tras recarga sin conexión', async ({ page, context, browser }) => {
   test.setTimeout(180_000);
   const csrf = await registerViaApi(page, `pwa-${Date.now()}@example.com`);

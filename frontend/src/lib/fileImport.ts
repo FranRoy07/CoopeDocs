@@ -14,8 +14,10 @@ export interface ImportedFileDocument {
 
 const PENDING_PARSED_KEY = 'coopedocs.pendingParsedImport';
 export const MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024;
+export const MAX_PDF_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_PDF_PAGES = 100;
 
-const SUPPORTED_LOCAL_EXTENSIONS = ['.txt', '.md', '.markdown', '.html', '.htm', '.docx'];
+const SUPPORTED_LOCAL_EXTENSIONS = ['.txt', '.md', '.markdown', '.html', '.htm', '.docx', '.pdf'];
 
 function extensionOf(name: string): string {
   const lower = name.toLowerCase();
@@ -115,16 +117,86 @@ async function parseDocxLocalFile(file: File): Promise<ParsedImportFile> {
   };
 }
 
+function extractPdfPageText(items: unknown[]): string {
+  let text = '';
+  for (const item of items) {
+    if (typeof item !== 'object' || item === null || !('str' in item)) continue;
+    const str = (item as { str?: unknown }).str;
+    if (typeof str !== 'string') continue;
+    const hasEol = Boolean((item as { hasEOL?: unknown }).hasEOL);
+    text += str;
+    if (hasEol) text += '\n';
+    else if (str && !str.endsWith(' ')) text += ' ';
+  }
+  return text;
+}
+
+async function parsePdfLocalFile(file: File): Promise<ParsedImportFile> {
+  if (file.size > MAX_PDF_FILE_BYTES) {
+    throw new Error('El PDF supera el máximo de 10 MB.');
+  }
+  const pdfjs = await import('pdfjs-dist');
+  const workerSource = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+  pdfjs.GlobalWorkerOptions.workerSrc = workerSource;
+  const data = new Uint8Array(await file.arrayBuffer());
+  const loadingTask = pdfjs.getDocument({ data });
+  let pdf;
+  try {
+    pdf = await loadingTask.promise;
+  } catch {
+    void loadingTask.destroy();
+    throw new Error('No se pudo leer el PDF. Verifica que el archivo no esté dañado.');
+  }
+  const chunks: string[] = [];
+  try {
+    if (pdf.numPages > MAX_PDF_PAGES) {
+      throw new Error(`El PDF tiene más de ${MAX_PDF_PAGES} páginas. Divídelo o usa un documento más corto.`);
+    }
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      chunks.push(extractPdfPageText(content.items));
+    }
+  } finally {
+    await loadingTask.destroy();
+  }
+  const paragraphs = chunks
+    .join('\n')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  if (paragraphs.length === 0) {
+    throw new Error(
+      'No se pudo extraer texto del PDF. Puede ser un documento escaneado (imagen); usa un PDF con texto seleccionable.',
+    );
+  }
+  const plainText = paragraphs.join('\n');
+  return {
+    title: (paragraphs[0] ?? titleFromFilename(file.name)).slice(0, 200),
+    html: plainTextToHtml(plainText),
+    plainText,
+    filename: file.name,
+  };
+}
+
 /**
- * Parseo local sin backend: TXT, MD/Markdown, HTML y DOCX (mammoth.js cargado bajo demanda).
- * Suficiente para invitados y para abrir archivos antes de que la API responda.
+ * Parseo local sin backend: TXT, MD/Markdown, HTML, DOCX (mammoth.js) y PDF con texto
+ * (pdfjs-dist). Ambos motores se cargan bajo demanda. Suficiente para invitados y para
+ * abrir archivos antes de que la API responda.
  */
 export async function parseLocalFile(file: File): Promise<ParsedImportFile> {
   const extension = extensionOf(file.name);
+  if (extension === '.doc') {
+    throw new Error(
+      'El formato .doc (Word antiguo) no está soportado. Conviértelo a .docx e inténtalo de nuevo.',
+    );
+  }
   if (!SUPPORTED_LOCAL_EXTENSIONS.includes(extension)) {
-    throw new Error('Formato no soportado. Usa MD, TXT, HTML o DOCX.');
+    throw new Error('Formato no soportado. Usa MD, TXT, HTML, DOCX o PDF.');
   }
   if (extension === '.docx') return parseDocxLocalFile(file);
+  if (extension === '.pdf') return parsePdfLocalFile(file);
   if (file.size > MAX_IMPORT_FILE_BYTES) {
     throw new Error('El archivo supera el máximo de 2 MB.');
   }

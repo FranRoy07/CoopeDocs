@@ -86,7 +86,7 @@ CoopeDocs es una app web colaborativa con:
 
 - **Enlaces públicos:** `DocumentShareLink` (hash del token, vencimiento, revocación) + endpoints autenticados `/api/v1/documents/<id>/share-links/` y público `GET /api/v1/public/share/<token>/`; página `/s/:token/`.
 - **Invitaciones por enlace:** `WorkspaceInviteLink` (rol, vencimiento, revocación, contador de aceptaciones) + endpoints `/api/v1/workspaces/<id>/invite-links/` y `/api/v1/workspaces/invite-link/<token>/`; página `/invite/:token/`.
-- **Importación de archivos:** `POST /api/v1/documents/parse-file/` parsea MD/TXT/HTML/DOCX (con sanitización HTML) y el frontend convierte HTML a estado Yjs (`@tiptap/y-tiptap`) e importa por el flujo existente.
+- **Importación de archivos:** `POST /api/v1/documents/parse-file/` parsea MD/TXT/HTML/DOCX (con sanitización HTML); el frontend además parsea localmente MD/TXT/HTML/DOCX (mammoth) y PDF con texto (pdfjs-dist, hasta 10 MB y 100 páginas) y convierte HTML a estado Yjs (`@tiptap/y-tiptap`) para importar por el flujo existente. `.doc` legado no está soportado (error claro).
 - **Export invitado:** el editor local descarga `.md`, `.html` y `.json` desde IndexedDB/Yjs.
 - **PWA/SEO:** manifest con iconos/shortcuts, `scripts/generate-seo.mjs` genera páginas estáticas de plantillas, sitemap/robots y metadatos OG; build ejecuta la generación (usar `SITE_URL` real en Fase B).
 - **Validación Fase 3:** backend **139 tests**, frontend **10 tests**, Playwright E2E **13/13**.
@@ -102,7 +102,7 @@ CoopeDocs es una app web colaborativa con:
 - **Presencia:** `CollabAccessResolveView` devuelve `name`/`avatarUrl` (solo usuarios activos) y el servidor de colaboración los inyecta al sanitizar awareness.
 - **Colaboración endurecida:** auth interna antes de leer body, máximo 1 MB en endpoints internos (413), comparación `timingSafeEqual` en todas las rutas internas.
 - **Seguridad configurable:** `DJANGO_SECURE_SSL_REDIRECT`, `DJANGO_HSTS_SECONDS`, `DJANGO_HSTS_INCLUDE_SUBDOMAINS`, `DJANGO_HSTS_PRELOAD`, `SECURE_PROXY_SSL_HEADER`.
-- **PWA:** manifest con `share_target` POST (`/share-target` → `frontend/src/sw.ts` → IndexedDB → `/open-file?shared=1`, archivos en Android y texto/URL con `share_title/share_text/share_url`) y `file_handlers` (`/open-file`, cola `launchQueue`); parseo local TXT/MD/HTML/DOCX (mammoth) para invitados y cuentas, con fallback al backend.
+- **PWA:** manifest con `share_target` POST (`/share-target` → `frontend/src/sw.ts` → IndexedDB → `/open-file?shared=1`, archivos en Android con accept `application/pdf`, `application/msword` y `application/octet-stream` además de texto/MD/HTML/DOCX, y texto/URL con `share_title/share_text/share_url`) y `file_handlers` (`/open-file`, cola `launchQueue`, **desktop-only** porque Android ignora `file_handlers` en PWAs; incluye `.pdf`). Parseo local TXT/MD/HTML/DOCX (mammoth)/PDF con texto (pdfjs-dist) para invitados y cuentas, con fallback al backend solo para DOCX. `.doc` legado muestra error claro pidiendo convertir a `.docx`.
 - **i18n:** `frontend/src/lib/i18n.ts` (`useI18n`, `t`, `LanguagePicker`), diccionarios ES/EN/PT; cobertura en superficies principales.
 - **Validación:** backend **151**, frontend **10**, collaboration **6**, Playwright **18/18**.
 - **Roles en vivo:** `access-changed` envía `role-changed` con `userId` solo a las conexiones del usuario afectado; los usuarios en solo lectura no mutan el Y.Doc local (título/seeds) y la revalidación periódica notifica cambios de `readOnly`.

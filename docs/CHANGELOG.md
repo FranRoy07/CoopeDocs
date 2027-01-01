@@ -1,5 +1,20 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2027-01-02 - Batch 2 UX: burbuja de selección, documentos, breadcrumb y buscar/reemplazar
+
+### Añadido / Cambiado
+- **BubbleMenu al seleccionar texto** (`SelectionBubbleMenu.tsx`, `@tiptap/react/menus`): negrita, cursiva, tachado, enlace (input inline) y «Comentar» en editor cloud (abre pestaña Comentarios con la selección anclada vía `pendingCommentAnchor`); también disponible en invitado sin comentario.
+- **Documentos — orden y paginación:** backend `GET /api/v1/documents/` acepta `ordering` con whitelist (`-updated_at`, `updated_at`, `-created_at`, `created_at`, `title`, `-title`) y tests (`test_documents_ordering.py`); frontend agrega selector «Ordenar documentos» y botón «Cargar más documentos» (página de 20, dedupe por id).
+- **Selección múltiple y acciones en lote:** checkboxes por documento, «Seleccionar visibles», barra con contador, «Mover a colección» (PATCH por documento) y «Eliminar seleccionados» con `ConfirmDialog` destructivo; se limpia la selección al cambiar espacio u orden.
+- **Breadcrumb clicable:** en `CloudEditor` muestra `Espacio › Colección › Documento`; Espacio/Colección navegan a `/app/documentos` con el espacio/colección preseleccionados (`onNavigateToCollection`).
+- **Buscar y reemplazar completo** (`DocumentTools`): extensión `SearchHighlight` (Plugin ProseMirror con Decorations), resalta todas las coincidencias, botones Anterior/Siguiente (con contador «Coincidencia X de N»), Reemplazar actual y Reemplazar todo, recálculo de resaltados tras reemplazar; `Ctrl/Cmd+F` abre pestaña Editar y enfoca buscador y `Ctrl/Cmd+H` el reemplazo.
+- **Docs:** README/CHANGELOG actualizados.
+
+### Validación
+- Backend: ruff/format OK + **164 tests** (nuevos de ordering/paginación).
+- Frontend: typecheck/lint/**17 tests**/build OK.
+- E2E: **46/46** (nuevos `batch2.spec.ts`: burbuja, orden/paginación/lote/breadcrumb, buscar/reemplazar).
+
 ## [Sin publicar] - 2027-01-01 - Batch 1 de pulido UX + export con tamaños de fuente
 
 ### Añadido / Cambiado

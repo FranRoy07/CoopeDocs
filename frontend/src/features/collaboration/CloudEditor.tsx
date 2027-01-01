@@ -30,7 +30,9 @@ import NotificationBell from '../../components/NotificationBell';
 import DocPaper from '../../components/DocPaper';
 import { FontSize } from '../../lib/fontSize';
 import { Pagination } from '../../lib/pagination';
+import { SearchHighlight } from '../../lib/searchHighlight';
 import { EditorWordCount } from '../../components/EditorWordCount';
+import SelectionBubbleMenu from '../../components/SelectionBubbleMenu';
 import { ArrowLeft, FocusIcon, HistoryIcon, MenuIcon, ShareIcon } from '../../components/EditorIcons';
 import { BrandMark } from '../../components/Avatar';
 import { readDocumentAccess, rememberDocumentAccess } from '../../lib/offlineCache';
@@ -59,6 +61,7 @@ export default function CloudEditor({
   initialState,
   onOpenCopy,
   onClose,
+  onNavigateToCollection,
 }: {
   documentId: string;
   title: string;
@@ -79,6 +82,7 @@ export default function CloudEditor({
     initialState: Uint8Array;
   }) => void;
   onClose: () => void;
+  onNavigateToCollection?: (workspaceId: string, collectionId?: string) => void;
 }) {
   const [ydoc] = useState(() => new Y.Doc());
   const { showToast } = useToast();
@@ -93,6 +97,12 @@ export default function CloudEditor({
   const [guidedMode, setGuidedMode] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [panelTab, setPanelTab] = useState<DocumentToolsTab | null>(null);
+  const [pendingCommentAnchor, setPendingCommentAnchor] = useState<{
+    from: number;
+    to: number;
+    quote: string;
+    nonce: number;
+  } | null>(null);
   const seededRef = useRef(false);
   const hasSyncedRef = useRef(false);
   // Panel fijo arriba del título; comentarios debajo del documento.
@@ -434,6 +444,7 @@ export default function CloudEditor({
       }),
       FontSize,
       Pagination,
+      SearchHighlight,
       Placeholder.configure({
         placeholder: 'Escribe aquí...',
       }),
@@ -469,6 +480,25 @@ export default function CloudEditor({
   useEffect(() => {
     editor?.setEditable(!readOnly);
   }, [editor, readOnly]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'f' && key !== 'h') return;
+      event.preventDefault();
+      setPanelTab('edit');
+      window.setTimeout(() => {
+        const selector =
+          key === 'h' ? '[aria-label="Reemplazar por"]' : '[aria-label="Buscar en el documento"]';
+        const input = document.querySelector<HTMLInputElement>(selector);
+        input?.focus();
+        input?.select();
+      }, 60);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -691,6 +721,7 @@ export default function CloudEditor({
   }
 
   const canEditTitle = role === 'owner' || role === 'editor';
+  const canComment = role === 'owner' || role === 'editor' || role === 'commenter';
   const statusLabel =
     status === 'revoked'
       ? 'Acceso retirado'
@@ -726,6 +757,36 @@ export default function CloudEditor({
           </button>
           <BrandMark size={26} />
           <div className="doc-title-wrap">
+            {workspaceName || collectionName ? (
+              <nav aria-label="Ubicación del documento" className="doc-breadcrumb">
+                {workspaceName ? (
+                  onNavigateToCollection ? (
+                    <button type="button" onClick={() => onNavigateToCollection(workspaceId)}>
+                      {workspaceName}
+                    </button>
+                  ) : (
+                    <span>{workspaceName}</span>
+                  )
+                ) : null}
+                {collectionName ? (
+                  <>
+                    <span aria-hidden="true">›</span>
+                    {onNavigateToCollection ? (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateToCollection(workspaceId, collectionId)}
+                      >
+                        {collectionName}
+                      </button>
+                    ) : (
+                      <span>{collectionName}</span>
+                    )}
+                  </>
+                ) : null}
+                <span aria-hidden="true">›</span>
+                <span className="doc-breadcrumb-current">{titleValue || 'Documento sin título'}</span>
+              </nav>
+            ) : null}
             <input
               aria-label="Título del documento"
               value={titleDraft}
@@ -880,6 +941,20 @@ export default function CloudEditor({
                 />
               ) : null}
               <EditorContent editor={editor} className="doc-paper-editor" />
+              <SelectionBubbleMenu
+                editor={editor}
+                readOnly={readOnly}
+                canComment={!readOnly && canComment}
+                onComment={() => {
+                  if (!editor) return;
+                  const { from, to } = editor.state.selection;
+                  if (from === to) return;
+                  const quote = editor.state.doc.textBetween(from, to, ' ').trim().slice(0, 300);
+                  if (!quote) return;
+                  setPendingCommentAnchor({ from, to, quote, nonce: Date.now() });
+                  setPanelTab('comments');
+                }}
+              />
             </DocPaper>
             {hasStructuredFields ? (
               <div className="doc-fields">
@@ -946,6 +1021,7 @@ export default function CloudEditor({
           onRestore={setContentEpoch}
           onOpenWorkspace={onClose}
           onSaveAsTemplate={saveAsTemplate}
+          pendingCommentAnchor={pendingCommentAnchor}
         />
       </div>
     </main>

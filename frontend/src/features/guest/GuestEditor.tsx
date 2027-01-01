@@ -43,6 +43,7 @@ import ThemePicker from '../theme/ThemePicker';
 import { compressImageFile } from '../../lib/image';
 import { resizeSelectedImage, resetSelectedImageSize } from '../../lib/imageResize';
 import { YDocWordCount } from '../../components/EditorWordCount';
+import SelectionBubbleMenu from '../../components/SelectionBubbleMenu';
 import { extractXmlText } from '../../lib/importGuestDocuments';
 import { useI18n } from '../../lib/i18n';
 import { trackEvent } from '../../lib/analytics';
@@ -227,6 +228,7 @@ function DocumentEditor({
           editor={editor}
           className="doc-paper-editor doc-guest-editor [&_.tiptap_img]:max-w-full [&_.tiptap_img]:rounded-lg [&_.tiptap_img.ProseMirror-selectednode]:ring-2 [&_.tiptap_img.ProseMirror-selectednode]:ring-[var(--app-accent)] [&_.tiptap_p.is-editor-empty:first-child::before]:pointer-events-none [&_.tiptap_p.is-editor-empty:first-child::before]:float-left [&_.tiptap_p.is-editor-empty:first-child::before]:h-0 [&_.tiptap_p.is-editor-empty:first-child::before]:text-slate-400 [&_.tiptap_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]"
         />
+        <SelectionBubbleMenu editor={editor} />
       </DocPaper>
       <p className="no-print doc-guest-hint">
         Modo invitado: se guarda en este navegador. Puedes insertar imágenes locales y ajustar su tamaño con la barra de herramientas.

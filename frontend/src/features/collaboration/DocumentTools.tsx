@@ -7,6 +7,7 @@ import { applyThemePrefs, loadThemePrefs, saveThemePrefs } from '../../lib/theme
 import { activityVerbLabel, roleLabel } from '../../lib/labels';
 import { compressImageFile } from '../../lib/image';
 import { resizeSelectedImage } from '../../lib/imageResize';
+import { setSearchHighlights } from '../../lib/searchHighlight';
 import { trackEvent } from '../../lib/analytics';
 
 interface CommentEntry {
@@ -142,6 +143,7 @@ export default function DocumentTools({
   onTabChange,
   hideNav = false,
   onClosePanel,
+  pendingCommentAnchor,
 }: {
   documentId: string;
   currentUserId: string;
@@ -163,6 +165,7 @@ export default function DocumentTools({
   onTabChange?: (tab: DocumentToolsTab) => void;
   hideNav?: boolean;
   onClosePanel?: () => void;
+  pendingCommentAnchor?: { from: number; to: number; quote: string; nonce: number } | null;
 }) {
   const [threads, setThreads] = useState<CommentThread[]>([]);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
@@ -193,9 +196,19 @@ export default function DocumentTools({
   const [sharePassword, setSharePassword] = useState('');
   const [shareAllowComments, setShareAllowComments] = useState(true);
   const [commentAnchor, setCommentAnchor] = useState<{ from: number; to: number; quote: string } | null>(null);
+  useEffect(() => {
+    if (!pendingCommentAnchor) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza el anclaje pedido desde la burbuja de selección
+    setCommentAnchor({
+      from: pendingCommentAnchor.from,
+      to: pendingCommentAnchor.to,
+      quote: pendingCommentAnchor.quote,
+    });
+  }, [pendingCommentAnchor]);
   const [findQuery, setFindQuery] = useState('');
   const [replaceQuery, setReplaceQuery] = useState('');
   const [findMessage, setFindMessage] = useState('');
+  const [findIndex, setFindIndex] = useState(-1);
   const { showToast } = useToast();
   const canComment = role === 'owner' || role === 'editor' || role === 'commenter';
 
@@ -582,19 +595,50 @@ export default function DocumentTools({
     return matches;
   };
 
-  const findInDocument = () => {
+  const findInDocument = (direction: 1 | -1 = 1) => {
+    if (!editor || !findQuery.trim()) {
+      setFindMessage('Escribe un texto para buscar.');
+      return;
+    }
+    const matches = findMatches(findQuery);
+    setSearchHighlights(editor, matches);
+    if (matches.length === 0) {
+      setFindMessage('No se encontró el texto.');
+      setFindIndex(-1);
+      return;
+    }
+    const base =
+      findIndex >= 0 && findIndex < matches.length ? findIndex : direction === 1 ? -1 : 0;
+    const nextIndex = (base + direction + matches.length) % matches.length;
+    const match = matches[nextIndex]!;
+    setFindIndex(nextIndex);
+    editor.chain().focus().setTextSelection({ from: match.from, to: match.to }).scrollIntoView().run();
+    setFindMessage(`Coincidencia ${nextIndex + 1} de ${matches.length}.`);
+  };
+
+  const replaceCurrentInDocument = () => {
     if (!editor || !findQuery.trim()) {
       setFindMessage('Escribe un texto para buscar.');
       return;
     }
     const matches = findMatches(findQuery);
     if (matches.length === 0) {
-      setFindMessage('No se encontró el texto.');
+      setFindMessage('No se encontró el texto para reemplazar.');
       return;
     }
-    const first = matches[0]!;
-    editor.chain().focus().setTextSelection({ from: first.from, to: first.to }).scrollIntoView().run();
-    setFindMessage(`${matches.length} coincidencia(s) encontrada(s).`);
+    const index = findIndex >= 0 && findIndex < matches.length ? findIndex : 0;
+    const match = matches[index]!;
+    const tr = editor.state.tr.insertText(replaceQuery, match.from, match.to);
+    editor.view.dispatch(tr);
+    editor.commands.focus();
+    const remaining = findMatches(findQuery);
+    setSearchHighlights(editor, remaining);
+    setFindIndex(remaining.length ? Math.min(index, remaining.length - 1) : -1);
+    setFindMessage(
+      remaining.length
+        ? `Reemplazo realizado. Quedan ${remaining.length} coincidencia(s).`
+        : 'Reemplazo realizado. No quedan coincidencias.',
+    );
   };
 
   const replaceAllInDocument = () => {
@@ -614,9 +658,33 @@ export default function DocumentTools({
     }
     editor.view.dispatch(tr);
     editor.commands.focus();
+    const remaining = findMatches(findQuery);
+    setSearchHighlights(editor, remaining);
+    setFindIndex(-1);
     setFindMessage(`${matches.length} reemplazo(s) realizados.`);
     showToast(`${matches.length} reemplazo(s) realizados.`, 'success');
   };
+
+  /* eslint-disable react-hooks/set-state-in-effect -- sincroniza resaltado/estado al cambiar la consulta de búsqueda */
+  useEffect(() => {
+    if (!editor) return;
+    if (!findQuery.trim()) {
+      setSearchHighlights(editor, []);
+      setFindIndex(-1);
+      setFindMessage('');
+      return;
+    }
+    const matches = findMatches(findQuery);
+    setSearchHighlights(editor, matches);
+    setFindIndex(-1);
+    setFindMessage(
+      matches.length
+        ? `${matches.length} coincidencia(s) encontrada(s).`
+        : 'No se encontró el texto.',
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recalcular solo al cambiar la consulta o el editor
+  }, [findQuery, editor]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const showPanel = layout !== 'comments';
   const showComments = layout !== 'panel';
@@ -790,14 +858,19 @@ export default function DocumentTools({
             }
           }}>Pegar sin formato</button>
         </div>
-        <div className="mt-4 grid gap-2 rounded-xl border border-slate-800 bg-slate-950/40 p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
+        <div className="mt-4 grid gap-2 rounded-xl border border-slate-800 bg-slate-950/40 p-3 sm:grid-cols-2">
           <label className="text-xs text-slate-400">
             Buscar en el documento
             <input
               aria-label="Buscar en el documento"
               value={findQuery}
               onChange={(event) => setFindQuery(event.target.value)}
-              onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); findInDocument(); } }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  findInDocument(event.shiftKey ? -1 : 1);
+                }
+              }}
               className="input-base mt-1 py-2 text-sm"
               placeholder="Texto a buscar"
             />
@@ -812,11 +885,15 @@ export default function DocumentTools({
               placeholder="Nuevo texto"
             />
           </label>
-          <button type="button" className="btn-secondary btn-sm self-end" onClick={findInDocument}>Buscar</button>
-          <button type="button" className="btn-ghost btn-sm self-end" onClick={replaceAllInDocument}>Reemplazar todo</button>
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            <button type="button" className="btn-secondary btn-sm" onClick={() => findInDocument(-1)}>Anterior</button>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => findInDocument(1)}>Siguiente</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={replaceCurrentInDocument}>Reemplazar</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={replaceAllInDocument}>Reemplazar todo</button>
+          </div>
         </div>
         {findMessage ? <p role="status" className="mt-2 text-xs text-slate-300">{findMessage}</p> : null}
-        <p className="mt-3 text-xs text-slate-400">Atajos: Ctrl+Z deshacer, Ctrl+Y rehacer, Ctrl+A seleccionar todo, Ctrl+F buscar, Ctrl+H reemplazar (navegador), Ctrl+Shift+V pegar sin formato.</p>
+        <p className="mt-3 text-xs text-slate-400">Atajos: Ctrl+Z deshacer, Ctrl+Y rehacer, Ctrl+A seleccionar todo, Ctrl+F buscar, Ctrl+H reemplazar, Ctrl+Shift+V pegar sin formato.</p>
       </section>
 
       <section className={tab === 'view' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>

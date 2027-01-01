@@ -54,6 +54,7 @@ export default function DocumentDrawer({
   onOpenWorkspace,
   onSaveAsTemplate,
   hidden = false,
+  pendingCommentAnchor,
 }: {
   activeTab: DocumentToolsTab | null;
   onSelect: (tab: DocumentToolsTab | null) => void;
@@ -72,6 +73,7 @@ export default function DocumentDrawer({
   onNewDocument?: () => void;
   onOpenWorkspace?: () => void;
   onSaveAsTemplate?: () => void;
+  pendingCommentAnchor?: { from: number; to: number; quote: string; nonce: number } | null;
 }) {
   const activeItem = RAIL_ITEMS.find((item) => item.id === activeTab) ?? null;
   const drawerRef = useRef<HTMLElement | null>(null);
@@ -213,6 +215,7 @@ export default function DocumentDrawer({
                 onNewDocument={onNewDocument}
                 onOpenWorkspace={onOpenWorkspace}
                 onSaveAsTemplate={onSaveAsTemplate}
+                pendingCommentAnchor={pendingCommentAnchor}
               />
             </div>
           </aside>

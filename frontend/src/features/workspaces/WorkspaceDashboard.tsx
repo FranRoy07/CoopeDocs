@@ -279,6 +279,12 @@ export default function WorkspaceDashboard({
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>(() => loadSavedSearches());
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [docOrdering, setDocOrdering] = useState('-updated_at');
+  const [docNextPage, setDocNextPage] = useState<string | null>(null);
+  const [loadingMoreDocs, setLoadingMoreDocs] = useState(false);
+  const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
+  const [bulkMoveCollection, setBulkMoveCollection] = useState('');
+  const [bulkWorking, setBulkWorking] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<{
     title: string;
     message: string;
@@ -353,8 +359,8 @@ export default function WorkspaceDashboard({
       try {
         const [loadedCollections, loadedDocuments] = await Promise.all([
           apiRequest<Collection[]>(`/api/v1/workspaces/${workspaceId}/collections/`),
-          apiRequest<{ results: DocumentRecord[] }>(
-            `/api/v1/documents/?workspace=${encodeURIComponent(workspaceId)}`,
+          apiRequest<{ results: DocumentRecord[]; next?: string | null }>(
+            `/api/v1/documents/?workspace=${encodeURIComponent(workspaceId)}&ordering=${encodeURIComponent(docOrdering)}`,
           ),
         ]);
         const selectedWorkspace = workspaces.find((item) => item.id === workspaceId);
@@ -372,6 +378,7 @@ export default function WorkspaceDashboard({
             : loadedCollections[0]?.id ?? '',
         );
         setDocuments(loadedDocuments.results);
+        setDocNextPage(loadedDocuments.next ?? null);
         setInvitations(loadedInvitations);
       } catch (error) {
         if (active) {
@@ -383,7 +390,7 @@ export default function WorkspaceDashboard({
     return () => {
       active = false;
     };
-  }, [workspaceId, workspaces, notify]);
+  }, [workspaceId, workspaces, notify, docOrdering]);
 
   const workspace = workspaces.find((item) => item.id === workspaceId);
 
@@ -674,10 +681,11 @@ export default function WorkspaceDashboard({
       await Promise.all([loadTrash(), loadActivity(), refreshWorkspaces()]);
       // refresh docs list
       if (workspaceId) {
-        const loadedDocuments = await apiRequest<{ results: DocumentRecord[] }>(
-          `/api/v1/documents/?workspace=${encodeURIComponent(workspaceId)}`,
+        const loadedDocuments = await apiRequest<{ results: DocumentRecord[]; next?: string | null }>(
+          `/api/v1/documents/?workspace=${encodeURIComponent(workspaceId)}&ordering=${encodeURIComponent(docOrdering)}`,
         );
         setDocuments(loadedDocuments.results);
+        setDocNextPage(loadedDocuments.next ?? null);
       }
     } catch (error) {
       notify(error instanceof Error ? error.message : 'No se pudo restaurar el documento.');
@@ -1001,6 +1009,14 @@ export default function WorkspaceDashboard({
             setActiveDocument(document);
             navigate(`/app/doc/${document.id}`, { replace: true });
           }}
+          onNavigateToCollection={(targetWorkspaceId, targetCollectionId) => {
+            setActiveDocument(null);
+            if (targetWorkspaceId && targetWorkspaceId !== workspaceId) {
+              setWorkspaceId(targetWorkspaceId);
+            }
+            if (targetCollectionId) setCollectionId(targetCollectionId);
+            navigate('/app/documentos');
+          }}
           onClose={() => {
             setActiveDocument(null);
             goBackOr('/app', navigate);
@@ -1028,6 +1044,7 @@ export default function WorkspaceDashboard({
           try {
             await apiRequest(`/api/v1/documents/${document.id}/`, { method: 'DELETE' });
             setDocuments((current) => current.filter((item) => item.id !== document.id));
+            setSelectedDocIds((current) => current.filter((id) => id !== document.id));
             notify('Documento enviado a la papelera.');
             await Promise.all([loadTrash(), loadActivity()]);
           } catch (error) {
@@ -1062,6 +1079,9 @@ export default function WorkspaceDashboard({
     setSearchPage(1);
     setTrashItems([]);
     setActivityItems([]);
+    setSelectedDocIds([]);
+    setDocNextPage(null);
+    setBulkMoveCollection('');
   };
 
   const commandActions: CommandAction[] = [
@@ -1331,6 +1351,115 @@ export default function WorkspaceDashboard({
   const filteredDocuments = favoritesOnly
     ? documents.filter((document) => favoriteDocIds.includes(document.id))
     : documents;
+  const visibleDocIds = filteredDocuments.map((document) => document.id);
+  const allVisibleSelected =
+    visibleDocIds.length > 0 && visibleDocIds.every((id) => selectedDocIds.includes(id));
+
+  const relativeNextPage = (next: string | null | undefined): string | null => {
+    if (!next) return null;
+    try {
+      const url = new URL(next, window.location.origin);
+      return `${url.pathname}${url.search}`;
+    } catch {
+      return null;
+    }
+  };
+
+  const loadMoreDocuments = async () => {
+    const nextUrl = relativeNextPage(docNextPage);
+    if (!nextUrl || loadingMoreDocs) return;
+    setLoadingMoreDocs(true);
+    try {
+      const loaded = await apiRequest<{ results: DocumentRecord[]; next?: string | null }>(nextUrl);
+      setDocuments((current) => {
+        const seen = new Set(current.map((item) => item.id));
+        return [...current, ...loaded.results.filter((item) => !seen.has(item.id))];
+      });
+      setDocNextPage(loaded.next ?? null);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'No se pudieron cargar más documentos.');
+    } finally {
+      setLoadingMoreDocs(false);
+    }
+  };
+
+  const toggleDocSelection = (id: string) => {
+    setSelectedDocIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  };
+
+  const toggleSelectAllVisible = () => {
+    setSelectedDocIds((current) =>
+      allVisibleSelected
+        ? current.filter((id) => !visibleDocIds.includes(id))
+        : Array.from(new Set([...current, ...visibleDocIds])),
+    );
+  };
+
+  const moveSelectedDocuments = async () => {
+    if (!bulkMoveCollection || selectedDocIds.length === 0 || bulkWorking) return;
+    setBulkWorking(true);
+    const target = bulkMoveCollection;
+    let moved = 0;
+    let failed = 0;
+    for (const id of selectedDocIds) {
+      const document = documents.find((item) => item.id === id);
+      if (!document || document.collection === target) continue;
+      try {
+        const updated = await apiRequest<DocumentRecord>(`/api/v1/documents/${id}/`, {
+          method: 'PATCH',
+          body: JSON.stringify({ collection: target }),
+        });
+        setDocuments((current) =>
+          current.map((item) =>
+            item.id === id ? { ...item, collection: updated.collection } : item,
+          ),
+        );
+        moved += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    setBulkWorking(false);
+    setSelectedDocIds([]);
+    setBulkMoveCollection('');
+    if (moved > 0) showToast(`${moved} documento(s) movido(s) de colección.`, 'success');
+    if (failed > 0) notify(`${failed} documento(s) no se pudieron mover.`);
+  };
+
+  const deleteSelectedDocuments = async (ids: string[]) => {
+    let deleted = 0;
+    let failed = 0;
+    for (const id of ids) {
+      try {
+        await apiRequest(`/api/v1/documents/${id}/`, { method: 'DELETE' });
+        deleted += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    setDocuments((current) => current.filter((item) => !ids.includes(item.id)));
+    setSelectedDocIds((current) => current.filter((id) => !ids.includes(id)));
+    if (deleted > 0) showToast(`${deleted} documento(s) enviados a la papelera.`, 'success');
+    if (failed > 0) notify(`${failed} documento(s) no se pudieron eliminar.`);
+    await Promise.all([loadTrash(), loadActivity()]);
+  };
+
+  const requestDeleteSelectedDocuments = () => {
+    if (selectedDocIds.length === 0) return;
+    const ids = [...selectedDocIds];
+    setConfirmDialog({
+      title: '¿Enviar a la papelera?',
+      message: `Se enviarán ${ids.length} documento(s) a la papelera. Podrás restaurarlos después.`,
+      confirmLabel: 'Enviar a papelera',
+      destructive: true,
+      onConfirm: () => {
+        setConfirmDialog(null);
+        void deleteSelectedDocuments(ids);
+      },
+    });
+  };
 
   const navClass = () => 'app-nav-item';
 
@@ -1580,6 +1709,33 @@ export default function WorkspaceDashboard({
                 >
                   ★ Solo favoritos ({favoriteDocIds.length})
                 </button>
+                <label className="inline-flex items-center gap-1 text-sm text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={toggleSelectAllVisible}
+                    aria-label="Seleccionar documentos visibles"
+                  />
+                  <span>Visibles</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-sm text-slate-300">
+                  <span className="sr-only">Ordenar documentos</span>
+                  <select
+                    aria-label="Ordenar documentos"
+                    value={docOrdering}
+                    onChange={(event) => {
+                      setDocOrdering(event.target.value);
+                      setSelectedDocIds([]);
+                    }}
+                    className="input-base py-2 text-sm"
+                  >
+                    <option value="-updated_at">Recientes primero</option>
+                    <option value="updated_at">Menos recientes</option>
+                    <option value="title">Título A-Z</option>
+                    <option value="-title">Título Z-A</option>
+                    <option value="-created_at">Creados recientemente</option>
+                  </select>
+                </label>
                 <label className="btn-secondary btn-sm cursor-pointer">
                   {importingFile ? 'Importando…' : 'Importar archivo'}
                   <input
@@ -1596,12 +1752,49 @@ export default function WorkspaceDashboard({
                 </label>
                 <span className="text-xs text-slate-400">MD, TXT, HTML o DOCX (máx. 2 MB)</span>
               </div>
+              {selectedDocIds.length > 0 ? (
+                <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/50 p-3 text-sm">
+                  <span>{selectedDocIds.length} seleccionado(s)</span>
+                  <button type="button" onClick={() => setSelectedDocIds([])} className="btn-ghost btn-xs">Limpiar</button>
+                  <select
+                    aria-label="Mover seleccionados a colección"
+                    value={bulkMoveCollection}
+                    onChange={(event) => setBulkMoveCollection(event.target.value)}
+                    className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-300"
+                  >
+                    <option value="">Mover a…</option>
+                    {collections.map((item) => (
+                      <option key={item.id} value={item.id}>{item.name}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!bulkMoveCollection || bulkWorking}
+                    onClick={() => void moveSelectedDocuments()}
+                    className="btn-secondary btn-xs disabled:opacity-45"
+                  >
+                    {bulkWorking ? 'Moviendo…' : 'Mover'}
+                  </button>
+                  <button type="button" onClick={requestDeleteSelectedDocuments} className="text-xs text-rose-300">
+                    Eliminar seleccionados
+                  </button>
+                </div>
+              ) : null}
               <ul className="mt-5 divide-y divide-slate-800">
                 {filteredDocuments.map((document) => (
                   <li key={document.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate">{document.title || 'Sin título'}</p>
-                      <p className="text-xs text-slate-400">{collections.find((item) => item.id === document.collection)?.name ?? 'Sin colección'}</p>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <input
+                        type="checkbox"
+                        aria-label={`Seleccionar ${document.title || 'documento sin título'}`}
+                        checked={selectedDocIds.includes(document.id)}
+                        onChange={() => toggleDocSelection(document.id)}
+                        className="h-4 w-4 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate">{document.title || 'Sin título'}</p>
+                        <p className="text-xs text-slate-400">{collections.find((item) => item.id === document.collection)?.name ?? 'Sin colección'}</p>
+                      </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <select
@@ -1639,6 +1832,18 @@ export default function WorkspaceDashboard({
                   <li className="py-3 text-sm text-slate-400">{favoritesOnly ? 'No tienes documentos marcados como favoritos.' : 'No hay documentos todavía.'}</li>
                 ) : null}
               </ul>
+              {docNextPage ? (
+                <div className="mt-4 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => void loadMoreDocuments()}
+                    disabled={loadingMoreDocs}
+                    className="btn-secondary btn-sm disabled:opacity-45"
+                  >
+                    {loadingMoreDocs ? 'Cargando…' : 'Cargar más documentos'}
+                  </button>
+                </div>
+              ) : null}
             </section>
 
             <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">

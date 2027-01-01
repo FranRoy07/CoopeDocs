@@ -484,6 +484,37 @@ button[class*="border-slate-6"]:hover:not(:disabled) {
   color: var(--app-muted);
   white-space: nowrap;
 }
+.doc-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.68rem;
+  line-height: 1.2;
+  color: inherit;
+  min-width: 0;
+}
+.doc-breadcrumb button {
+  border: 0;
+  padding: 0 0.1rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-breadcrumb button:hover { color: var(--app-accent); }
+.doc-breadcrumb-current {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .doc-status {
   display: inline-flex;
   align-items: center;
@@ -511,6 +542,44 @@ button[class*="border-slate-6"]:hover:not(:disabled) {
   border-radius: 999px;
   background: var(--app-muted);
   flex: none;
+}
+.search-highlight {
+  background: #fde68a;
+  color: #111;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(180, 120, 0, 0.35);
+}
+.doc-bubble-menu {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface);
+  color: var(--app-text);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+  z-index: 70;
+}
+.doc-bubble-menu button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.45rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.doc-bubble-menu button:hover,
+.doc-bubble-menu button.is-active {
+  background: color-mix(in srgb, var(--app-accent) 18%, transparent);
+  color: var(--app-accent);
 }
 .doc-word-count {
   padding: 0.28rem 0.5rem;

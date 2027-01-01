@@ -176,6 +176,16 @@ class DocumentListCreateView(APIView):
                 queryset = queryset.filter(projection__categories__contains=[category])
         if search:
             queryset = queryset.filter(title__icontains=search)
+        ordering = request.query_params.get("ordering", "").strip()
+        if ordering in {
+            "-updated_at",
+            "updated_at",
+            "-created_at",
+            "created_at",
+            "title",
+            "-title",
+        }:
+            queryset = queryset.order_by(ordering)
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
         return paginator.get_paginated_response(DocumentSerializer(page, many=True).data)

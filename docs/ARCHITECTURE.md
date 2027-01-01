@@ -103,7 +103,7 @@ CoopeDocs es una app web colaborativa con:
 - **Colaboración endurecida:** auth interna antes de leer body, máximo 1 MB en endpoints internos (413), comparación `timingSafeEqual` en todas las rutas internas.
 - **Seguridad configurable:** `DJANGO_SECURE_SSL_REDIRECT`, `DJANGO_HSTS_SECONDS`, `DJANGO_HSTS_INCLUDE_SUBDOMAINS`, `DJANGO_HSTS_PRELOAD`, `SECURE_PROXY_SSL_HEADER`.
 - **PWA:** manifest con `share_target` POST (`/share-target` → `frontend/src/sw.ts` → IndexedDB → `/open-file?shared=1`, archivos en Android con accept `application/pdf`, `application/msword` y `application/octet-stream` además de texto/MD/HTML/DOCX, y texto/URL con `share_title/share_text/share_url`) y `file_handlers` (`/open-file`, cola `launchQueue`, **desktop-only** porque Android ignora `file_handlers` en PWAs; incluye `.pdf`). Parseo local TXT/MD/HTML/DOCX (mammoth)/PDF con texto (pdfjs-dist) para invitados y cuentas, con fallback al backend solo para DOCX. `.doc` legado muestra error claro pidiendo convertir a `.docx`.
-- **i18n:** `frontend/src/lib/i18n.ts` (`useI18n`, `t`, `LanguagePicker`), diccionarios ES/EN/PT; cobertura en superficies principales.
+- **i18n:** `frontend/src/lib/i18n.ts` (`useI18n`, `t`), diccionarios ES/EN/PT conservados para el futuro. El selector de idioma (`LanguagePicker`) fue retirado y la interfaz se fuerza a español hasta completar la traducción de todas las superficies.
 - **Validación:** backend **151**, frontend **10**, collaboration **6**, Playwright **18/18**.
 - **Roles en vivo:** `access-changed` envía `role-changed` con `userId` solo a las conexiones del usuario afectado; los usuarios en solo lectura no mutan el Y.Doc local (título/seeds) y la revalidación periódica notifica cambios de `readOnly`.
 

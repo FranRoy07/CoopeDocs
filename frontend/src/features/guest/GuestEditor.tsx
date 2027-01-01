@@ -40,7 +40,6 @@ import { ArrowLeft, ChevronDown, CloseIcon, DownloadIcon, HistoryIcon, ImageIcon
 import { clearGuestHistory, listGuestVersions, restoreGuestVersion, saveGuestVersion, type GuestVersion } from '../../lib/guestHistory';
 import { BrandMark } from '../../components/Avatar';
 import ThemePicker from '../theme/ThemePicker';
-import LanguagePicker from '../../components/LanguagePicker';
 import { compressImageFile } from '../../lib/image';
 import { extractXmlText } from '../../lib/importGuestDocuments';
 import { useI18n } from '../../lib/i18n';
@@ -612,7 +611,6 @@ export default function GuestEditor({
               </span>
             </span>
             <span className="hidden 2xl:inline-flex"><span className="doc-badge">{t('guest.mode')}</span></span>
-            <span className="hidden 2xl:inline-flex"><LanguagePicker /></span>
             <ThemePicker />
           <button
             type="button"

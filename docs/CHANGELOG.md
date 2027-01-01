@@ -1,5 +1,17 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2027-01-01 - Icono de archivos en Windows y retiro temporal del selector de idioma
+
+### Añadido / Cambiado
+- **Icono de archivos asociados (Windows):** `file_handlers` incluye `icons` en el manifest según la spec (preparado para cuando Chromium lo implemente; tipo extendido en `vite.config.ts` porque vite-plugin-pwa aún no lo tipa). Solución real: script `scripts/fix-windows-file-icons.ps1` que detecta los ProgIds de PWA (ApplicationName contiene "Coope Docs"), copia `ApplicationIcon` a `DefaultIcon` y notifica a la Shell. Soporta `-DryRun`; re-ejecutable tras reinstalar la PWA. Ejecutado localmente: corrigió el ProgId con `DefaultIcon=,0`.
+- **Selector de idioma retirado temporalmente:** `LanguagePicker` eliminado de `AppShell` y `GuestEditor`; `frontend/src/lib/i18n.ts` fuerza español y limpia la preferencia guardada `coopedocs.language` para evitar traducciones parciales. Se conservan diccionarios ES/EN/PT y API (`useI18n`, `t`, `setLanguage`) para una futura traducción completa.
+- **Docs:** README, ARCHITECTURE, PROJECT_PROGRESS y CHANGELOG actualizados.
+- **E2E:** `responsive.spec.ts` (vista previa de plantilla) ahora limpia cookies antes del bucle para evitar una carrera con `/auth/me` que redirigía a `/app` y ocultaba el modal.
+
+### Validación
+- Frontend typecheck/lint/**17 tests**/build OK (manifest generado con `file_handlers.icons`); Playwright E2E **42/42**.
+- Script windows ejecutado con `-DryRun` y luego real: corrigió 1 ProgId (`Brave.772162142`: `DefaultIcon` de `,0` al `.ico` de Coope Docs) y notificó a la Shell.
+
 ## [Sin publicar] - 2026-12-31 - Apertura Android v2: PDF, TXT compartido y MIME ampliados
 
 ### Añadido / Cambiado

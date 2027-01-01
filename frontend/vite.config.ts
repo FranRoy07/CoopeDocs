@@ -3,6 +3,14 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// La spec de file_handlers admite `icons`, pero vite-plugin-pwa aún no lo tipa
+// y Chromium todavía no lo implementa (el icono efectivo lo fija el sistema operativo).
+interface FileHandlerWithIcons {
+  action: string;
+  accept: Record<string, string[]>;
+  icons?: Array<{ src: string; sizes: string; type?: string }>;
+}
+
 export default defineConfig({
   plugins: [
     react(),
@@ -81,8 +89,14 @@ export default defineConfig({
               'application/pdf': ['.pdf'],
               'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
             },
+            // Preparado según la spec: Chromium aún no muestra estos iconos en
+            // "Abrir con". En Windows el icono se corrige con scripts/fix-windows-file-icons.ps1.
+            icons: [
+              { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+              { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+            ],
           },
-        ],
+        ] as FileHandlerWithIcons[],
         launch_handler: {
           client_mode: 'focus-existing',
         },

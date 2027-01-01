@@ -447,6 +447,8 @@ test('overlays críticos: notificaciones y vista previa de plantilla dentro del 
   await expect(page.getByRole('dialog', { name: 'Notificaciones' })).toHaveCount(0);
 
   // Vista previa de plantilla: modal portal centrado y cerrable con Escape.
+  // Sin sesión: con cookie activa '/' redirige a /app al resolver /auth/me y el modal se desmonta.
+  await page.context().clearCookies();
   for (const viewport of [
     { width: 320, height: 568 },
     { width: 800, height: 360 },

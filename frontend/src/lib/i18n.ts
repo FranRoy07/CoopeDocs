@@ -517,9 +517,11 @@ const pt: Dictionary = {
 const dictionaries: Record<Language, Dictionary> = { es, en, pt };
 
 function detectLanguage(): Language {
+  // Selector de idioma retirado temporalmente: i18n ES/EN/PT está incompleto
+  // (solo cubre parte de la interfaz), así que se muestra siempre en español.
+  // Se conserva la infraestructura para cuando la traducción sea completa.
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (stored === 'es' || stored === 'en' || stored === 'pt') return stored;
+    window.localStorage.removeItem(STORAGE_KEY);
   } catch {
     // localStorage puede no estar disponible.
   }

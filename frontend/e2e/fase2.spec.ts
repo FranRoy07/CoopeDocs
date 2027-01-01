@@ -205,6 +205,24 @@ test('exportación: formatos disponibles y HTML sin scripts ejecutables', async 
   }
 });
 
+test('descarga desde Archivo no abre pestañas y sugiere el archivo con extensión', async ({ page }) => {
+  const csrf = await registerViaApi(page, `descarga-${Date.now()}@example.com`);
+  const { workspaceId, collectionId } = await createWorkspaceAndCollection(page, csrf);
+  const doc = await createDocument(page, csrf, workspaceId, collectionId, 'Descarga directa');
+  await persistProjection(page.request, doc.id, 'Descarga directa', 'Contenido para exportar a PDF.');
+
+  await page.goto(`/app/doc/${doc.id}`);
+  await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('tab', { name: 'Archivo' }).click();
+  await page.getByLabel('Formato de exportación').selectOption('pdf');
+
+  const downloadPromise = page.waitForEvent('download', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Descargar', exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
+  expect(page.context().pages(), 'la descarga no debe abrir una pestaña nueva').toHaveLength(1);
+});
+
 test('papelera: eliminar, listar, restaurar y purgar con permisos', async ({ page, browser }) => {
   const suffix = Date.now();
   const ownerCsrf = await registerViaApi(page, `trash-owner-${suffix}@example.com`, 'Owner');

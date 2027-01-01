@@ -173,6 +173,10 @@ test('nuevo flujo UX: registro directo, panel agrupado y secciones', async ({ pa
 
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole('heading', { name: '¿Qué quieres crear hoy?' })).toBeVisible();
+  // Esperar a que carguen espacio y colección: si se clickea una plantilla antes,
+  // createTemplateDocument sale con "Selecciona un espacio y una colección".
+  await expect(page.getByLabel('Espacio', { exact: true })).not.toHaveValue('');
+  await expect(page.getByLabel('Colección', { exact: true })).not.toHaveValue('');
   await expect(page.getByRole('button', { name: 'Inicio', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('button', { name: 'Documentos', exact: true })).toBeVisible();
 

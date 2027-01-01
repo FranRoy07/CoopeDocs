@@ -206,8 +206,16 @@ export default function DocumentTools({
 
   const exportDocument = () => {
     const url = `/api/v1/documents/${documentId}/export/${encodeURIComponent(exportFormat)}/`;
-    // Descarga misma-origen; el navegador envía cookies de sesión.
-    window.open(url, '_blank', 'noopener');
+    // Descarga directa sin abrir pestañas: usa cookies de sesión (mismo origen) y el
+    // nombre/extensión que envía Content-Disposition desde el backend.
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = '';
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setStatusMessage('Descarga iniciada.', 'success');
   };
 
   const copyDocumentLink = async () => {

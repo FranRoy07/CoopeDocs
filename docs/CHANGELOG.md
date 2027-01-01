@@ -1,5 +1,15 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2027-01-02 - Descarga directa sin abrir pestañas
+
+### Corregido
+- **Descargar documento (`DocumentTools`)**: se reemplazó `window.open(url, '_blank')` por un enlace temporal con `download` (mismo origen, cookies de sesión, `Content-Disposition` del backend). Antes se abría una pestaña/página en blanco; ahora PC y móvil descargan directo (en PC, si el navegador tiene «Preguntar dónde guardar cada archivo», aparece el diálogo Guardar como; en iOS Safari puede mostrar el archivo en su visor, limitación del SO). Se muestra aviso «Descarga iniciada.».
+- **E2E nuevo (`fase2.spec.ts`)**: verifica que descargar desde Archivo (PDF) dispara un download con extensión correcta y no crea pestañas nuevas. Se estabilizó `mvp.spec.ts` (espera a que carguen Espacio/Colección antes de elegir plantilla, evitando una carrera al registrarse).
+- Docs actualizadas (`README.md`, `CHANGELOG.md`).
+
+### Validación
+- Frontend typecheck/lint/**17 tests**/build OK; Playwright E2E **43/43**.
+
 ## [Sin publicar] - 2027-01-01 - Exportar PDF en la UI y retiro de Imprimir
 
 ### Añadido / Cambiado

@@ -30,7 +30,7 @@ Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en col
 - **Comentarios e historial:** comentarios/hilos y versiones/restauración; historial tipo Google Docs accesible desde la barra superior del editor, con línea de tiempo agrupada por día, vista previa, versiones automáticas (cada 50 revisiones o 5 minutos) y manuales, y autor. En invitado el historial es local (IndexedDB) con restauración.
 - **Búsqueda avanzada:** filtros, resaltado, orden, paginación / cargar más.
 - **Papelera y actividad:** borrado lógico, restauración, purga, registro de actividad.
-- **Exportación:** Markdown/HTML/TXT/JSON/PDF/DOCX/CSV con campos estructurados, tablas, ingredientes, pasos y relaciones; CSV neutraliza fórmulas; impresión solo del documento; invitado puede exportar `.md`, `.html` y `.json`.
+- **Exportación:** Markdown/HTML/TXT/JSON/PDF/DOCX/CSV con campos estructurados, tablas, ingredientes, pasos y relaciones; CSV neutraliza fórmulas; PDF descargable desde «Descargar / exportar» (se retiró el botón «Imprimir» que dependía de `window.print()` y del ajuste de encabezados/pies del navegador); invitado puede exportar `.md`, `.html` y `.json`.
 - **Panel de administración (staff):** gestión básica de usuarios, logs (con export CSV), config y health.
 - **UI/UX:** AppShell compartido, 16 temas (selector adaptable con bottom sheet y scroll en móvil), accesibilidad, responsive auditado a 360/768 px, toasts/confirmaciones, perfil con avatar local e iniciales, dashboard por secciones y onboarding descartable.
 - **Cabecera unificada del editor:** barra del documento y toolbar comparten una única cabecera sticky (estilo Google Docs), sin solapamientos al hacer scroll; estado de guardado alineado con el título.

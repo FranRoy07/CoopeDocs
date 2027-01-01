@@ -1,5 +1,16 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2027-01-01 - Exportar PDF en la UI y retiro de Imprimir
+
+### Añadido / Cambiado
+- **Descargar / exportar incluye PDF:** el selector de formato de `DocumentTools` agrega `PDF (.pdf)` (el backend ya exportaba PDF con reportlab; ahora está accesible desde la UI). Se muestra ayuda contextual.
+- **Botón «Imprimir» retirado:** eliminado de `DocumentTools`, `PublicSharePage` y `PublicCollectionPage` (junto con `printDocument` y la clave `share.print` de i18n). La impresión vía `window.print()` ocultaba/posicionaba el documento con CSS y generaba páginas en blanco; además la URL impresa era el encabezado/pie por defecto de Chrome, no configurable por CSS. La vía soportada para PDF es exportar.
+- **«Copiar enlace (con acceso)»** se movió a la tarjeta «Descargar / exportar»; textos de ayuda actualizados.
+- Se conserva el CSS `@media print` existente (inocuo para Ctrl+P manual).
+
+### Validación
+- Frontend typecheck/lint/**17 tests**/build OK; Playwright E2E **42/42** (sin referencias al botón Imprimir).
+
 ## [Sin publicar] - 2027-01-01 - Icono de archivos en Windows y retiro temporal del selector de idioma
 
 ### Añadido / Cambiado

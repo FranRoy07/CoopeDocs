@@ -70,7 +70,6 @@ export default function PublicCollectionPage({ token }: { token: string }) {
             <span className="rounded-full border border-slate-700 px-3 py-1 text-xs text-slate-300">
               {t('share.readOnly')} · {payload.templateName}
             </span>
-            <button type="button" className="btn-secondary btn-sm" onClick={() => window.print()}>{t('share.print')}</button>
           </div>
           <h1 className="text-3xl font-semibold">{payload.name}</h1>
           <h2 className="mt-8 text-lg font-semibold">{t('collectionShare.documents')}</h2>

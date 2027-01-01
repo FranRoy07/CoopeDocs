@@ -216,7 +216,6 @@ export default function PublicSharePage({ token }: { token: string }) {
             <span className="rounded-full border border-slate-700 px-3 py-1 text-xs text-slate-300">
               {t('share.readOnly')} · {payload.templateName}
             </span>
-            <button type="button" className="btn-secondary btn-sm" onClick={() => window.print()}>{t('share.print')}</button>
           </div>
           <article className="document-print-area rounded-3xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8">
             <h1 className="text-3xl font-semibold">{payload.title}</h1>

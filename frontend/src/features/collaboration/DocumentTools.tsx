@@ -175,7 +175,7 @@ export default function DocumentTools({
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [members, setMembers] = useState<Array<{ id: string; name?: string; email?: string; role?: string }>>([]);
   const [loading, setLoading] = useState(true);
-  const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'docx' | 'csv'>('md');
+  const [exportFormat, setExportFormat] = useState<'md' | 'html' | 'txt' | 'json' | 'docx' | 'pdf' | 'csv'>('md');
   const [internalTab, setInternalTab] = useState<DocumentToolsTab>(() => initialTab ?? (layout === 'panel' ? 'edit' : 'comments'));
   const tab = activeTab ?? internalTab;
   const selectTab = (next: DocumentToolsTab) => {
@@ -208,11 +208,6 @@ export default function DocumentTools({
     const url = `/api/v1/documents/${documentId}/export/${encodeURIComponent(exportFormat)}/`;
     // Descarga misma-origen; el navegador envía cookies de sesión.
     window.open(url, '_blank', 'noopener');
-  };
-
-  const printDocument = () => {
-    // La hoja de estilos de impresión oculta paneles y barras: solo se imprime el documento.
-    window.print();
   };
 
   const copyDocumentLink = async () => {
@@ -684,16 +679,16 @@ export default function DocumentTools({
 
       <section className={tab === 'export' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Archivo</h2>
-        <p className="mt-1 text-sm text-slate-400">Descarga, imprime o comparte el documento.</p>
+        <p className="mt-1 text-sm text-slate-400">Descarga y comparte el documento.</p>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="mt-4">
           <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
             <h3 className="text-sm font-semibold">Descargar / exportar</h3>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <select
                 aria-label="Formato de exportación"
                 value={exportFormat}
-                onChange={(event) => setExportFormat(event.target.value as 'md' | 'html' | 'txt' | 'json' | 'docx' | 'csv')}
+                onChange={(event) => setExportFormat(event.target.value as 'md' | 'html' | 'txt' | 'json' | 'docx' | 'pdf' | 'csv')}
                 className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
               >
                 <option value="md">Markdown (.md)</option>
@@ -701,9 +696,11 @@ export default function DocumentTools({
                 <option value="txt">Texto plano (.txt)</option>
                 <option value="json">JSON (.json)</option>
                 <option value="docx">Word (.docx)</option>
+                <option value="pdf">PDF (.pdf)</option>
                 <option value="csv">Hoja de cálculo (.csv)</option>
               </select>
               <button type="button" onClick={exportDocument} className="btn-primary btn-sm">Descargar</button>
+              <button type="button" onClick={() => void copyDocumentLink()} className="btn-ghost btn-sm">Copiar enlace (con acceso)</button>
             </div>
             <p className="mt-3 text-xs text-slate-400">
               {exportFormat === 'txt' ? 'Texto plano no conserva formato.' : ''}
@@ -711,17 +708,9 @@ export default function DocumentTools({
               {exportFormat === 'html' ? 'HTML exporta una versión simple del contenido.' : ''}
               {exportFormat === 'json' ? 'JSON incluye datos/metadatos para uso técnico.' : ''}
               {exportFormat === 'docx' ? 'DOCX con texto, campos y tablas.' : ''}
+              {exportFormat === 'pdf' ? 'PDF listo para descargar con texto, campos y tablas.' : ''}
               {exportFormat === 'csv' ? 'CSV para tablas (presupuesto, tareas, inventario, etc.).' : ''}
             </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-            <h3 className="text-sm font-semibold">Imprimir / guardar como PDF</h3>
-            <p className="mt-2 text-sm text-slate-400">Imprime únicamente el documento (sin paneles ni barras). En el diálogo del navegador puedes elegir «Guardar como PDF».</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={printDocument} className="btn-secondary btn-sm">Imprimir documento</button>
-              <button type="button" onClick={() => void copyDocumentLink()} className="btn-ghost btn-sm">Copiar enlace (con acceso)</button>
-            </div>
           </div>
         </div>
 
@@ -1047,7 +1036,7 @@ export default function DocumentTools({
           <li><strong>Ctrl+Z / Ctrl+Y</strong>: deshacer / rehacer.</li>
           <li><strong>Ctrl+A</strong>: seleccionar todo.</li>
           <li><strong>Ctrl+F</strong>: buscar en la página/documento.</li>
-          <li><strong>Archivo</strong>: exportar, imprimir/guardar PDF, duplicar.</li>
+          <li><strong>Archivo</strong>: exportar (incluye PDF), duplicar.</li>
           <li><strong>Compartir</strong>: invita desde el espacio y copia el enlace.</li>
         </ul>
       </section>

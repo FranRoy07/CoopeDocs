@@ -291,9 +291,10 @@ export default function DocPaper({
         const element = paperRef.current;
         if (!element) return;
         try {
-          const coords = editor.view.coordsAtPos(editor.state.selection.from);
+          // Página visible en el centro del viewport: se actualiza también al hacer scroll.
+          const viewportCenter = window.innerHeight / 2;
           const gaps = Array.from(element.querySelectorAll<HTMLElement>('.doc-page-gap-band'));
-          const pageIndex = gaps.filter((gap) => gap.getBoundingClientRect().top <= coords.top).length;
+          const pageIndex = gaps.filter((gap) => gap.getBoundingClientRect().top <= viewportCenter).length;
           setCurrentPage(Math.min(pages, Math.max(1, pageIndex + 1)));
         } catch {
           // La posición puede no existir durante transiciones de estado.
@@ -304,11 +305,13 @@ export default function DocPaper({
     editor.on('selectionUpdate', updateCurrentPage);
     editor.on('transaction', updateCurrentPage);
     window.addEventListener('resize', updateCurrentPage);
+    window.addEventListener('scroll', updateCurrentPage, { passive: true, capture: true });
     return () => {
       if (frame) cancelAnimationFrame(frame);
       editor.off('selectionUpdate', updateCurrentPage);
       editor.off('transaction', updateCurrentPage);
       window.removeEventListener('resize', updateCurrentPage);
+      window.removeEventListener('scroll', updateCurrentPage, true);
     };
   }, [editor, pages]);
 

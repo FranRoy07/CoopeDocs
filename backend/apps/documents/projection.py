@@ -1,11 +1,14 @@
 import re
 import uuid
+from html import escape as html_escape
+from html.parser import HTMLParser
 from typing import Any
 
 from apps.documents.templates import ATTRIBUTE_TYPES
 
 MAX_TITLE_LENGTH = 240
 MAX_PLAIN_TEXT_LENGTH = 50000
+MAX_BODY_HTML_LENGTH = 200000
 MAX_CATEGORIES = 50
 MAX_CATEGORY_LENGTH = 80
 MAX_INGREDIENTS = 500
@@ -152,6 +155,124 @@ def _clean_fields(fields: dict[str, Any]) -> dict[str, Any]:
     return clean_fields
 
 
+BODY_HTML_ALLOWED_TAGS = {
+    "p",
+    "br",
+    "hr",
+    "h1",
+    "h2",
+    "h3",
+    "ul",
+    "ol",
+    "li",
+    "strong",
+    "b",
+    "em",
+    "i",
+    "s",
+    "u",
+    "code",
+    "pre",
+    "blockquote",
+    "a",
+    "span",
+    "img",
+}
+BODY_HTML_VOID_TAGS = {"br", "hr", "img"}
+BODY_FONT_SIZE_PATTERN = re.compile(r"^\s*font-size\s*:\s*(\d{1,3}(?:\.\d+)?)px\s*;?\s*$", re.I)
+SAFE_IMAGE_SRC_PATTERN = re.compile(r"^(https?://|data:image/(png|jpeg|jpg|webp|gif);)", re.I)
+
+
+class _BodyHTMLSanitizer(HTMLParser):
+    """Sanitiza el bodyHtml que genera el servidor de colaboración (solo texto y font-size)."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.stack: list[str] = []
+        self.ignore_data = 0
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        tag = tag.lower()
+        if tag in {"script", "style"}:
+            self.ignore_data += 1
+            return
+        if tag not in BODY_HTML_ALLOWED_TAGS:
+            return
+        if tag == "span":
+            style = next((value or "" for key, value in attrs if key.lower() == "style"), "")
+            match = BODY_FONT_SIZE_PATTERN.match(style)
+            if not match:
+                return
+            size = float(match.group(1))
+            if size < 6 or size > 200:
+                return
+            self.parts.append(f'<span style="font-size: {match.group(1)}px">')
+            self.stack.append("span")
+            return
+        if tag == "a":
+            href = next((value or "" for key, value in attrs if key.lower() == "href"), "")
+            if href.startswith(("http://", "https://", "mailto:")):
+                self.parts.append(f'<a href="{html_escape(href, quote=True)}">')
+                self.stack.append("a")
+            return
+        if tag == "img":
+            src = next((value or "" for key, value in attrs if key.lower() == "src"), "")
+            alt = next((value or "" for key, value in attrs if key.lower() == "alt"), "")
+            if SAFE_IMAGE_SRC_PATTERN.match(src):
+                safe_src = html_escape(src, quote=True)
+                safe_alt = html_escape(alt, quote=True)
+                self.parts.append(f'<img src="{safe_src}" alt="{safe_alt}">')
+            return
+        if tag == "h4":
+            tag = "h3"
+        if tag in BODY_HTML_VOID_TAGS:
+            self.parts.append(f"<{tag}>")
+            return
+        self.parts.append(f"<{tag}>")
+        self.stack.append(tag)
+
+    def handle_startendtag(self, tag: str, attrs) -> None:
+        self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = tag.lower()
+        if tag in {"script", "style"}:
+            self.ignore_data = max(0, self.ignore_data - 1)
+            return
+        if tag in BODY_HTML_VOID_TAGS:
+            return
+        if tag == "h4":
+            tag = "h3"
+        if tag in {"span", "a"}:
+            if tag in self.stack:
+                self.stack.remove(tag)
+                self.parts.append(f"</{tag}>")
+            return
+        if tag in self.stack:
+            self.stack.remove(tag)
+            self.parts.append(f"</{tag}>")
+
+    def handle_data(self, data: str) -> None:
+        if self.ignore_data:
+            return
+        self.parts.append(html_escape(data, quote=False))
+
+
+def sanitize_body_html(raw: Any) -> str:
+    if not isinstance(raw, str) or not raw.strip():
+        return ""
+    parser = _BodyHTMLSanitizer()
+    try:
+        parser.feed(raw[: MAX_BODY_HTML_LENGTH * 2])
+        parser.close()
+    except Exception:  # noqa: BLE001 - HTML malformado no debe romper la proyección
+        return ""
+    for tag in reversed(parser.stack):
+        parser.parts.append(f"</{tag}>")
+    return "".join(parser.parts)[:MAX_BODY_HTML_LENGTH]
+
+
 def sanitize_projection(data: dict[str, Any] | None) -> dict[str, Any]:
     source = data if isinstance(data, dict) else {}
     fields = source.get("fields")
@@ -234,4 +355,5 @@ def sanitize_projection(data: dict[str, Any] | None) -> dict[str, Any]:
         "attributes": clean_attributes,
         "relations": clean_relations,
         "bodyText": clean_text(source.get("bodyText"), MAX_PLAIN_TEXT_LENGTH),
+        "bodyHtml": sanitize_body_html(source.get("bodyHtml")),
     }

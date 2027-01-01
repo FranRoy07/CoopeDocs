@@ -41,6 +41,8 @@ import { clearGuestHistory, listGuestVersions, restoreGuestVersion, saveGuestVer
 import { BrandMark } from '../../components/Avatar';
 import ThemePicker from '../theme/ThemePicker';
 import { compressImageFile } from '../../lib/image';
+import { resizeSelectedImage, resetSelectedImageSize } from '../../lib/imageResize';
+import { YDocWordCount } from '../../components/EditorWordCount';
 import { extractXmlText } from '../../lib/importGuestDocuments';
 import { useI18n } from '../../lib/i18n';
 import { trackEvent } from '../../lib/analytics';
@@ -189,63 +191,9 @@ function DocumentEditor({
     input.click();
   };
 
-  const syncSelectedImageDomSize = (width: number | null, height: number | null) => {
-    if (!editor) return;
-    const selection = editor.state.selection;
-    if (!(selection instanceof NodeSelection)) return;
-    const dom = editor.view.nodeDOM(selection.from);
-    const img =
-      dom instanceof HTMLElement
-        ? dom.matches('img')
-          ? dom
-          : dom.querySelector('img')
-        : null;
-    if (!(img instanceof HTMLElement)) return;
-    img.style.width = width ? `${width}px` : '';
-    img.style.height = height ? `${height}px` : '';
-  };
-
-  const resizeSelectedImage = (factor: number) => {
-    if (!editor?.isActive('image')) return;
-    const attrs = editor.getAttributes('image') as { width?: number | null; height?: number | null };
-    let current = Number(attrs.width) || 0;
-    if (!current) {
-      const selection = editor.state.selection;
-      if (selection instanceof NodeSelection) {
-        const dom = editor.view.nodeDOM(selection.from);
-        const img = dom instanceof HTMLElement ? (dom.matches('img') ? dom : dom.querySelector('img')) : null;
-        if (img) current = img.getBoundingClientRect().width || img.naturalWidth || 420;
-      }
-    }
-    if (!current) current = 420;
-    const nextWidth = Math.max(60, Math.min(1600, Math.round(current * factor)));
-    const ratio = attrs.width && attrs.height
-      ? Number(attrs.height) / Number(attrs.width)
-      : (current > 0 ? ((() => {
-          const selection = editor.state.selection;
-          if (!(selection instanceof NodeSelection)) return null;
-          const dom = editor.view.nodeDOM(selection.from);
-          const img = dom instanceof HTMLElement ? (dom.matches('img') ? dom : dom.querySelector('img')) : null;
-          if (!img || !img.naturalWidth || !img.naturalHeight) return null;
-          return img.naturalHeight / img.naturalWidth;
-        })() ?? null) : null);
-    const nextHeight = ratio ? Math.max(40, Math.round(nextWidth * ratio)) : null;
-    editor
-      .chain()
-      .focus()
-      .updateAttributes('image', { width: nextWidth, height: nextHeight })
-      .run();
-    syncSelectedImageDomSize(nextWidth, nextHeight);
-  };
-
-  const shrinkSelectedImage = () => resizeSelectedImage(0.8);
-  const enlargeSelectedImage = () => resizeSelectedImage(1.25);
-
-  const resetSelectedImageSize = () => {
-    if (!editor?.isActive('image')) return;
-    editor.chain().focus().updateAttributes('image', { width: null, height: null }).run();
-    syncSelectedImageDomSize(null, null);
-  };
+  const shrinkSelectedImage = () => resizeSelectedImage(editor, 0.8);
+  const enlargeSelectedImage = () => resizeSelectedImage(editor, 1.25);
+  const resetImageSize = () => resetSelectedImageSize(editor);
 
   return (
     <div className="guest-document-editor">
@@ -265,7 +213,7 @@ function DocumentEditor({
                 <button type="button" className="toolbar-btn" onClick={enlargeSelectedImage} title="Selecciona una imagen y agrándala" aria-label="Agrandar imagen">
                   <PlusIcon />
                 </button>
-                <button type="button" className="toolbar-btn" onClick={resetSelectedImageSize} title="Selecciona una imagen para restaurar su tamaño">
+                <button type="button" className="toolbar-btn" onClick={resetImageSize} title="Selecciona una imagen para restaurar su tamaño">
                   Tamaño original
                 </button>
               </div>
@@ -611,6 +559,7 @@ export default function GuestEditor({
               </span>
             </span>
             <span className="hidden 2xl:inline-flex"><span className="doc-badge">{t('guest.mode')}</span></span>
+            <YDocWordCount ydoc={ydoc} />
             <ThemePicker />
           <button
             type="button"

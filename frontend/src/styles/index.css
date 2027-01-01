@@ -512,6 +512,13 @@ button[class*="border-slate-6"]:hover:not(:disabled) {
   background: var(--app-muted);
   flex: none;
 }
+.doc-word-count {
+  padding: 0.28rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  color: inherit;
+  white-space: nowrap;
+}
 .doc-status-ok .doc-status-dot { background: #5fc27f; }
 .doc-status-local .doc-status-dot { background: #d8b25a; }
 .doc-status-error .doc-status-dot { background: var(--app-danger); }

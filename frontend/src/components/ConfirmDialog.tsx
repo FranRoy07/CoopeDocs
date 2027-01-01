@@ -23,17 +23,19 @@ export default function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const confirmRef = useRef<HTMLButtonElement | null>(null);
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    confirmRef.current?.focus();
+    // En acciones destructivas el foco inicial va a Cancelar para evitar borrados accidentales con Enter.
+    (destructive ? cancelRef.current : confirmRef.current)?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCancel();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onCancel]);
+  }, [open, destructive, onCancel]);
 
   if (!open) return null;
 
@@ -67,7 +69,7 @@ export default function ConfirmDialog({
           <p className="mt-2 break-words text-sm text-slate-300">{message}</p>
         </div>
         <div className="flex flex-none flex-wrap justify-end gap-2 border-t border-slate-800 p-4 sm:px-5">
-          <button type="button" className="btn-secondary btn-sm" onClick={onCancel}>{cancelLabel}</button>
+          <button ref={cancelRef} type="button" className="btn-secondary btn-sm" onClick={onCancel}>{cancelLabel}</button>
           <button
             ref={confirmRef}
             type="button"

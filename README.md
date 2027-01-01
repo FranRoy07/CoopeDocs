@@ -8,7 +8,7 @@ Plataforma web de documentos colaborativos (tipo Google Docs) con enfoque en col
 
 > **Estado actual (2026-12-29):** Fases 1, 2, 3, **Fase B (deploy demo en Render)** y **Entregas UX 1-3** completadas. Demo: https://coopedocs.onrender.com (API: https://coopedocs-api.onrender.com · colaboración WSS: wss://coopedocs-collaboration.onrender.com, plan free).  
 > **Validado localmente:** backend `151 passed` + `ruff` OK; frontend `10 tests` + build; collaboration `7 tests` + build; Playwright E2E `31/31`. **Smoke productivo (dominio nuevo + CSP enforce):** registro, edición colaborativa WSS con 2 usuarios, notificaciones, enlace público con contraseña/comentarios, correo real Brevo y portada en Neon Object Storage OK.  
-> **Pendiente / próximo:** dominio propio, Redis/Upstash para cuando se escale a plan pago, exportar tamaños de fuente en HTML/PDF/DOCX y promoción de staff para `/app/admin`; ver `docs/DEPLOY_RENDER.md` y `docs/AUDIT_2026-12-29.md`.
+> **Pendiente / próximo:** dominio propio, Redis/Upstash para cuando se escale a plan pago y promoción de staff para `/app/admin`; ver `docs/DEPLOY_RENDER.md` y `docs/AUDIT_2026-12-29.md`.
 
 ## Fuente de verdad documental
 
@@ -161,7 +161,7 @@ npx playwright test --reporter=list
 ## Notas y limitaciones actuales
 
 - **Deploy/demo en Render:** activo en https://coopedocs.onrender.com (ver [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md)); la URL histórica `coopedocs-frontend.onrender.com` quedó retirada (404).
-- **Exportación PDF/DOCX:** incluye campos estructurados, tablas, ingredientes/pasos y relaciones; el cuerpo rico se exporta como texto con párrafos (imágenes embebidas no incluidas aún). **Pendiente:** extender las exportaciones para conservar tamaños de fuente personalizados del editor.
+- **Exportación PDF/DOCX/HTML:** incluye campos estructurados, tablas, ingredientes/pasos y relaciones; desde 2027-01 conserva los **tamaños de fuente personalizados** del editor (`bodyHtml` en la proyección → HTML inline, PDF con `<font size>` y DOCX con `run.font.size`). El cuerpo rico se exporta con párrafos y marcas básicas; las imágenes embebidas aún no se incluyen.
 - **Escalado futuro:** Redis/Upstash para throttles/caché compartidos queda pendiente para cuando se pase a un plan pago con varios workers; y dominio propio más adelante (por ahora se mantiene el subdominio gratuito de Render).
 - **PWA offline:** en navegadores/plataformas con service worker se puede abrir sin conexión el shell, documentos invitados y documentos en la nube cacheados (con último usuario/sesión local y metadatos en `localStorage`); login, compartir, correos, exportaciones del servidor y comentarios siguen requiriendo conexión.
 - **Imágenes cloud/portadas:** requieren storage configurado; las URLs de assets ya son estables vía proxy autenticado.

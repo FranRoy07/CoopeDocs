@@ -137,6 +137,26 @@ describe('collaboration server', () => {
     }
   });
 
+  it('renders bodyHtml preserving font-size marks for export', () => {
+    const document = new Y.Doc();
+    try {
+      const fragment = document.getXmlFragment('body');
+      const paragraph = new Y.XmlElement('paragraph');
+      const text = new Y.XmlText();
+      text.insert(0, 'Grande', { fontSize: { fontSize: '24px' } });
+      text.insert(6, ' normal');
+      paragraph.insert(0, [text]);
+      fragment.insert(0, [paragraph]);
+      const projection = documentProjection(document);
+      const bodyHtml = String(projection.data.bodyHtml);
+      expect(bodyHtml).toContain('<p>');
+      expect(bodyHtml).toContain('style="font-size: 24px"');
+      expect(bodyHtml).toContain('Grande normal');
+    } finally {
+      document.destroy();
+    }
+  });
+
   it('restores a snapshot, advances the epoch, and closes connected clients', async () => {
     await collaboration.close();
     const originalFetch = globalThis.fetch;

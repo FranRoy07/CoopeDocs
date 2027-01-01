@@ -228,6 +228,103 @@ function flattenFieldValues(value: unknown): string[] {
   return [];
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+const FONT_SIZE_VALUE = /^\d{1,3}(?:\.\d+)?px$/;
+
+function renderTextMarks(text: string, attributes: Record<string, unknown>): string {
+  let html = escapeHtml(text);
+  for (const [mark, value] of Object.entries(attributes)) {
+    if (mark === 'fontSize') {
+      const raw = typeof value === 'object' && value !== null
+        ? (value as Record<string, unknown>).fontSize
+        : value;
+      if (typeof raw === 'string' && FONT_SIZE_VALUE.test(raw.trim())) {
+        html = `<span style="font-size: ${raw.trim()}">${html}</span>`;
+      }
+      continue;
+    }
+    if (mark === 'bold') html = `<strong>${html}</strong>`;
+    else if (mark === 'italic') html = `<em>${html}</em>`;
+    else if (mark === 'strike') html = `<s>${html}</s>`;
+    else if (mark === 'code') html = `<code>${html}</code>`;
+    else if (mark === 'underline') html = `<u>${html}</u>`;
+    else if (mark === 'link') {
+      const href = typeof value === 'object' && value !== null
+        ? (value as Record<string, unknown>).href
+        : value;
+      if (typeof href === 'string' && /^(https?:|mailto:)/i.test(href)) {
+        html = `<a href="${escapeHtml(href)}">${html}</a>`;
+      }
+    }
+  }
+  return html;
+}
+
+function renderYNode(node: Y.XmlElement | Y.XmlText | Y.XmlHook): string {
+  if (node instanceof Y.XmlText) {
+    return node
+      .toDelta()
+      .map((operation: { insert?: unknown; attributes?: unknown }) =>
+        typeof operation.insert === 'string'
+          ? renderTextMarks(operation.insert, (operation.attributes ?? {}) as Record<string, unknown>)
+          : '',
+      )
+      .join('');
+  }
+  if (!(node instanceof Y.XmlElement)) return '';
+  const attributes = node.getAttributes() as Record<string, unknown>;
+  const children = () => node.toArray().map(renderYNode).join('');
+  switch (node.nodeName) {
+    case 'paragraph':
+      return `<p>${children() || '<br>'}</p>`;
+    case 'heading': {
+      const level = Number(attributes.level);
+      const tag = level === 2 ? 'h2' : level === 3 ? 'h3' : 'h1';
+      return `<${tag}>${children()}</${tag}>`;
+    }
+    case 'bulletList':
+      return `<ul>${children()}</ul>`;
+    case 'orderedList':
+      return `<ol>${children()}</ol>`;
+    case 'listItem':
+      return `<li>${children()}</li>`;
+    case 'blockquote':
+      return `<blockquote>${children()}</blockquote>`;
+    case 'codeBlock': {
+      const code = node
+        .toArray()
+        .map((child) => (child instanceof Y.XmlText ? child.toString() : ''))
+        .join('');
+      return `<pre><code>${escapeHtml(code)}</code></pre>`;
+    }
+    case 'horizontalRule':
+      return '<hr>';
+    case 'hardBreak':
+      return '<br>';
+    case 'image': {
+      const src = typeof attributes.src === 'string' ? attributes.src : '';
+      const alt = typeof attributes.alt === 'string' ? attributes.alt : '';
+      if (src && /^(https?:|data:image\/)/i.test(src)) {
+        return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}">`;
+      }
+      return '';
+    }
+    default:
+      return children();
+  }
+}
+
+export function renderBodyHtml(fragment: Y.XmlFragment): string {
+  return fragment.toArray().map(renderYNode).join('').slice(0, 200000);
+}
+
 export function documentProjection(document: Y.Doc): {
   title: string;
   plainText: string;
@@ -300,6 +397,7 @@ export function documentProjection(document: Y.Doc): {
       attributes,
       relations,
       bodyText,
+      bodyHtml: renderBodyHtml(document.getXmlFragment('body')),
     },
   };
 }

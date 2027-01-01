@@ -1,6 +1,9 @@
 import csv
 import io
 import json
+import re
+from dataclasses import dataclass, field
+from html.parser import HTMLParser
 
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -13,6 +16,127 @@ from apps.documents.templates import get_template, get_template_fields
 from apps.workspaces.models import WorkspaceMembership
 
 MAX_EXPORT_ROWS = 500
+BODY_FONT_SIZE_PATTERN = re.compile(r"font-size\s*:\s*(\d{1,3}(?:\.\d+)?)px", re.I)
+
+
+@dataclass
+class _ExportRun:
+    text: str
+    bold: bool = False
+    italic: bool = False
+    code: bool = False
+    font_pt: float | None = None
+
+
+@dataclass
+class _ExportBlock:
+    tag: str
+    runs: list[_ExportRun] = field(default_factory=list)
+
+
+class _BodyHTMLParser(HTMLParser):
+    """Extrae bloques y runs del bodyHtml sanitizado para PDF/DOCX."""
+
+    BLOCK_TAGS = {"p", "h1", "h2", "h3", "h4", "li", "blockquote", "pre"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.blocks: list[_ExportBlock] = []
+        self.current: _ExportBlock | None = None
+        self.bold = 0
+        self.italic = 0
+        self.code = 0
+        self.font_sizes: list[float | None] = []
+        self.ignore = 0
+
+    def _ensure_block(self) -> _ExportBlock:
+        if self.current is None:
+            self.current = _ExportBlock("p")
+        return self.current
+
+    def _flush(self) -> None:
+        if self.current is not None:
+            if any(run.text.strip() for run in self.current.runs):
+                self.blocks.append(self.current)
+            self.current = None
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        tag = tag.lower()
+        if tag in {"script", "style"}:
+            self.ignore += 1
+            return
+        if tag in self.BLOCK_TAGS:
+            self._flush()
+            self.current = _ExportBlock("h2" if tag == "h4" else tag)
+            return
+        if tag == "br":
+            self._ensure_block().runs.append(_ExportRun("\n"))
+            return
+        if tag == "hr":
+            self._flush()
+            self.blocks.append(_ExportBlock("hr"))
+            return
+        if tag in {"strong", "b"}:
+            self.bold += 1
+        elif tag in {"em", "i"}:
+            self.italic += 1
+        elif tag == "code":
+            self.code += 1
+        elif tag == "span":
+            style = next((value or "" for key, value in attrs if key.lower() == "style"), "")
+            match = BODY_FONT_SIZE_PATTERN.search(style)
+            self.font_sizes.append(round(float(match.group(1)) * 0.75, 1) if match else None)
+
+    def handle_startendtag(self, tag: str, attrs) -> None:
+        self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = tag.lower()
+        if tag in {"script", "style"}:
+            self.ignore = max(0, self.ignore - 1)
+            return
+        if tag in self.BLOCK_TAGS:
+            self._flush()
+            return
+        if tag in {"strong", "b"}:
+            self.bold = max(0, self.bold - 1)
+        elif tag in {"em", "i"}:
+            self.italic = max(0, self.italic - 1)
+        elif tag == "code":
+            self.code = max(0, self.code - 1)
+        elif tag == "span" and self.font_sizes:
+            self.font_sizes.pop()
+
+    def handle_data(self, data: str) -> None:
+        if self.ignore or not data:
+            return
+        block = self._ensure_block()
+        font_pt = next((size for size in reversed(self.font_sizes) if size is not None), None)
+        block.runs.append(
+            _ExportRun(
+                text=data,
+                bold=self.bold > 0,
+                italic=self.italic > 0,
+                code=self.code > 0 or block.tag == "pre",
+                font_pt=font_pt,
+            )
+        )
+
+    def close(self) -> None:
+        super().close()
+        self._flush()
+
+
+def _parse_body_blocks(body_html: str) -> list[_ExportBlock]:
+    if not body_html:
+        return []
+    parser = _BodyHTMLParser()
+    try:
+        parser.feed(body_html)
+        parser.close()
+    except Exception:  # noqa: BLE001 - HTML malformado no debe romper la exportación
+        return []
+    return parser.blocks
 
 
 def _can_read_document(user, document: Document) -> bool:
@@ -141,6 +265,7 @@ def _build_dataset(title: str, item_type: str, data: dict, plain_text: str) -> d
         "attributes": attributes,
         "relations": relations,
         "body": str(body_text).strip(),
+        "bodyHtml": str(data.get("bodyHtml") or ""),
     }
 
 
@@ -282,7 +407,10 @@ def _as_html(dataset: dict) -> str:
             for item in dataset["relations"]
         )
         parts.append("</ul>")
-    if dataset["body"]:
+    if dataset.get("bodyHtml"):
+        parts.append("<h2>Contenido</h2>")
+        parts.append(dataset["bodyHtml"])
+    elif dataset["body"]:
         parts.append("<h2>Contenido</h2>")
         for paragraph in dataset["body"].splitlines():
             if paragraph.strip():
@@ -391,7 +519,47 @@ def _as_pdf(dataset: dict) -> bytes:
         story.append(para("Relaciones", heading_style))
         for item in dataset["relations"]:
             story.append(para(f"• {item['type']}: {item['target']}"))
-    if dataset["body"]:
+    blocks = _parse_body_blocks(dataset.get("bodyHtml") or "")
+    if blocks:
+        story.append(para("Contenido", heading_style))
+        for block in blocks:
+            if block.tag == "hr" or not block.runs:
+                continue
+            base_size = (
+                18
+                if block.tag == "h1"
+                else 14
+                if block.tag == "h2"
+                else 12.5
+                if block.tag == "h3"
+                else 10.5
+            )
+            explicit_sizes = [run.font_pt for run in block.runs if run.font_pt]
+            max_size = max([base_size, *explicit_sizes])
+            block_style = ParagraphStyle(
+                f"DocHtml-{block.tag}-{int(max_size * 10)}",
+                parent=styles["Normal"],
+                fontSize=base_size,
+                leading=max(14, round(max_size * 1.35, 1)),
+                spaceAfter=6,
+            )
+            inline_parts = []
+            for run in block.runs:
+                text = _esc(run.text).replace("\n", "<br/>")
+                if not text:
+                    continue
+                if run.code:
+                    text = f'<font name="Courier">{text}</font>'
+                if run.font_pt:
+                    text = f'<font size="{run.font_pt:.1f}">{text}</font>'
+                if run.bold:
+                    text = f"<b>{text}</b>"
+                if run.italic:
+                    text = f"<i>{text}</i>"
+                inline_parts.append(text)
+            if inline_parts:
+                story.append(Paragraph("".join(inline_parts), block_style))
+    elif dataset["body"]:
         story.append(para("Contenido", heading_style))
         for paragraph in dataset["body"].split("\n\n"):
             if paragraph.strip():
@@ -445,7 +613,34 @@ def _as_docx(dataset: dict) -> bytes:
         doc.add_heading("Relaciones", level=2)
         for item in dataset["relations"]:
             doc.add_paragraph(f"{item['type']}: {item['target']}", style="List Bullet")
-    if dataset["body"]:
+    blocks = _parse_body_blocks(dataset.get("bodyHtml") or "")
+    if blocks:
+        from docx.shared import Pt
+
+        doc.add_heading("Contenido", level=2)
+        for block in blocks:
+            if block.tag == "hr" or not block.runs:
+                continue
+            if block.tag in {"h1", "h2", "h3"}:
+                paragraph = doc.add_heading("", level=int(block.tag[1]))
+            elif block.tag == "li":
+                paragraph = doc.add_paragraph(style="List Bullet")
+            else:
+                paragraph = doc.add_paragraph()
+            for run_info in block.runs:
+                for index, piece in enumerate(run_info.text.split("\n")):
+                    if index > 0:
+                        paragraph.add_run().add_break()
+                    if not piece:
+                        continue
+                    run = paragraph.add_run(piece)
+                    run.bold = run_info.bold
+                    run.italic = run_info.italic
+                    if run_info.code or block.tag == "pre":
+                        run.font.name = "Courier New"
+                    if run_info.font_pt:
+                        run.font.size = Pt(run_info.font_pt)
+    elif dataset["body"]:
         doc.add_heading("Contenido", level=2)
         lines = dataset["body"].splitlines()
         if not any(line.strip() for line in lines):

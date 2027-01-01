@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import DocumentTools, { type DocumentToolsTab } from './DocumentTools';
 import {
@@ -73,8 +73,66 @@ export default function DocumentDrawer({
   onOpenWorkspace?: () => void;
   onSaveAsTemplate?: () => void;
 }) {
-  if (hidden) return null;
   const activeItem = RAIL_ITEMS.find((item) => item.id === activeTab) ?? null;
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onSelectRef = useRef(onSelect);
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
+
+  // Drawer modal: Escape cierra, Tab queda atrapado dentro y al cerrar se restaura el foco.
+  useEffect(() => {
+    if (hidden || !activeTab) return;
+    const drawer = drawerRef.current;
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusables = () =>
+      drawer
+        ? Array.from(
+            drawer.querySelectorAll<HTMLElement>(
+              'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            ),
+          ).filter((element) => element.offsetParent !== null)
+        : [];
+    const focusTimer = window.setTimeout(() => {
+      const list = focusables();
+      (list[0] ?? drawer)?.focus();
+    }, 0);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onSelectRef.current(null);
+        return;
+      }
+      if (event.key !== 'Tab' || !drawer) return;
+      const list = focusables();
+      if (list.length === 0) {
+        event.preventDefault();
+        drawer.focus();
+        return;
+      }
+      const first = list[0]!;
+      const last = list[list.length - 1]!;
+      const current = document.activeElement;
+      if (event.shiftKey && (current === first || !drawer.contains(current))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (current === last || !drawer.contains(current))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener('keydown', onKeyDown);
+      const previous = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (previous && document.contains(previous)) previous.focus();
+    };
+  }, [hidden, activeTab]);
+
+  if (hidden) return null;
   const renderTabButton = (item: RailItem, variant: 'rail' | 'sheet') => {
     const active = activeTab === item.id;
     return (
@@ -111,6 +169,8 @@ export default function DocumentDrawer({
             onClick={() => onSelect(null)}
           />
           <aside
+            ref={drawerRef}
+            tabIndex={-1}
             className="doc-drawer no-print"
             role="region"
             aria-label={`Panel: ${activeItem.label}`}

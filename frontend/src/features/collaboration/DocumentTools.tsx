@@ -6,6 +6,7 @@ import { useToast } from '../../components/ToastProvider';
 import { applyThemePrefs, loadThemePrefs, saveThemePrefs } from '../../lib/themes';
 import { activityVerbLabel, roleLabel } from '../../lib/labels';
 import { compressImageFile } from '../../lib/image';
+import { resizeSelectedImage } from '../../lib/imageResize';
 import { trackEvent } from '../../lib/analytics';
 
 interface CommentEntry {
@@ -185,6 +186,7 @@ export default function DocumentTools({
   };
   const [moreOpen, setMoreOpen] = useState(false);
   const [pendingRestore, setPendingRestore] = useState<Snapshot | null>(null);
+  const [pendingDeleteComment, setPendingDeleteComment] = useState<string | null>(null);
   const [shareLinks, setShareLinks] = useState<Array<{ id: string; createdAt: string; expiresAt: string | null; lastViewedAt: string | null; hasPassword?: boolean; allowComments?: boolean }>>([]);
   const [shareUrl, setShareUrl] = useState('');
   const [shareExpiryDays, setShareExpiryDays] = useState(30);
@@ -833,34 +835,8 @@ export default function DocumentTools({
         <p className="mt-1 text-sm text-slate-400">Agrega elementos al documento.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="btn-secondary btn-sm" onClick={() => void insertImageFile()}>Subir imagen</button>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => {
-            const e = editor as unknown as { isActive?: (n: string) => boolean; getAttributes?: (n: string) => Record<string, unknown>; chain?: () => { focus: () => { updateAttributes: (n: string, a: Record<string, unknown>) => { run: () => boolean } } }; view?: { nodeDOM?: (pos: number) => unknown; state?: { selection?: { from?: number } } } } | null;
-            if (!e?.isActive?.('image')) return;
-            const attrs = e.getAttributes?.('image') ?? {};
-            const current = Number(attrs.width) || 420;
-            const nextWidth = Math.max(60, Math.round(current * 0.8));
-            const ratio = attrs.width && attrs.height ? Number(attrs.height) / Number(attrs.width) : null;
-            const nextHeight = ratio ? Math.max(40, Math.round(nextWidth * ratio)) : null;
-            e.chain?.().focus().updateAttributes('image', { width: nextWidth, height: nextHeight }).run();
-            const from = e.view?.state?.selection?.from;
-            const dom = typeof from === 'number' ? e.view?.nodeDOM?.(from) : null;
-            const img = dom instanceof HTMLElement ? (dom.matches('img') ? dom : dom.querySelector('img')) : null;
-            if (img) { img.style.width = `${nextWidth}px`; img.style.height = nextHeight ? `${nextHeight}px` : ''; }
-          }}>Achicar imagen</button>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => {
-            const e = editor as unknown as { isActive?: (n: string) => boolean; getAttributes?: (n: string) => Record<string, unknown>; chain?: () => { focus: () => { updateAttributes: (n: string, a: Record<string, unknown>) => { run: () => boolean } } }; view?: { nodeDOM?: (pos: number) => unknown; state?: { selection?: { from?: number } } } } | null;
-            if (!e?.isActive?.('image')) return;
-            const attrs = e.getAttributes?.('image') ?? {};
-            const current = Number(attrs.width) || 420;
-            const nextWidth = Math.min(1600, Math.round(current * 1.25));
-            const ratio = attrs.width && attrs.height ? Number(attrs.height) / Number(attrs.width) : null;
-            const nextHeight = ratio ? Math.max(40, Math.round(nextWidth * ratio)) : null;
-            e.chain?.().focus().updateAttributes('image', { width: nextWidth, height: nextHeight }).run();
-            const from = e.view?.state?.selection?.from;
-            const dom = typeof from === 'number' ? e.view?.nodeDOM?.(from) : null;
-            const img = dom instanceof HTMLElement ? (dom.matches('img') ? dom : dom.querySelector('img')) : null;
-            if (img) { img.style.width = `${nextWidth}px`; img.style.height = nextHeight ? `${nextHeight}px` : ''; }
-          }}>Agrandar imagen</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => resizeSelectedImage(editor ?? null, 0.8)}>Achicar imagen</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => resizeSelectedImage(editor ?? null, 1.25)}>Agrandar imagen</button>
           <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().setHorizontalRule().run()}>Separador</button>
           <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleBulletList().run()}>Lista</button>
           <button type="button" className="btn-ghost btn-sm" onClick={() => editor?.chain().focus().toggleOrderedList().run()}>Lista numerada</button>
@@ -1114,7 +1090,13 @@ export default function DocumentTools({
           <p className="mt-3 text-sm text-slate-400">Tu rol permite leer, pero no comentar.</p>
         )}
         <div className="mt-5 space-y-4">
-          {threads.map((thread) => (
+          {threads
+            .map((thread) => ({
+              ...thread,
+              comments: thread.comments.filter((comment) => !comment.deleted),
+            }))
+            .filter((thread) => thread.comments.length > 0)
+            .map((thread) => (
             <article key={thread.id} className="rounded-xl border border-slate-800 p-4">
               {thread.anchor?.quote ? (
                 <button
@@ -1169,12 +1151,9 @@ export default function DocumentTools({
                         </button>
                       </div>
                     ) : (
-                      <p className="mt-1 whitespace-pre-wrap text-sm">
-                        {comment.deleted ? 'Comentario eliminado' : comment.body}
-                      </p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm">{comment.body}</p>
                     )}
-                    {!comment.deleted &&
-                    (comment.author.id === currentUserId ||
+                    {(comment.author.id === currentUserId ||
                       role === 'owner' ||
                       role === 'editor') ? (
                       <div className="mt-1 flex gap-3 text-xs">
@@ -1187,7 +1166,7 @@ export default function DocumentTools({
                         </button>
                         <button
                           type="button"
-                          onClick={() => void deleteComment(comment.id)}
+                          onClick={() => setPendingDeleteComment(comment.id)}
                           className="text-rose-300"
                         >
                           Eliminar
@@ -1221,7 +1200,7 @@ export default function DocumentTools({
               ) : null}
             </article>
           ))}
-          {!loading && threads.length === 0 ? (
+          {!loading && threads.every((thread) => thread.comments.every((comment) => comment.deleted)) ? (
             <p className="text-sm text-slate-400">Todavía no hay comentarios.</p>
           ) : null}
         </div>
@@ -1339,6 +1318,19 @@ export default function DocumentTools({
           const snapshot = pendingRestore;
           setPendingRestore(null);
           if (snapshot) void restore(snapshot);
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(pendingDeleteComment)}
+        destructive
+        title="¿Eliminar este comentario?"
+        message="El comentario se eliminará del hilo. Esta acción no se puede deshacer."
+        confirmLabel="Eliminar comentario"
+        onCancel={() => setPendingDeleteComment(null)}
+        onConfirm={() => {
+          const commentId = pendingDeleteComment;
+          setPendingDeleteComment(null);
+          if (commentId) void deleteComment(commentId);
         }}
       />
     </div>

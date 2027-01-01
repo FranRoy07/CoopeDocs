@@ -1,5 +1,19 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2027-01-01 - Batch 1 de pulido UX + export con tamaños de fuente
+
+### Añadido / Cambiado
+- **Contador de palabras** en la barra de estado de editores cloud e invitado (`EditorWordCount`/`YDocWordCount`, extensión `@tiptap/extension-character-count` en cloud; tooltip con palabras y caracteres).
+- **Placeholder** «Escribe aquí...» en el editor cloud (extensión `@tiptap/extension-placeholder`, igual que invitado).
+- **ConfirmDialog**: en acciones destructivas el foco inicial va a «Cancelar» (evita confirmar con Enter).
+- **DocumentDrawer**: cierre con `Escape`, focus-trap con Tab y restauración del foco al cerrar.
+- **DocPaper**: el badge «Página X de Y» se calcula con el centro del viewport y se actualiza también al hacer scroll.
+- **Colaboración**: `useEditor` se recrea cuando llega `provider` (`deps=[provider, currentUserName]`) para montar `CollaborationCaret` y mostrar cursores remotos.
+- **Comentarios**: «Eliminar» pide confirmación destructiva; los comentarios borrados se ocultan y los hilos sin comentarios visibles colapsan.
+- **Bugs**: `saveLocalCopy` usa `titleValue` para el nombre de la copia; `ToastProvider` limpia timers disparados (`Set`); resize de imágenes unificado en `lib/imageResize.ts` (sin `any` duplicado) usado por ambos editores.
+- **Export con tamaños de fuente**: el servidor de colaboración genera `bodyHtml` desde el Y.Doc (marcas `fontSize` → `<span style="font-size: Npx">`); `sanitize_projection` lo limpia (solo `font-size` válido, enlaces/imágenes seguras, sin scripts/on*); `export.py` usa `bodyHtml` para HTML (inline), PDF (`<font size>` con leading dinámico) y DOCX (`run.font.size`), con fallback al texto plano si no hay HTML.
+- **Tests**: backend `test_export_font_sizes.py` (sanea y conserva tamaños en HTML/PDF/DOCX); colaboración `bodyHtml` con `fontSize`; E2E sigue **43/43**.
+
 ## [Sin publicar] - 2027-01-02 - Descarga directa sin abrir pestañas
 
 ### Corregido

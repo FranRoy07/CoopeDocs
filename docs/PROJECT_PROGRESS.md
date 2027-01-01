@@ -203,7 +203,7 @@ Nombre aplicado: “Modo lectura guiada / paso a paso”.
 
 1. **Dominio propio** más adelante (por ahora se mantiene https://coopedocs.onrender.com gratuito).
 2. **Redis/Upstash** cuando se escale a plan pago con varios workers (throttles/caché compartidos).
-3. **Exportaciones con tamaños de fuente** personalizados (HTML/PDF/DOCX) y cuerpo rico más completo.
+3. **Exportaciones con tamaños de fuente** personalizados (HTML/PDF/DOCX): implementado 2027-01-01 vía `bodyHtml` en la proyección y parser en `export.py`; queda cuerpo rico más completo e imágenes embebidas.
 4. **Staff para `/app/admin`** y QA manual periódica con usuarios reales.
 5. **Commit/push** sin `.env`, DBs, `test-results` ni `mejoras-coope-docs.md`.
 

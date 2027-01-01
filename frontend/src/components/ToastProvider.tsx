@@ -18,10 +18,14 @@ const ToastContext = createContext<ToastContextValue>({ showToast: () => undefin
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
-  const timers = useRef<number[]>([]);
+  const timers = useRef<Set<number>>(new Set());
 
-  useEffect(() => () => {
-    timers.current.forEach((timer) => window.clearTimeout(timer));
+  useEffect(() => {
+    const activeTimers = timers.current;
+    return () => {
+      activeTimers.forEach((timer) => window.clearTimeout(timer));
+      activeTimers.clear();
+    };
   }, []);
 
   const dismiss = useCallback((id: number) => {
@@ -34,8 +38,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const id = nextId.current;
     nextId.current += 1;
     setToasts((current) => [...current.slice(-3), { id, message: trimmed, tone }]);
-    const timer = window.setTimeout(() => dismiss(id), tone === 'error' ? 6500 : 4200);
-    timers.current.push(timer);
+    const timer = window.setTimeout(() => {
+      timers.current.delete(timer);
+      dismiss(id);
+    }, tone === 'error' ? 6500 : 4200);
+    timers.current.add(timer);
   }, [dismiss]);
 
   const value = useMemo(() => ({ showToast }), [showToast]);

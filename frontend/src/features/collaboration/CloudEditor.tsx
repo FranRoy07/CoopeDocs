@@ -1,6 +1,8 @@
+import CharacterCount from '@tiptap/extension-character-count';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import Image from '@tiptap/extension-image';
+import Placeholder from '@tiptap/extension-placeholder';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -28,6 +30,7 @@ import NotificationBell from '../../components/NotificationBell';
 import DocPaper from '../../components/DocPaper';
 import { FontSize } from '../../lib/fontSize';
 import { Pagination } from '../../lib/pagination';
+import { EditorWordCount } from '../../components/EditorWordCount';
 import { ArrowLeft, FocusIcon, HistoryIcon, MenuIcon, ShareIcon } from '../../components/EditorIcons';
 import { BrandMark } from '../../components/Avatar';
 import { readDocumentAccess, rememberDocumentAccess } from '../../lib/offlineCache';
@@ -431,6 +434,10 @@ export default function CloudEditor({
       }),
       FontSize,
       Pagination,
+      Placeholder.configure({
+        placeholder: 'Escribe aquí...',
+      }),
+      CharacterCount,
       Collaboration.configure({
         document: ydoc,
         field: 'body',
@@ -455,7 +462,9 @@ export default function CloudEditor({
         'aria-multiline': 'true',
       },
     },
-  });
+    // Recrear el editor cuando llega el provider para montar CollaborationCaret
+    // (los cursores remotos necesitan la extensión desde el primer render del editor).
+  }, [provider, currentUserName]);
 
   useEffect(() => {
     editor?.setEditable(!readOnly);
@@ -614,7 +623,7 @@ export default function CloudEditor({
         body: JSON.stringify({
           workspace: workspaceId,
           collection: collectionId,
-          title: `${title} (copia)`,
+          title: `${titleValue || 'Documento sin título'} (copia)`,
           item_type: templateKey,
         }),
       });
@@ -772,6 +781,7 @@ export default function CloudEditor({
             <span className="doc-status-dot" aria-hidden="true" />
             {statusLabel}
           </span>
+          <EditorWordCount editor={editor} />
           <NotificationBell
             onNavigate={(url) => {
               if (url && url !== window.location.pathname) window.location.assign(url);

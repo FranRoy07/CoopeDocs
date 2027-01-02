@@ -32,6 +32,7 @@ import { FontSize } from '../../lib/fontSize';
 import { Pagination } from '../../lib/pagination';
 import { SearchHighlight } from '../../lib/searchHighlight';
 import { clampDocZoom, loadDocZoom, saveDocZoom } from '../../lib/docZoom';
+import { useI18n } from '../../lib/i18n';
 import { EditorWordCount } from '../../components/EditorWordCount';
 import SelectionBubbleMenu from '../../components/SelectionBubbleMenu';
 import { ArrowLeft, FocusIcon, HistoryIcon, MenuIcon, ShareIcon } from '../../components/EditorIcons';
@@ -87,6 +88,7 @@ export default function CloudEditor({
 }) {
   const [ydoc] = useState(() => new Y.Doc());
   const { showToast } = useToast();
+  const { t } = useI18n();
   const [status, setStatus] = useState<
     'loading' | 'local' | 'cloud' | 'error' | 'conflict' | 'revoked'
   >('loading');
@@ -736,16 +738,16 @@ export default function CloudEditor({
   const canComment = role === 'owner' || role === 'editor' || role === 'commenter';
   const statusLabel =
     status === 'revoked'
-      ? 'Acceso retirado'
+      ? t('status.revoked')
       : status === 'conflict'
-        ? 'Restauración pendiente'
+        ? t('status.conflictPending')
         : status === 'cloud'
-          ? 'Guardado en la nube'
+          ? t('doc.savedCloud')
           : status === 'local'
-            ? 'Guardado en este dispositivo'
+            ? t('doc.savedDevice')
             : status === 'error'
-              ? 'Error al guardar / conectar'
-              : 'Cargando…';
+              ? t('doc.error')
+              : t('doc.loading');
   const statusTone =
     status === 'cloud'
       ? 'doc-status-ok'
@@ -759,18 +761,18 @@ export default function CloudEditor({
 
   return (
     <main ref={shellRef} id="main-content" tabIndex={-1} className="doc-shell">
-      <a className="skip-link" href="#main-content">Saltar al contenido principal</a>
+      <a className="skip-link" href="#main-content">{t('app.skip')}</a>
       <div ref={headerRef} className="doc-header no-print">
         <header className="doc-topbar">
         <div className="doc-topbar-left">
-          <button type="button" onClick={onClose} className="doc-icon-btn" aria-label="Volver" title="Volver al espacio">
+          <button type="button" onClick={onClose} className="doc-icon-btn" aria-label={t('doc.back')} title={t('doc.back')}>
             <ArrowLeft />
-            <span className="hidden sm:inline">Volver</span>
+            <span className="hidden sm:inline">{t('doc.back')}</span>
           </button>
           <BrandMark size={26} />
           <div className="doc-title-wrap">
             {workspaceName || collectionName ? (
-              <nav aria-label="Ubicación del documento" className="doc-breadcrumb">
+              <nav aria-label={t('doc.breadcrumb')} className="doc-breadcrumb">
                 {workspaceName ? (
                   onNavigateToCollection ? (
                     <button type="button" onClick={() => onNavigateToCollection(workspaceId)}>
@@ -825,8 +827,8 @@ export default function CloudEditor({
                 }
               }}
               className="doc-title-input"
-              placeholder="Documento sin título"
-              title={canEditTitle ? 'Renombrar documento' : 'Título del documento'}
+              placeholder={t('doc.placeholder')}
+              title={canEditTitle ? t('title.rename') : t('title.documentTitle')}
             />
           </div>
         </div>
@@ -864,8 +866,8 @@ export default function CloudEditor({
             type="button"
             className={`doc-icon-btn ${panelTab === 'history' ? 'is-active' : ''}`}
             onClick={() => setPanelTab((current) => (current === 'history' ? null : 'history'))}
-            aria-label="Historial"
-            title="Historial de versiones"
+            aria-label={t('doc.history')}
+            title={t('doc.history')}
             aria-expanded={panelTab === 'history'}
           >
             <HistoryIcon />
@@ -875,8 +877,8 @@ export default function CloudEditor({
             type="button"
             className="doc-icon-btn"
             onClick={() => setFocusMode((v) => !v)}
-            aria-label={focusMode ? 'Salir de enfoque' : 'Modo enfoque'}
-            title={focusMode ? 'Salir de enfoque' : 'Modo enfoque'}
+            aria-label={focusMode ? t('doc.exitFocus') : t('doc.focusMode')}
+            title={focusMode ? t('doc.exitFocus') : t('doc.focusMode')}
           >
             <FocusIcon />
             <span className="hidden xl:inline">{focusMode ? 'Salir de enfoque' : 'Modo enfoque'}</span>
@@ -886,17 +888,17 @@ export default function CloudEditor({
             className="btn-secondary btn-xs"
             onClick={() => setPanelTab((current) => (current === 'share' ? null : 'share'))}
             aria-expanded={panelTab === 'share'}
-            aria-label="Compartir"
+            aria-label={t('doc.share')}
           >
             <ShareIcon size={14} />
-            <span className="hidden sm:inline">Compartir</span>
+            <span className="hidden sm:inline">{t('doc.share')}</span>
           </button>
           <button
             type="button"
             className="doc-icon-btn lg:hidden"
             onClick={() => setPanelTab((current) => (current ? null : 'edit'))}
-            aria-label="Panel del documento"
-            title="Panel del documento"
+            aria-label={t('doc.documentPanel')}
+            title={t('doc.documentPanel')}
             aria-expanded={Boolean(panelTab)}
           >
             <MenuIcon />

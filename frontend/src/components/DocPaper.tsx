@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import type { EditorView } from '@tiptap/pm/view';
 import { DOC_PAGE_GAP, DOC_PAGE_HEIGHT, paginationPluginKey, type PageGap } from '../lib/pagination';
+import { useI18n } from '../lib/i18n';
 
 export const DOC_PAGE_HEIGHT_PX = DOC_PAGE_HEIGHT;
 
@@ -107,6 +108,7 @@ export default function DocPaper({
   className?: string;
   zoom?: number;
 }) {
+  const { t } = useI18n();
   const paperRef = useRef<HTMLDivElement | null>(null);
   const [pages, setPages] = useState(1);
   const [currentPage, setCurrentPage] = useState(1);
@@ -343,8 +345,8 @@ export default function DocPaper({
       }
     >
       <div className="doc-paper-content relative">{children}</div>
-      <div className="doc-page-badge no-print" title="Página actual">
-        Página {Math.min(currentPage, pages)} de {pages}
+      <div className="doc-page-badge no-print" title={t('doc.pageTitle')}>
+        {t('doc.pageOf', { current: Math.min(currentPage, pages), total: pages })}
       </div>
     </div>
   );

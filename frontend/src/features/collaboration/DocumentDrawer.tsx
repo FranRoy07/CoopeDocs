@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import DocumentTools, { type DocumentToolsTab } from './DocumentTools';
+import { useI18n } from '../../lib/i18n';
 import {
   ActivityIcon,
   CloseIcon,
@@ -79,6 +80,7 @@ export default function DocumentDrawer({
   zoom?: number;
   onZoomChange?: (next: number) => void;
 }) {
+  const { t } = useI18n();
   const activeItem = RAIL_ITEMS.find((item) => item.id === activeTab) ?? null;
   const drawerRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -141,19 +143,20 @@ export default function DocumentDrawer({
   if (hidden) return null;
   const renderTabButton = (item: RailItem, variant: 'rail' | 'sheet') => {
     const active = activeTab === item.id;
+    const label = t(`drawer.${item.id}`);
     return (
       <button
         key={item.id}
         type="button"
         role="tab"
         aria-selected={active}
-        aria-label={item.label}
-        title={item.label}
+        aria-label={label}
+        title={label}
         className={variant === 'rail' ? `doc-rail-btn ${active ? 'is-active' : ''}` : `doc-sheet-tab ${active ? 'is-active' : ''}`}
         onClick={() => onSelect(item.id)}
       >
         {item.icon}
-        <span>{item.label}</span>
+        <span>{label}</span>
       </button>
     );
   };
@@ -162,7 +165,7 @@ export default function DocumentDrawer({
     <>
       <nav
         className={`doc-rail no-print ${activeTab ? 'is-open' : ''}`}
-        aria-label="Herramientas del documento"
+        aria-label={t('drawer.tools')}
         role="tablist"
       >
         {RAIL_ITEMS.map((item) => renderTabButton(item, 'rail'))}
@@ -179,24 +182,24 @@ export default function DocumentDrawer({
             tabIndex={-1}
             className="doc-drawer no-print"
             role="region"
-            aria-label={`Panel: ${activeItem.label}`}
+            aria-label={`Panel: ${t(`drawer.${activeItem.id}`)}`}
           >
             <header className="doc-drawer-head">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="doc-drawer-icon" aria-hidden="true">{activeItem.icon}</span>
-                <p className="truncate text-sm font-semibold">{activeItem.label}</p>
+                <p className="truncate text-sm font-semibold">{t(`drawer.${activeItem.id}`)}</p>
               </div>
               <button
                 type="button"
                 className="doc-icon-btn"
-                aria-label="Cerrar panel"
-                title="Cerrar panel"
+                aria-label={t('drawer.close')}
+                title={t('drawer.close')}
                 onClick={() => onSelect(null)}
               >
                 <CloseIcon />
               </button>
             </header>
-            <div className="doc-drawer-tabs no-print" role="tablist" aria-label="Secciones del panel">
+            <div className="doc-drawer-tabs no-print" role="tablist" aria-label={t('drawer.sections')}>
               {RAIL_ITEMS.map((item) => renderTabButton(item, 'sheet'))}
             </div>
             <div className="doc-drawer-body">

@@ -2,13 +2,11 @@ import { useEffect, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import type * as Y from 'yjs';
 import { extractXmlText } from '../lib/importGuestDocuments';
-
-function formatWords(count: number): string {
-  return `${count.toLocaleString('es')} ${count === 1 ? 'palabra' : 'palabras'}`;
-}
+import { useI18n } from '../lib/i18n';
 
 /** Contador de palabras/caracteres para editores con extensión CharacterCount. */
 export function EditorWordCount({ editor }: { editor: Editor | null }) {
+  const { t } = useI18n();
   const [stats, setStats] = useState({ words: 0, characters: 0 });
 
   useEffect(() => {
@@ -34,15 +32,19 @@ export function EditorWordCount({ editor }: { editor: Editor | null }) {
   return (
     <span
       className="doc-word-count"
-      title={`${stats.words.toLocaleString('es')} palabras · ${stats.characters.toLocaleString('es')} caracteres`}
+      title={t('doc.wordsTitle', {
+        words: stats.words.toLocaleString('es'),
+        characters: stats.characters.toLocaleString('es'),
+      })}
     >
-      {formatWords(stats.words)}
+      {t('doc.wordsLabel', { count: stats.words.toLocaleString('es') })}
     </span>
   );
 }
 
 /** Contador desde el Y.Doc (editor invitado, donde la barra vive fuera del editor). */
 export function YDocWordCount({ ydoc }: { ydoc: Y.Doc }) {
+  const { t } = useI18n();
   const [text, setText] = useState('');
 
   useEffect(() => {
@@ -59,9 +61,12 @@ export function YDocWordCount({ ydoc }: { ydoc: Y.Doc }) {
   return (
     <span
       className="doc-word-count"
-      title={`${words.toLocaleString('es')} palabras · ${text.length.toLocaleString('es')} caracteres`}
+      title={t('doc.wordsTitle', {
+        words: words.toLocaleString('es'),
+        characters: text.length.toLocaleString('es'),
+      })}
     >
-      {formatWords(words)}
+      {t('doc.wordsLabel', { count: words.toLocaleString('es') })}
     </span>
   );
 }

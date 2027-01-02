@@ -9,6 +9,7 @@ import { compressImageFile } from '../../lib/image';
 import { resizeSelectedImage } from '../../lib/imageResize';
 import { setSearchHighlights } from '../../lib/searchHighlight';
 import ZoomControl from '../../components/ZoomControl';
+import { useI18n } from '../../lib/i18n';
 import { trackEvent } from '../../lib/analytics';
 
 interface CommentEntry {
@@ -216,6 +217,7 @@ export default function DocumentTools({
   const [findIndex, setFindIndex] = useState(-1);
   const [toc, setToc] = useState<Array<{ level: number; text: string; pos: number }>>([]);
   const { showToast } = useToast();
+  const { t } = useI18n();
   const canComment = role === 'owner' || role === 'editor' || role === 'commenter';
 
   const setStatusMessage = useCallback((text: string, tone: 'success' | 'error' | 'info' = 'info') => {
@@ -796,15 +798,15 @@ export default function DocumentTools({
       ) : null}
 
       <section className={tab === 'export' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
-        <h2 className="text-lg font-semibold">Archivo</h2>
-        <p className="mt-1 text-sm text-slate-400">Descarga y comparte el documento.</p>
+        <h2 className="text-lg font-semibold">{t('tools.fileTitle')}</h2>
+        <p className="mt-1 text-sm text-slate-400">{t('tools.fileLead')}</p>
 
         <div className="mt-4">
           <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-            <h3 className="text-sm font-semibold">Descargar / exportar</h3>
+            <h3 className="text-sm font-semibold">{t('tools.exportTitle')}</h3>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <select
-                aria-label="Formato de exportación"
+                aria-label={t('tools.exportFormat')}
                 value={exportFormat}
                 onChange={(event) => setExportFormat(event.target.value as 'md' | 'html' | 'txt' | 'json' | 'docx' | 'pdf' | 'csv')}
                 className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
@@ -817,8 +819,8 @@ export default function DocumentTools({
                 <option value="pdf">PDF (.pdf)</option>
                 <option value="csv">Hoja de cálculo (.csv)</option>
               </select>
-              <button type="button" onClick={exportDocument} className="btn-primary btn-sm">Descargar</button>
-              <button type="button" onClick={() => void copyDocumentLink()} className="btn-ghost btn-sm">Copiar enlace (con acceso)</button>
+              <button type="button" onClick={exportDocument} className="btn-primary btn-sm">{t('tools.download')}</button>
+              <button type="button" onClick={() => void copyDocumentLink()} className="btn-ghost btn-sm">{t('tools.copyLink')}</button>
             </div>
             <p className="mt-3 text-xs text-slate-400">
               {exportFormat === 'txt' ? 'Texto plano no conserva formato.' : ''}
@@ -862,8 +864,8 @@ export default function DocumentTools({
       </section>
 
       <section className={tab === 'edit' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
-        <h2 className="text-lg font-semibold">Editar</h2>
-        <p className="mt-1 text-sm text-slate-400">Acciones rápidas de edición. También puedes usar atajos de teclado.</p>
+        <h2 className="text-lg font-semibold">{t('tools.editTitle')}</h2>
+        <p className="mt-1 text-sm text-slate-400">{t('tools.editLead')}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="button"
@@ -900,9 +902,9 @@ export default function DocumentTools({
         </div>
         <div className="mt-4 grid gap-2 rounded-xl border border-slate-800 bg-slate-950/40 p-3 sm:grid-cols-2">
           <label className="text-xs text-slate-400">
-            Buscar en el documento
+            {t('tools.searchInDoc')}
             <input
-              aria-label="Buscar en el documento"
+              aria-label={t('tools.searchInDoc')}
               value={findQuery}
               onChange={(event) => setFindQuery(event.target.value)}
               onKeyDown={(event) => {
@@ -912,24 +914,24 @@ export default function DocumentTools({
                 }
               }}
               className="input-base mt-1 py-2 text-sm"
-              placeholder="Texto a buscar"
+              placeholder={t('tools.searchPlaceholder')}
             />
           </label>
           <label className="text-xs text-slate-400">
-            Reemplazar por
+            {t('tools.replaceWith')}
             <input
-              aria-label="Reemplazar por"
+              aria-label={t('tools.replaceWith')}
               value={replaceQuery}
               onChange={(event) => setReplaceQuery(event.target.value)}
               className="input-base mt-1 py-2 text-sm"
-              placeholder="Nuevo texto"
+              placeholder={t('tools.replacePlaceholder')}
             />
           </label>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <button type="button" className="btn-secondary btn-sm" onClick={() => findInDocument(-1)}>Anterior</button>
-            <button type="button" className="btn-secondary btn-sm" onClick={() => findInDocument(1)}>Siguiente</button>
-            <button type="button" className="btn-ghost btn-sm" onClick={replaceCurrentInDocument}>Reemplazar</button>
-            <button type="button" className="btn-ghost btn-sm" onClick={replaceAllInDocument}>Reemplazar todo</button>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => findInDocument(-1)}>{t('tools.previous')}</button>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => findInDocument(1)}>{t('tools.next')}</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={replaceCurrentInDocument}>{t('tools.replace')}</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={replaceAllInDocument}>{t('tools.replaceAll')}</button>
           </div>
         </div>
         {findMessage ? <p role="status" className="mt-2 text-xs text-slate-300">{findMessage}</p> : null}
@@ -937,10 +939,10 @@ export default function DocumentTools({
       </section>
 
       <section className={tab === 'view' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
-        <h2 className="text-lg font-semibold">Ver</h2>
-        <p className="mt-1 text-sm text-slate-400">Zoom del documento, tabla de contenidos y tamaño de texto de la interfaz. El tema completo se cambia desde el botón “Tema”.</p>
+        <h2 className="text-lg font-semibold">{t('tools.viewTitle')}</h2>
+        <p className="mt-1 text-sm text-slate-400">{t('tools.viewLead')}</p>
         <div className="mt-4">
-          <h3 className="text-sm font-semibold">Zoom del documento</h3>
+          <h3 className="text-sm font-semibold">{t('tools.zoomTitle')}</h3>
           {zoom !== undefined && onZoomChange ? (
             <div className="mt-2">
               <ZoomControl zoom={zoom} onChange={onZoomChange} />
@@ -950,9 +952,9 @@ export default function DocumentTools({
           )}
         </div>
         <div className="mt-5">
-          <h3 className="text-sm font-semibold">Tabla de contenidos</h3>
+          <h3 className="text-sm font-semibold">{t('tools.tocTitle')}</h3>
           {toc.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-400">Sin títulos. Usa “Título 1/2/3” en la barra para crear secciones.</p>
+            <p className="mt-2 text-sm text-slate-400">{t('tools.tocEmpty')}</p>
           ) : (
             <ul className="mt-2 space-y-1">
               {toc.map((item) => (
@@ -973,7 +975,7 @@ export default function DocumentTools({
           )}
         </div>
         <div className="mt-5">
-          <h3 className="text-sm font-semibold">Tamaño de texto de la interfaz</h3>
+          <h3 className="text-sm font-semibold">{t('tools.textSizeTitle')}</h3>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '15px'; }}>Texto pequeño</button>
             <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '16px'; }}>Texto medio</button>
@@ -984,8 +986,8 @@ export default function DocumentTools({
       </section>
 
       <section className={tab === 'insert' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
-        <h2 className="text-lg font-semibold">Insertar</h2>
-        <p className="mt-1 text-sm text-slate-400">Agrega elementos al documento.</p>
+        <h2 className="text-lg font-semibold">{t('tools.insertTitle')}</h2>
+        <p className="mt-1 text-sm text-slate-400">{t('tools.insertLead')}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="btn-secondary btn-sm" onClick={() => void insertImageFile()}>Subir imagen</button>
           <button type="button" className="btn-ghost btn-sm" onClick={() => resizeSelectedImage(editor ?? null, 0.8)}>Achicar imagen</button>
@@ -999,7 +1001,7 @@ export default function DocumentTools({
       </section>
 
       <section className={tab === 'share' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
-        <h2 className="text-lg font-semibold">Compartir / Colaborar</h2>
+        <h2 className="text-lg font-semibold">{t('tools.shareTitle')}</h2>
         <p className="mt-1 text-sm text-slate-400">Comparte el acceso desde el espacio de trabajo. Los permisos se respetan por rol.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4 sm:col-span-2">
@@ -1109,7 +1111,7 @@ export default function DocumentTools({
       </section>
 
       <section className={tab === 'relations' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
-        <h2 className="text-lg font-semibold">Mapa de relaciones</h2>
+        <h2 className="text-lg font-semibold">{t('tools.relationsTitle')}</h2>
         <p className="mt-1 text-sm text-slate-400">Conexiones entre fichas/documentos. Se muestran solo relaciones permitidas.</p>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
@@ -1153,7 +1155,7 @@ export default function DocumentTools({
       </section>
 
       <section className={tab === 'activity' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
-        <h2 className="text-lg font-semibold">Actividad reciente</h2>
+        <h2 className="text-lg font-semibold">{t('tools.activityTitle')}</h2>
         <p className="mt-1 text-sm text-slate-400">Movimientos recientes del espacio (permisos aplicados).</p>
         <div className="mt-4 space-y-2">
           {activity.length ? activity.slice(0, 12).map((item) => (
@@ -1167,7 +1169,7 @@ export default function DocumentTools({
       </section>
 
       <section className={tab === 'help' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
-        <h2 className="text-lg font-semibold">Ayuda</h2>
+        <h2 className="text-lg font-semibold">{t('tools.helpTitle')}</h2>
         <ul className="mt-3 space-y-2 text-sm text-slate-300">
           <li><strong>Ctrl+K</strong>: abrir la paleta de comandos y atajos.</li>
           <li><strong>Ctrl+Z / Ctrl+Y</strong>: deshacer / rehacer.</li>
@@ -1181,7 +1183,7 @@ export default function DocumentTools({
       </section>
 
             <section className={tab === 'settings' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
-        <h2 className="text-lg font-semibold">Ajustes</h2>
+        <h2 className="text-lg font-semibold">{t('tools.settingsTitle')}</h2>
         <p className="mt-1 text-sm text-slate-400">Personaliza el aspecto. Los cambios se guardan en este navegador.</p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <ThemePicker />
@@ -1206,7 +1208,7 @@ export default function DocumentTools({
       {showComments ? (
       <>
       <section className={(tab === 'comments' || layout === 'comments') ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
-        <h2 className="text-lg font-semibold">Comentarios</h2>
+        <h2 className="text-lg font-semibold">{t('tools.commentsTitle')}</h2>
         {canComment ? (
           <div className="mt-4 space-y-2">
             {commentAnchor ? (
@@ -1364,7 +1366,7 @@ export default function DocumentTools({
       <section className={(tab === 'history' || layout === 'comments') ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">Historial</h2>
+            <h2 className="text-lg font-semibold">{t('tools.historyTitle')}</h2>
             <p className="mt-1 text-xs text-[var(--app-muted)]">Versiones guardadas automáticamente y manualmente.</p>
           </div>
           {role === 'owner' || role === 'editor' ? (

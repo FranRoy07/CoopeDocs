@@ -1,5 +1,16 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2027-01-04 - Inglés (ES/EN) y selector de idioma reactivado
+
+### Añadido / Cambiado
+- **Selector de idioma reactivado** (`LanguagePicker` en `AppShell` y editor invitado) con **Español/English** (PT queda en el diccionario, oculto hasta completarse). `detectLanguage()` vuelve a leer `coopedocs.language` (default español); cambio de idioma reactivo vía `useSyncExternalStore`.
+- **Diccionarios extra ES/EN** (`frontend/src/lib/i18nExtra.ts`, ~170 claves): barra del editor (`EditorToolbar` completa), estado/guardado y botones del editor cloud, contador de palabras, badge de páginas (`DocPaper`), pestañas del drawer, títulos/controles de Archivo/Editar/Ver/Insertar/Comentarios/Historial/Ayuda, encabezados y controles principales del dashboard (inicio, documentos, orden/paginación/lote, búsqueda avanzada) y textos de `TemplateGallery`. El resto de textos secundarios (secciones profundas del dashboard/panel, catálogo de plantillas y mensajes del backend) permanecen en español por ahora.
+- **Tests:** vitest `i18n.test.ts` (paridad de claves extra ES/EN y traducción); E2E `i18n.spec.ts` (cambio a EN, persistencia tras recarga, login en inglés, editor invitado en inglés y vuelta a ES).
+
+### Validación
+- Frontend: typecheck/lint/**19 tests**/build OK.
+- E2E: **49/49** (incluye `i18n.spec.ts`).
+
 ## [Sin publicar] - 2027-01-04 - Exportaciones con imágenes embebidas
 
 ### Añadido / Cambiado

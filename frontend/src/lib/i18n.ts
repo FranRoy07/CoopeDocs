@@ -1,11 +1,12 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { extraEn, extraEs } from './i18nExtra';
 
 export type Language = 'es' | 'en' | 'pt';
 
 const STORAGE_KEY = 'coopedocs.language';
 const LANGUAGE_EVENT = 'coopedocs:language';
 
-type Dictionary = Record<string, string>;
+export type Dictionary = Record<string, string>;
 
 const es: Dictionary = {
   'app.name': 'Coope Docs',
@@ -511,14 +512,17 @@ const pt: Dictionary = {
   'profile.exportFailed': 'Não foi possível exportar seus dados.',
 };
 
-const dictionaries: Record<Language, Dictionary> = { es, en, pt };
+const dictionaries: Record<Language, Dictionary> = {
+  es: { ...es, ...extraEs },
+  en: { ...en, ...extraEn },
+  pt,
+};
 
 function detectLanguage(): Language {
-  // Selector de idioma retirado temporalmente: i18n ES/EN/PT está incompleto
-  // (solo cubre parte de la interfaz), así que se muestra siempre en español.
-  // Se conserva la infraestructura para cuando la traducción sea completa.
+  // Selector reactivado con Español/English (PT queda en diccionario, oculto hasta completarse).
   try {
-    window.localStorage.removeItem(STORAGE_KEY);
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    if (stored === 'es' || stored === 'en') return stored;
   } catch {
     // localStorage puede no estar disponible.
   }

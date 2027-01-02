@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { BrandMark } from './Avatar';
 import ThemePicker from '../features/theme/ThemePicker';
+import LanguagePicker from './LanguagePicker';
 import { useI18n } from '../lib/i18n';
 
 interface AppShellProps {
@@ -49,6 +50,7 @@ export default function AppShell({
               </span>
             ) : null}
             {actions}
+            <LanguagePicker />
             <ThemePicker />
           </div>
         </header>

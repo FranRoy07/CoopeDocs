@@ -147,7 +147,7 @@ npx playwright test --reporter=list
 - Enlaces públicos con vencimiento configurable, contraseña opcional y comentarios públicos; enlaces públicos de colecciones (`/c/:token/`).
 - Invitaciones por enlace, gestión de miembros, mover documentos entre colecciones, eliminar colecciones vacías y exportar/eliminar cuenta desde el perfil.
 - Notificaciones in-app (campana), comentarios anclados a selección y menciones `@correo`, presencia colaborativa con avatares.
-- Analítica de embudo anónima (eventos + resumen en panel admin), PWA con `share_target` POST (archivos compartidos en Android) y `file_handlers` (`/open-file`), i18n base conservado pero **selector de idioma retirado temporalmente** (la interfaz se muestra siempre en español hasta completar la traducción) y pruebas axe.
+- Analítica de embudo anónima (eventos + resumen en panel admin), PWA con `share_target` POST (archivos compartidos en Android) y `file_handlers` (`/open-file`), i18n ES/EN con **selector de idioma reactivado** (español por defecto; superficies principales y controles del editor/dashboard traducidos; textos secundarios y catálogo de plantillas aún en español) y pruebas axe.
 - PWA instalable con apertura directa de archivos: code-splitting por ruta (bundle inicial ~319 kB), parseo local de DOCX con `mammoth` para invitados y cuentas, service worker custom (`src/sw.ts`, Workbox `injectManifest`). En Android se puede **Compartir → Coope Docs** un archivo; en iOS no existe share target de archivos y se mantiene la importación manual.
 - Auditoría completa del proyecto: `docs/AUDIT_2026-12-29.md`.
 

@@ -1598,39 +1598,39 @@ export default function WorkspaceDashboard({
 
             <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#b7cbbd]">Inicio</p>
-              <h2 className="mt-2 text-2xl font-semibold sm:text-3xl">¿Qué quieres crear hoy?</h2>
-              <p className="mt-2 text-sm text-slate-400">Elige una plantilla y empieza a trabajar en tu espacio.</p>
+              <h2 className="mt-2 text-2xl font-semibold sm:text-3xl">{t('dashboard.whatCreate')}</h2>
+              <p className="mt-2 text-sm text-slate-400">{t('dashboard.whatCreateLead')}</p>
               <div className="mt-4 grid max-w-3xl gap-3 sm:grid-cols-2">
                 <label className="block text-sm text-slate-300">
-                  <span className="mb-1 block">Espacio</span>
-                  <select aria-label="Espacio" value={workspaceId} onChange={(event) => handleWorkspaceChange(event.target.value)} className="input-base py-2.5 text-sm">
+                  <span className="mb-1 block">{t('dashboard.space')}</span>
+                  <select aria-label={t('dashboard.space')} value={workspaceId} onChange={(event) => handleWorkspaceChange(event.target.value)} className="input-base py-2.5 text-sm">
                     <option value="">Selecciona un espacio</option>
                     {workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                   </select>
                 </label>
                 <label className="block text-sm text-slate-300">
-                  <span className="mb-1 block">Colección</span>
-                  <select aria-label="Colección" value={collectionId} onChange={(event) => setCollectionId(event.target.value)} className="input-base py-2.5 text-sm">
+                  <span className="mb-1 block">{t('dashboard.collection')}</span>
+                  <select aria-label={t('dashboard.collection')} value={collectionId} onChange={(event) => setCollectionId(event.target.value)} className="input-base py-2.5 text-sm">
                     {collections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                   </select>
                 </label>
               </div>
               <div className="mt-3 grid max-w-3xl gap-2 sm:grid-cols-[1fr_auto_auto]">
                 <input
-                  aria-label="Título del nuevo documento"
+                  aria-label={t('dashboard.newDocTitle')}
                   value={newDocument}
                   onChange={(event) => setNewDocument(event.target.value)}
-                  placeholder="Título del documento"
+                  placeholder={t('dashboard.newDocTitle')}
                   className="input-base py-2.5 text-sm"
                 />
-                <button type="button" disabled={!newDocument.trim() || !collectionId} onClick={() => void createDocument()} className="btn-primary btn-sm disabled:opacity-45">Nuevo documento</button>
-                <button type="button" onClick={() => navigate('/app/colecciones')} className="btn-secondary btn-sm">Editar colecciones</button>
+                <button type="button" disabled={!newDocument.trim() || !collectionId} onClick={() => void createDocument()} className="btn-primary btn-sm disabled:opacity-45">{t('dashboard.newDoc')}</button>
+                <button type="button" onClick={() => navigate('/app/colecciones')} className="btn-secondary btn-sm">{t('dashboard.editCollections')}</button>
               </div>
             </section>
 
             <section aria-labelledby="home-templates-title" className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
-              <h2 id="home-templates-title" className="text-lg font-semibold">Plantillas</h2>
-              <p className="mt-1 text-sm text-slate-400">La plantilla abre con su estructura lista para completar.</p>
+              <h2 id="home-templates-title" className="text-lg font-semibold">{t('dashboard.templates')}</h2>
+              <p className="mt-1 text-sm text-slate-400">{t('dashboard.templatesLead')}</p>
               <div className="mt-4">
                 <TemplateGallery onSelect={(key) => void createTemplateDocument(key)} />
               </div>
@@ -1639,10 +1639,10 @@ export default function WorkspaceDashboard({
             <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-semibold">Documentos recientes</h2>
+                  <h2 className="text-lg font-semibold">{t('dashboard.recentDocs')}</h2>
                   <p className="mt-1 text-sm text-slate-400">Los últimos documentos que abriste en este dispositivo.</p>
                 </div>
-                <button type="button" onClick={() => navigate('/app/documentos')} className="btn-secondary btn-sm">Ver todos los documentos</button>
+                <button type="button" onClick={() => navigate('/app/documentos')} className="btn-secondary btn-sm">{t('dashboard.viewAllDocs')}</button>
               </div>
               <ul className="mt-4 divide-y divide-slate-800">
                 {recentDocuments.map((document) => (
@@ -1681,30 +1681,30 @@ export default function WorkspaceDashboard({
             <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-sm text-slate-400">Documentos</p>
-                  <h2 className="mt-1 text-2xl font-semibold">{workspace?.name ?? 'Tus documentos'}</h2>
-                  <p className="mt-1 text-sm text-slate-400">Crea, abre y organiza los documentos del espacio seleccionado.</p>
+                  <p className="text-sm text-slate-400">{t('dashboard.documentsTitle')}</p>
+                  <h2 className="mt-1 text-2xl font-semibold">{workspace?.name ?? t('dashboard.documentsTitle')}</h2>
+                  <p className="mt-1 text-sm text-slate-400">{t('dashboard.documentsLead')}</p>
                 </div>
                 {workspace ? <span className="rounded-full border border-slate-700 px-2 py-0.5 text-xs text-slate-400">Rol: {roleLabel(workspace.role)}</span> : null}
               </div>
               <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
                 <input
-                  aria-label="Título del nuevo documento"
+                  aria-label={t('dashboard.newDocTitle')}
                   value={newDocument}
                   onChange={(event) => setNewDocument(event.target.value)}
-                  placeholder="Título"
+                  placeholder={t('dashboard.newDocTitle')}
                   className="input-base py-2 text-sm"
                 />
-                <select aria-label="Colección" value={collectionId} onChange={(event) => setCollectionId(event.target.value)} className="input-base py-2 text-sm">
+                <select aria-label={t('dashboard.collection')} value={collectionId} onChange={(event) => setCollectionId(event.target.value)} className="input-base py-2 text-sm">
                   {collections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
-                <button type="button" disabled={!newDocument.trim() || !collectionId} onClick={() => void createDocument()} className="btn-primary btn-sm disabled:opacity-45">Nuevo documento</button>
-                <button type="button" disabled={!workspaceId} onClick={() => navigate('/app/colecciones')} className="btn-secondary btn-sm disabled:opacity-40">Editar colecciones</button>
+                <button type="button" disabled={!newDocument.trim() || !collectionId} onClick={() => void createDocument()} className="btn-primary btn-sm disabled:opacity-45">{t('dashboard.newDoc')}</button>
+                <button type="button" disabled={!workspaceId} onClick={() => navigate('/app/colecciones')} className="btn-secondary btn-sm disabled:opacity-40">{t('dashboard.editCollections')}</button>
               </div>
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <label className="block text-sm text-slate-300">
                   <span className="sr-only">Espacio</span>
-                  <select aria-label="Espacio" value={workspaceId} onChange={(event) => handleWorkspaceChange(event.target.value)} className="input-base py-2 text-sm">
+                  <select aria-label={t('dashboard.space')} value={workspaceId} onChange={(event) => handleWorkspaceChange(event.target.value)} className="input-base py-2 text-sm">
                     {workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                   </select>
                 </label>
@@ -1714,21 +1714,21 @@ export default function WorkspaceDashboard({
                   aria-pressed={favoritesOnly}
                   onClick={() => setFavoritesOnly((value) => !value)}
                 >
-                  ★ Solo favoritos ({favoriteDocIds.length})
+                  ★ {t('dashboard.onlyFavorites')} ({favoriteDocIds.length})
                 </button>
                 <label className="inline-flex items-center gap-1 text-sm text-slate-300">
                   <input
                     type="checkbox"
                     checked={allVisibleSelected}
                     onChange={toggleSelectAllVisible}
-                    aria-label="Seleccionar documentos visibles"
+                    aria-label={t('dashboard.selectVisible')}
                   />
-                  <span>Visibles</span>
+                  <span>{t('dashboard.visible')}</span>
                 </label>
                 <label className="inline-flex items-center gap-2 text-sm text-slate-300">
-                  <span className="sr-only">Ordenar documentos</span>
+                  <span className="sr-only">{t('dashboard.sortBy')}</span>
                   <select
-                    aria-label="Ordenar documentos"
+                    aria-label={t('dashboard.sortBy')}
                     value={docOrdering}
                     onChange={(event) => {
                       setDocOrdering(event.target.value);
@@ -1736,15 +1736,15 @@ export default function WorkspaceDashboard({
                     }}
                     className="input-base py-2 text-sm"
                   >
-                    <option value="-updated_at">Recientes primero</option>
-                    <option value="updated_at">Menos recientes</option>
-                    <option value="title">Título A-Z</option>
-                    <option value="-title">Título Z-A</option>
-                    <option value="-created_at">Creados recientemente</option>
+                    <option value="-updated_at">{t('dashboard.recentFirst')}</option>
+                    <option value="updated_at">{t('dashboard.oldestFirst')}</option>
+                    <option value="title">{t('dashboard.titleAZ')}</option>
+                    <option value="-title">{t('dashboard.titleZA')}</option>
+                    <option value="-created_at">{t('dashboard.newestCreated')}</option>
                   </select>
                 </label>
                 <label className="btn-secondary btn-sm cursor-pointer">
-                  {importingFile ? 'Importando…' : 'Importar archivo'}
+                  {importingFile ? t('dashboard.importing') : t('dashboard.importFile')}
                   <input
                     type="file"
                     accept=".md,.markdown,.txt,.html,.htm,.docx"
@@ -1757,19 +1757,19 @@ export default function WorkspaceDashboard({
                     }}
                   />
                 </label>
-                <span className="text-xs text-slate-400">MD, TXT, HTML o DOCX (máx. 2 MB)</span>
+                <span className="text-xs text-slate-400">{t('dashboard.importHint')}</span>
               </div>
               {selectedDocIds.length > 0 ? (
                 <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/50 p-3 text-sm">
-                  <span>{selectedDocIds.length} seleccionado(s)</span>
-                  <button type="button" onClick={() => setSelectedDocIds([])} className="btn-ghost btn-xs">Limpiar</button>
+                  <span>{t('dashboard.selectedCount', { count: selectedDocIds.length })}</span>
+                  <button type="button" onClick={() => setSelectedDocIds([])} className="btn-ghost btn-xs">{t('dashboard.clearSelection')}</button>
                   <select
-                    aria-label="Mover seleccionados a colección"
+                    aria-label={t('dashboard.moveSelectedTo')}
                     value={bulkMoveCollection}
                     onChange={(event) => setBulkMoveCollection(event.target.value)}
                     className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-300"
                   >
-                    <option value="">Mover a…</option>
+                    <option value="">{t('dashboard.moveTo')}</option>
                     {collections.map((item) => (
                       <option key={item.id} value={item.id}>{item.name}</option>
                     ))}
@@ -1780,10 +1780,10 @@ export default function WorkspaceDashboard({
                     onClick={() => void moveSelectedDocuments()}
                     className="btn-secondary btn-xs disabled:opacity-45"
                   >
-                    {bulkWorking ? 'Moviendo…' : 'Mover'}
+                    {bulkWorking ? t('dashboard.moving') : t('dashboard.move')}
                   </button>
                   <button type="button" onClick={requestDeleteSelectedDocuments} className="text-xs text-rose-300">
-                    Eliminar seleccionados
+                    {t('dashboard.deleteSelected')}
                   </button>
                 </div>
               ) : null}
@@ -1836,7 +1836,7 @@ export default function WorkspaceDashboard({
                   </li>
                 ))}
                 {filteredDocuments.length === 0 ? (
-                  <li className="py-3 text-sm text-slate-400">{favoritesOnly ? 'No tienes documentos marcados como favoritos.' : 'No hay documentos todavía.'}</li>
+                  <li className="py-3 text-sm text-slate-400">{favoritesOnly ? t('dashboard.noFavorites') : t('dashboard.noDocs')}</li>
                 ) : null}
               </ul>
               {docNextPage ? (
@@ -1847,7 +1847,7 @@ export default function WorkspaceDashboard({
                     disabled={loadingMoreDocs}
                     className="btn-secondary btn-sm disabled:opacity-45"
                   >
-                    {loadingMoreDocs ? 'Cargando…' : 'Cargar más documentos'}
+                    {loadingMoreDocs ? t('dashboard.loadingMore') : t('dashboard.loadMore')}
                   </button>
                 </div>
               ) : null}
@@ -1856,8 +1856,8 @@ export default function WorkspaceDashboard({
             <section className="rounded-3xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-semibold">Búsqueda avanzada</h2>
-                  <p className="mt-1 text-sm text-slate-400">Encuentra por título, contenido, autor o fecha.</p>
+                  <h2 className="font-semibold">{t('dashboard.searchAdvanced')}</h2>
+                  <p className="mt-1 text-sm text-slate-400">{t('dashboard.searchLead')}</p>
                 </div>
                 {hasSearched ? <span className="text-xs text-slate-400">{searchTotal} resultado(s)</span> : null}
               </div>

@@ -46,6 +46,7 @@ import { YDocWordCount } from '../../components/EditorWordCount';
 import SelectionBubbleMenu from '../../components/SelectionBubbleMenu';
 import ZoomControl from '../../components/ZoomControl';
 import ShortcutsDialog from '../../components/ShortcutsDialog';
+import LanguagePicker from '../../components/LanguagePicker';
 import { clampDocZoom, loadDocZoom, saveDocZoom } from '../../lib/docZoom';
 import { extractXmlText } from '../../lib/importGuestDocuments';
 import { useI18n } from '../../lib/i18n';
@@ -571,7 +572,7 @@ export default function GuestEditor({
                 value={title}
                 onChange={(event) => handleTitleChange(event.target.value)}
                 className="doc-title-input"
-                placeholder="Documento sin título"
+                placeholder={t('guest.titlePlaceholder')}
               />
             </div>
           </div>
@@ -584,17 +585,18 @@ export default function GuestEditor({
             </span>
             <span className="hidden 2xl:inline-flex"><span className="doc-badge">{t('guest.mode')}</span></span>
             <YDocWordCount ydoc={ydoc} />
+            <LanguagePicker />
             <ThemePicker />
           <button
             type="button"
             className={`doc-icon-btn ${historyOpen ? 'is-active' : ''}`}
             onClick={toggleHistory}
-            aria-label="Historial"
-            title="Historial de versiones"
+            aria-label={t('guest.history')}
+            title={t('guest.history')}
             aria-expanded={historyOpen}
           >
             <HistoryIcon />
-            <span className="hidden sm:inline">Historial</span>
+            <span className="hidden sm:inline">{t('guest.history')}</span>
           </button>
           <div className="relative" ref={exportMenuRef}>
             <button
@@ -602,12 +604,12 @@ export default function GuestEditor({
               className="btn-ghost btn-xs"
               aria-expanded={exportOpen}
               aria-haspopup="menu"
-              aria-label="Exportar"
-              title="Exportar"
+              aria-label={t('guest.export')}
+              title={t('guest.export')}
               onClick={() => setExportOpen((value) => !value)}
             >
               <DownloadIcon size={14} />
-              <span className="hidden sm:inline">Exportar</span>
+              <span className="hidden sm:inline">{t('guest.export')}</span>
               <ChevronDown size={12} />
             </button>
             {exportOpen ? (

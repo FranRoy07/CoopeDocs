@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { loadCustomTemplateCards, removeCustomTemplate } from '../lib/customTemplates';
+import { useI18n } from '../lib/i18n';
 import {
   TEMPLATE_CARDS,
   TEMPLATE_CATEGORIES,
@@ -21,8 +22,9 @@ export default function TemplateGallery({
   onSelect,
   initialVisible = 6,
   recentTitle = 'Usadas recientemente',
-  emptyLabel = 'No hay plantillas para esa búsqueda.',
+  emptyLabel = '',
 }: TemplateGalleryProps) {
+  const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [showAll, setShowAll] = useState(false);
@@ -90,21 +92,21 @@ export default function TemplateGallery({
             onClick={() => onSelect(card.key)}
             className="text-xs font-medium text-[#b7cbbd] hover:underline"
           >
-            Usar plantilla de {card.name} →
+            {t('templates.use', { name: card.name })}
           </button>
           <button
             type="button"
             onClick={() => setPreview(card)}
             className="btn-ghost btn-xs"
-            aria-label={`Vista previa de ${card.name}`}
+            aria-label={t('templates.previewAria', { name: card.name })}
           >
-            Vista previa
+            {t('templates.preview')}
           </button>
           <button
             type="button"
             onClick={() => toggleFavorite(card.key)}
             aria-pressed={isFavorite}
-            aria-label={isFavorite ? `Quitar ${card.name} de favoritas` : `Agregar ${card.name} a favoritas`}
+            aria-label={t(isFavorite ? 'templates.favoriteRemove' : 'templates.favoriteAdd', { name: card.name })}
             className="btn-ghost btn-xs ml-auto"
             title="Plantilla favorita"
           >
@@ -133,19 +135,19 @@ export default function TemplateGallery({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input
           type="search"
-          aria-label="Buscar plantilla"
+          aria-label={t('templates.searchPlaceholder')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Buscar plantilla…"
+          placeholder={t('templates.searchPlaceholder')}
           className="input-base w-full py-2 text-sm sm:max-w-xs"
         />
         <select
-          aria-label="Filtrar plantillas por categoría"
+          aria-label={t('templates.filterLabel')}
           value={category}
           onChange={(event) => setCategory(event.target.value)}
           className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
         >
-          <option value="">Todas las categorías</option>
+          <option value="">{t('templates.allCategories')}</option>
           {Array.from(new Set([...TEMPLATE_CATEGORIES, ...customCards.map((card) => card.category)])).map((item) => (
             <option key={item} value={item}>{item}</option>
           ))}
@@ -199,7 +201,7 @@ export default function TemplateGallery({
           {visible.map(renderCard)}
         </div>
         {filtered.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-400">{emptyLabel}</p>
+          <p className="mt-4 text-sm text-slate-400">{emptyLabel || t('templates.empty')}</p>
         ) : null}
       </div>
 
@@ -210,7 +212,7 @@ export default function TemplateGallery({
             className="btn-secondary btn-sm"
             onClick={() => setShowAll((value) => !value)}
           >
-            {showAll ? 'Ver menos plantillas' : `Ver todas las plantillas (${filtered.length})`}
+            {showAll ? t('templates.showLess') : t('templates.showAll', { count: filtered.length })}
           </button>
         </div>
       ) : null}

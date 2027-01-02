@@ -97,6 +97,97 @@ def test_exports_preserve_font_sizes_and_sanitize_body_html(monkeypatch, make_us
     assert "negrita" in runs
 
 
+PNG_1X1_B64 = (
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAE"
+    "hQGAhKmMIQAAAABJRU5ErkJggg=="
+)
+
+
+def _image_dataset(body_html: str) -> dict:
+    return {
+        "title": "Con imágenes",
+        "fields": [],
+        "tables": [],
+        "categories": [],
+        "ingredients": [],
+        "steps": [],
+        "attributes": [],
+        "relations": [],
+        "body": "Texto",
+        "bodyHtml": body_html,
+    }
+
+
+def test_export_embeds_data_uri_images_in_html_pdf_and_docx():
+    import zipfile
+
+    from apps.documents.export import _as_docx, _as_html, _as_pdf
+
+    dataset = _image_dataset(
+        f'<p>Antes</p><img src="data:image/png;base64,{PNG_1X1_B64}" alt="foto"><p>Después</p>'
+    )
+    html = _as_html(dataset)
+    assert f'src="data:image/png;base64,{PNG_1X1_B64}"' in html
+    assert "Antes" in html and "Después" in html
+
+    pdf = _as_pdf(dataset)
+    assert b"/Subtype /Image" in pdf
+    assert b"[Imagen no disponible" not in pdf
+
+    docx_bytes = _as_docx(dataset)
+    with zipfile.ZipFile(io.BytesIO(docx_bytes)) as archive:
+        assert any(name.startswith("word/media/") for name in archive.namelist())
+
+
+def test_export_resolves_asset_images_and_degrades_missing(monkeypatch):
+    import base64
+    import uuid
+    import zipfile
+
+    from apps.documents import export as export_module
+    from apps.documents.projection import sanitize_projection
+
+    asset_id = str(uuid.uuid4())
+    png = base64.b64decode(PNG_1X1_B64)
+    monkeypatch.setattr(
+        export_module,
+        "_load_asset_image",
+        lambda requested_id, document_id: (
+            (png, "image/png") if requested_id == asset_id and document_id == "doc-1" else None
+        ),
+    )
+    dataset = _image_dataset(
+        f'<img src="/api/v1/assets/{asset_id}/content/" alt="asset" width="320" height="200">'
+        '<img src="/api/v1/assets/00000000-0000-0000-0000-000000000000/content/" alt="perdida">'
+    )
+    dataset["_documentId"] = "doc-1"
+
+    html = export_module._as_html(dataset)
+    assert f'src="data:image/png;base64,{PNG_1X1_B64}"' in html
+    assert "Imagen no disponible: perdida" in html
+
+    pdf = export_module._as_pdf(dataset)
+    assert pdf.startswith(b"%PDF")
+
+    docx_bytes = export_module._as_docx(dataset)
+    with zipfile.ZipFile(io.BytesIO(docx_bytes)) as archive:
+        assert any(name.startswith("word/media/") for name in archive.namelist())
+
+    projection = sanitize_projection(
+        {
+            "bodyHtml": (
+                f'<img src="/api/v1/assets/{asset_id}/content/" alt="asset" '
+                'width="320" height="200" onerror="alert(1)">'
+                "<script>alert(2)</script>"
+            )
+        }
+    )
+    body_html = projection["bodyHtml"]
+    assert f"/api/v1/assets/{asset_id}/content/" in body_html
+    assert 'width="320"' in body_html and 'height="200"' in body_html
+    assert "onerror" not in body_html and "<script" not in body_html
+
+
 def test_pdf_and_docx_include_page_numbers():
     import zipfile
 

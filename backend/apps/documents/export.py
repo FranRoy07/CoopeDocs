@@ -1,8 +1,10 @@
+import base64
 import csv
 import io
 import json
 import re
 from dataclasses import dataclass, field
+from html import unescape as html_unescape
 from html.parser import HTMLParser
 
 from django.http import HttpResponse
@@ -16,7 +18,13 @@ from apps.documents.templates import get_template, get_template_fields
 from apps.workspaces.models import WorkspaceMembership
 
 MAX_EXPORT_ROWS = 500
+MAX_EXPORT_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_EXPORT_IMAGES = 20
 BODY_FONT_SIZE_PATTERN = re.compile(r"font-size\s*:\s*(\d{1,3}(?:\.\d+)?)px", re.I)
+DATA_IMAGE_PATTERN = re.compile(
+    r"^data:(image/(?:png|jpeg|jpg|webp|gif));base64,(.+)$", re.I | re.S
+)
+ASSET_IMAGE_PATTERN = re.compile(r"/api/v1/assets/([0-9a-fA-F-]{36})/content/?")
 
 
 @dataclass
@@ -32,6 +40,10 @@ class _ExportRun:
 class _ExportBlock:
     tag: str
     runs: list[_ExportRun] = field(default_factory=list)
+    src: str = ""
+    alt: str = ""
+    width: int | None = None
+    height: int | None = None
 
 
 class _BodyHTMLParser(HTMLParser):
@@ -64,6 +76,21 @@ class _BodyHTMLParser(HTMLParser):
         tag = tag.lower()
         if tag in {"script", "style"}:
             self.ignore += 1
+            return
+        if tag == "img":
+            self._flush()
+            attr_map = {key.lower(): (value or "") for key, value in attrs}
+            width = int(attr_map["width"]) if attr_map.get("width", "").isdigit() else None
+            height = int(attr_map["height"]) if attr_map.get("height", "").isdigit() else None
+            self.blocks.append(
+                _ExportBlock(
+                    "img",
+                    src=attr_map.get("src", ""),
+                    alt=attr_map.get("alt", ""),
+                    width=width,
+                    height=height,
+                )
+            )
             return
         if tag in self.BLOCK_TAGS:
             self._flush()
@@ -137,6 +164,127 @@ def _parse_body_blocks(body_html: str) -> list[_ExportBlock]:
     except Exception:  # noqa: BLE001 - HTML malformado no debe romper la exportación
         return []
     return parser.blocks
+
+
+def _load_asset_image(asset_id: str, document_id: str) -> tuple[bytes, str] | None:
+    import uuid
+
+    try:
+        asset_uuid = uuid.UUID(asset_id)
+    except ValueError:
+        return None
+    from apps.documents.models import Asset, AssetStatus
+
+    asset = Asset.objects.filter(
+        id=asset_uuid, document_id=document_id, status=AssetStatus.READY
+    ).first()
+    if asset is None or asset.size > MAX_EXPORT_IMAGE_BYTES:
+        return None
+    from apps.documents.views import _storage_client, _storage_configured, _storage_settings
+
+    if not _storage_configured():
+        return None
+    try:
+        client = _storage_client()
+        stored = client.get_object(
+            Bucket=_storage_settings()["bucket"],
+            Key=asset.storage_key,
+        )
+        body = stored.get("Body")
+        data = body.read(MAX_EXPORT_IMAGE_BYTES + 1) if body is not None else b""
+        if body is not None:
+            body.close()
+    except Exception:  # noqa: BLE001 - una imagen ilegible no debe romper la exportación
+        return None
+    if not data or len(data) > MAX_EXPORT_IMAGE_BYTES:
+        return None
+    return data, (asset.mime_type or "image/png").lower()
+
+
+def _load_image(
+    src: str,
+    document_id: str | None,
+    cache: dict[str, tuple[bytes, str] | None],
+    counter: dict[str, int],
+) -> tuple[bytes, str] | None:
+    if not src:
+        return None
+    if src in cache:
+        return cache[src]
+    counter["count"] += 1
+    loaded: tuple[bytes, str] | None = None
+    if counter["count"] <= MAX_EXPORT_IMAGES:
+        if src.startswith("data:"):
+            match = DATA_IMAGE_PATTERN.match(src)
+            if match:
+                try:
+                    raw = base64.b64decode(match.group(2), validate=False)
+                except Exception:  # noqa: BLE001
+                    raw = b""
+                if raw and len(raw) <= MAX_EXPORT_IMAGE_BYTES:
+                    mime = match.group(1).lower()
+                    loaded = (raw, "image/jpeg" if mime == "image/jpg" else mime)
+        else:
+            asset_match = ASSET_IMAGE_PATTERN.search(src)
+            if asset_match and document_id:
+                loaded = _load_asset_image(asset_match.group(1), document_id)
+    cache[src] = loaded
+    return loaded
+
+
+def _image_for_export(data: bytes, mime: str) -> tuple[bytes, str] | None:
+    mime = (mime or "").lower()
+    if mime in {"image/png", "image/jpeg"}:
+        return data, mime
+    try:
+        from PIL import Image as PILImage
+
+        image = PILImage.open(io.BytesIO(data))
+        out = io.BytesIO()
+        image.save(out, format="PNG")
+        return out.getvalue(), "image/png"
+    except Exception:  # noqa: BLE001 - imagen no convertible: se degrada con aviso
+        return None
+
+
+def _image_dimensions(data: bytes) -> tuple[int, int] | None:
+    try:
+        from PIL import Image as PILImage
+
+        width, height = PILImage.open(io.BytesIO(data)).size
+        if width > 0 and height > 0:
+            return width, height
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
+def _unavailable_image_text(alt: str) -> str:
+    return f"[Imagen no disponible: {alt or 'imagen'}]"
+
+
+def _embed_html_images(body_html: str, document_id: str | None) -> str:
+    cache: dict[str, tuple[bytes, str] | None] = {}
+    counter = {"count": 0}
+
+    def replace_image(match: re.Match[str]) -> str:
+        tag = match.group(0)
+        src_match = re.search(r'src="([^"]*)"', tag)
+        if not src_match:
+            return tag
+        src = html_unescape(src_match.group(1))
+        if src.startswith("data:"):
+            return tag
+        alt_match = re.search(r'alt="([^"]*)"', tag)
+        alt = html_unescape(alt_match.group(1)) if alt_match else ""
+        loaded = _load_image(src, document_id, cache, counter)
+        converted = _image_for_export(*loaded) if loaded else None
+        if converted is None:
+            return f'<span class="image-unavailable">{_esc(_unavailable_image_text(alt))}</span>'
+        payload = base64.b64encode(converted[0]).decode("ascii")
+        return tag.replace(src_match.group(0), f'src="data:{converted[1]};base64,{payload}"')
+
+    return re.sub(r"<img\b[^>]*>", replace_image, body_html)
 
 
 def _can_read_document(user, document: Document) -> bool:
@@ -409,7 +557,7 @@ def _as_html(dataset: dict) -> str:
         parts.append("</ul>")
     if dataset.get("bodyHtml"):
         parts.append("<h2>Contenido</h2>")
-        parts.append(dataset["bodyHtml"])
+        parts.append(_embed_html_images(dataset["bodyHtml"], dataset.get("_documentId")))
     elif dataset["body"]:
         parts.append("<h2>Contenido</h2>")
         for paragraph in dataset["body"].splitlines():
@@ -550,8 +698,36 @@ def _as_pdf(dataset: dict) -> bytes:
             story.append(para(f"• {item['type']}: {item['target']}"))
     blocks = _parse_body_blocks(dataset.get("bodyHtml") or "")
     if blocks:
+        from reportlab.platypus import Image as RLImage
+
+        pdf_image_cache: dict[str, tuple[bytes, str] | None] = {}
+        pdf_image_counter = {"count": 0}
         story.append(para("Contenido", heading_style))
         for block in blocks:
+            if block.tag == "img":
+                loaded = _load_image(
+                    block.src, dataset.get("_documentId"), pdf_image_cache, pdf_image_counter
+                )
+                converted = _image_for_export(*loaded) if loaded else None
+                dimensions = _image_dimensions(converted[0]) if converted else None
+                if not converted or not dimensions:
+                    story.append(para(_unavailable_image_text(block.alt)))
+                    continue
+                max_width = A4[0] - 4 * cm
+                requested = block.width * 0.75 if block.width else max_width
+                target_width = max(24.0, min(max_width, requested))
+                natural_ratio = dimensions[1] / dimensions[0] if dimensions[0] else 1
+                max_height = A4[1] - 6 * cm
+                if target_width * natural_ratio > max_height:
+                    target_width = max_height / natural_ratio
+                story.append(
+                    RLImage(
+                        io.BytesIO(converted[0]),
+                        width=target_width,
+                        height=target_width * natural_ratio,
+                    )
+                )
+                continue
             if block.tag == "hr" or not block.runs:
                 continue
             base_size = (
@@ -644,10 +820,28 @@ def _as_docx(dataset: dict) -> bytes:
             doc.add_paragraph(f"{item['type']}: {item['target']}", style="List Bullet")
     blocks = _parse_body_blocks(dataset.get("bodyHtml") or "")
     if blocks:
-        from docx.shared import Pt
+        from docx.shared import Inches, Pt
 
+        docx_image_cache: dict[str, tuple[bytes, str] | None] = {}
+        docx_image_counter = {"count": 0}
         doc.add_heading("Contenido", level=2)
         for block in blocks:
+            if block.tag == "img":
+                loaded = _load_image(
+                    block.src, dataset.get("_documentId"), docx_image_cache, docx_image_counter
+                )
+                converted = _image_for_export(*loaded) if loaded else None
+                dimensions = _image_dimensions(converted[0]) if converted else None
+                if not converted or not dimensions:
+                    doc.add_paragraph(_unavailable_image_text(block.alt))
+                    continue
+                width_px = block.width or dimensions[0] or 600
+                width_inches = max(0.5, min(6.0, width_px / 96))
+                try:
+                    doc.add_picture(io.BytesIO(converted[0]), width=Inches(width_inches))
+                except Exception:  # noqa: BLE001 - imagen corrupta: aviso sin romper export
+                    doc.add_paragraph(_unavailable_image_text(block.alt))
+                continue
             if block.tag == "hr" or not block.runs:
                 continue
             if block.tag in {"h1", "h2", "h3"}:
@@ -782,6 +976,7 @@ class DocumentExportView(APIView):
         data = getattr(projection, "data", {}) or {}
         title = document.title or "Sin título"
         dataset = _build_dataset(title, document.item_type, data, plain_text)
+        dataset["_documentId"] = str(document.id)
 
         if fmt == "json":
             payload = {
@@ -815,7 +1010,7 @@ class DocumentExportView(APIView):
             response = HttpResponse(_as_html(dataset), content_type="text/html; charset=utf-8")
             response["Content-Disposition"] = f'attachment; filename="{_filename(title, "html")}"'
             response["Content-Security-Policy"] = (
-                "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+                "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
             )
             response["X-Content-Type-Options"] = "nosniff"
             return response

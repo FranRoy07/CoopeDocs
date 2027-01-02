@@ -311,8 +311,11 @@ function renderYNode(node: Y.XmlElement | Y.XmlText | Y.XmlHook): string {
     case 'image': {
       const src = typeof attributes.src === 'string' ? attributes.src : '';
       const alt = typeof attributes.alt === 'string' ? attributes.alt : '';
-      if (src && /^(https?:|data:image\/)/i.test(src)) {
-        return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}">`;
+      const width = typeof attributes.width === 'number' || typeof attributes.width === 'string' ? String(attributes.width) : '';
+      const height = typeof attributes.height === 'number' || typeof attributes.height === 'string' ? String(attributes.height) : '';
+      if (src && /^(https?:|data:image\/|\/api\/v1\/assets\/[0-9a-f-]+\/content\/)/i.test(src)) {
+        const size = `${/^\d{1,4}$/.test(width) ? ` width="${width}"` : ''}${/^\d{1,4}$/.test(height) ? ` height="${height}"` : ''}`;
+        return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${size}>`;
       }
       return '';
     }

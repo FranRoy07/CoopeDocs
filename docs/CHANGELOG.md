@@ -1,5 +1,18 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2027-01-04 - Exportaciones con imágenes embebidas
+
+### Añadido / Cambiado
+- **`bodyHtml` con imágenes:** el servidor de colaboración emite `<img src alt width height>` para imágenes del editor (incluidas las de `/api/v1/assets/<uuid>/content/`, antes descartadas); `projection.py` permite ese patrón y valida width/height numéricos.
+- **Export HTML:** resuelve imágenes `data:` (ya embebidas) y assets propios vía storage (o data URI) → las incrusta como `data:image/...;base64,...`; si faltan muestra `[Imagen no disponible: alt]`. CSP del export HTML amplía `img-src data:`.
+- **Export PDF/DOCX:** bloques `img` con límites (8 MB por imagen, 20 imágenes), conversión a PNG con Pillow (webp/otros) e inserción escalada manteniendo proporción (PDF `RLImage`, DOCX `add_picture`) con degradación elegante si el asset no está accesible.
+- **Dependencia:** `Pillow==13.0.0` en `requirements.txt`.
+- **Tests:** `tests/test_export_font_sizes.py` con data URI 1×1 en HTML/PDF/DOCX, resolución de asset mockeada, límites/placeholder y saneamiento de `<img>`.
+
+### Validación
+- Backend: ruff/format OK + **169 tests**.
+- Colaboración: typecheck/lint/build + **8 tests**.
+
 ## [Sin publicar] - 2027-01-04 - Comando promote_staff y promoción de cuenta admin
 
 ### Añadido

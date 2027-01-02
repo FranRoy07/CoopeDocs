@@ -180,7 +180,10 @@ BODY_HTML_ALLOWED_TAGS = {
 }
 BODY_HTML_VOID_TAGS = {"br", "hr", "img"}
 BODY_FONT_SIZE_PATTERN = re.compile(r"^\s*font-size\s*:\s*(\d{1,3}(?:\.\d+)?)px\s*;?\s*$", re.I)
-SAFE_IMAGE_SRC_PATTERN = re.compile(r"^(https?://|data:image/(png|jpeg|jpg|webp|gif);)", re.I)
+SAFE_IMAGE_SRC_PATTERN = re.compile(
+    r"^(https?://|data:image/(png|jpeg|jpg|webp|gif);|/api/v1/assets/[0-9a-f-]{36}/content/$)",
+    re.I,
+)
 
 
 class _BodyHTMLSanitizer(HTMLParser):
@@ -222,7 +225,14 @@ class _BodyHTMLSanitizer(HTMLParser):
             if SAFE_IMAGE_SRC_PATTERN.match(src):
                 safe_src = html_escape(src, quote=True)
                 safe_alt = html_escape(alt, quote=True)
-                self.parts.append(f'<img src="{safe_src}" alt="{safe_alt}">')
+                size = ""
+                for dimension in ("width", "height"):
+                    raw_value = next(
+                        (value or "" for key, value in attrs if key.lower() == dimension), ""
+                    )
+                    if raw_value.isdigit() and 1 <= int(raw_value) <= 4000:
+                        size += f' {dimension}="{int(raw_value)}"'
+                self.parts.append(f'<img src="{safe_src}" alt="{safe_alt}"{size}>')
             return
         if tag == "h4":
             tag = "h3"

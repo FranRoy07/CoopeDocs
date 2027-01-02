@@ -25,7 +25,7 @@ interface LineItem {
   height: number;
 }
 
-function collectTextLines(blockEl: HTMLElement, view: EditorView): LineItem[] {
+function collectTextLines(blockEl: HTMLElement, view: EditorView, scale = 1): LineItem[] {
   const walker = document.createTreeWalker(blockEl, NodeFilter.SHOW_TEXT);
   const fragments: LineItem[] = [];
   while (walker.nextNode()) {
@@ -35,7 +35,14 @@ function collectTextLines(blockEl: HTMLElement, view: EditorView): LineItem[] {
     if (node.parentElement?.closest('.doc-page-gap')) continue;
     const fullRange = document.createRange();
     fullRange.selectNodeContents(node);
-    const rects = Array.from(fullRange.getClientRects()).filter((rect) => rect.width > 0.5 && rect.height > 0.5);
+    const rects = Array.from(fullRange.getClientRects())
+      .filter((rect) => rect.width > 0.2 && rect.height > 0.2)
+      .map((rect) => ({
+        top: rect.top / scale,
+        bottom: rect.bottom / scale,
+        width: rect.width / scale,
+        height: rect.height / scale,
+      }));
     if (rects.length === 0) continue;
     const style = getComputedStyle(node.parentElement ?? blockEl);
     const lineHeight = parseFloat(style.lineHeight);
@@ -54,7 +61,7 @@ function collectTextLines(blockEl: HTMLElement, view: EditorView): LineItem[] {
         range.setStart(node, mid);
         range.setEnd(node, Math.min(data.length, mid + 1));
         const rect = range.getBoundingClientRect();
-        const charTop = rect.height > 0 ? rect.top : top;
+        const charTop = rect.height > 0 ? rect.top / scale : top;
         if (charTop >= top - 1.5) high = mid;
         else low = mid + 1;
       }
@@ -93,10 +100,12 @@ export default function DocPaper({
   children,
   editor,
   className = '',
+  zoom = 100,
 }: {
   children: ReactNode;
   editor?: Editor | null;
   className?: string;
+  zoom?: number;
 }) {
   const paperRef = useRef<HTMLDivElement | null>(null);
   const [pages, setPages] = useState(1);
@@ -121,7 +130,10 @@ export default function DocPaper({
         const view = editor.view;
         if (!view || !view.dom.isConnected) return;
         try {
-          const paperRect = element.getBoundingClientRect();
+          // Con CSS zoom, getBoundingClientRect devuelve px escalados; se normaliza a px de layout.
+          const rawPaperRect = element.getBoundingClientRect();
+          const scale = element.offsetWidth > 0 ? rawPaperRect.width / element.offsetWidth : 1;
+          const paperTop = rawPaperRect.top / scale;
           const styles = getComputedStyle(element);
           const padTop = parseFloat(styles.paddingTop) || 0;
           const padBottom = parseFloat(styles.paddingBottom) || 0;
@@ -161,8 +173,8 @@ export default function DocPaper({
               pos: item.pos,
               nodeSize: item.size,
               dom,
-              top: rect.top - paperRect.top,
-              height: rect.height,
+              top: rect.top / scale - paperTop,
+              height: rect.height / scale,
             });
           });
 
@@ -212,8 +224,8 @@ export default function DocPaper({
             if (naturalBlockHeight <= 0) continue;
             if (blockShiftedTop + naturalBlockHeight <= pageBottom() + 1) continue;
 
-            const lines = collectTextLines(block.dom, view)
-              .map((line) => ({ ...line, top: line.top - paperRect.top }))
+            const lines = collectTextLines(block.dom, view, scale)
+              .map((line) => ({ ...line, top: line.top - paperTop }))
               .sort((a, b) => a.top - b.top);
             if (lines.length > 1) {
               const first = lines[0]!;
@@ -280,7 +292,7 @@ export default function DocPaper({
       window.removeEventListener('resize', onResize);
       observer?.disconnect();
     };
-  }, [editor]);
+  }, [editor, zoom]);
 
   useEffect(() => {
     if (!editor) return;
@@ -316,7 +328,20 @@ export default function DocPaper({
   }, [editor, pages]);
 
   return (
-    <div ref={paperRef} className={`doc-paper relative mx-auto w-full ${className}`}>
+    <div
+      ref={paperRef}
+      className={`doc-paper relative mx-auto w-full ${className}`}
+      style={
+        zoom !== 100
+          ? {
+              // Compensa el ancho de layout que CSS zoom divide por el factor: mantiene
+              // el mismo ancho de página (y por tanto los saltos) al 50–200%.
+              zoom: zoom / 100,
+              width: `calc(100% * ${zoom / 100})`,
+            }
+          : undefined
+      }
+    >
       <div className="doc-paper-content relative">{children}</div>
       <div className="doc-page-badge no-print" title="Página actual">
         Página {Math.min(currentPage, pages)} de {pages}

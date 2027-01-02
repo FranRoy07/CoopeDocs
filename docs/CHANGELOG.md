@@ -1,5 +1,20 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2027-01-03 - Batch 3 UX: atajos, zoom, tabla de contenidos, numeración de páginas y contraste
+
+### Añadido / Cambiado
+- **Atajos de teclado (`Ctrl/Cmd+/`)**: `ShortcutsDialog` compartido (dialog accesible con focus trap/Escape) en editor invitado y dashboard (también acción «Ver atajos de teclado» en `CommandPalette`); en `CloudEditor` `Ctrl/Cmd+/` abre la pestaña Ayuda del panel. Documentación de atajos actualizada en Ayuda.
+- **Zoom del documento 50–200%** (`lib/docZoom.ts`, `ZoomControl.tsx`): control − / % / + / ↺ en pestaña Ver del editor cloud y en la barra de herramientas del invitado; persistencia en `localStorage` (`coopedocs.zoom`). `DocPaper` aplica `zoom` CSS con compensación de ancho (`width: calc(100% * zoom)`) y normaliza las mediciones de paginación por el factor de zoom, manteniendo el mismo número de páginas al escalar.
+- **Tabla de contenidos** en pestaña Ver: headings h1–h3 derivados del documento en vivo (transacciones), clicables para seleccionar y hacer scroll al título.
+- **Numeración de páginas en exportaciones**: PDF con pie «Página X de Y» (canvas numerado en reportlab) y DOCX con campos `PAGE`/`NUMPAGES` en el footer; test backend específico.
+- **Contraste/tamaños**: textos de 10–11px reemplazados por `text-xs` (12px) en dashboard, panel, notificaciones, paleta y editor invitado; el contador de palabras hereda el color del header para pasar axe en temas claros.
+- **Docs:** README/CHANGELOG actualizados. Tests axe (`a11y.spec.ts`) con pequeñas esperas tras navegar para evitar falsos positivos de contraste por pintado/transiciones bajo carga.
+
+### Validación
+- Backend: ruff/format OK + **165 tests**.
+- Frontend: typecheck/lint/**17 tests**/build OK.
+- E2E: **48/48** (nuevos `batch3.spec.ts`: Ctrl+/ y zoom persistente en invitado; cloud con Ctrl+/, TOC, zoom 150% y paginación estable).
+
 ## [Sin publicar] - 2027-01-02 - Batch 2 UX: burbuja de selección, documentos, breadcrumb y buscar/reemplazar
 
 ### Añadido / Cambiado

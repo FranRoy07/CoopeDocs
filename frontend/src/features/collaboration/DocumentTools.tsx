@@ -8,6 +8,7 @@ import { activityVerbLabel, roleLabel } from '../../lib/labels';
 import { compressImageFile } from '../../lib/image';
 import { resizeSelectedImage } from '../../lib/imageResize';
 import { setSearchHighlights } from '../../lib/searchHighlight';
+import ZoomControl from '../../components/ZoomControl';
 import { trackEvent } from '../../lib/analytics';
 
 interface CommentEntry {
@@ -144,6 +145,8 @@ export default function DocumentTools({
   hideNav = false,
   onClosePanel,
   pendingCommentAnchor,
+  zoom,
+  onZoomChange,
 }: {
   documentId: string;
   currentUserId: string;
@@ -166,6 +169,8 @@ export default function DocumentTools({
   hideNav?: boolean;
   onClosePanel?: () => void;
   pendingCommentAnchor?: { from: number; to: number; quote: string; nonce: number } | null;
+  zoom?: number;
+  onZoomChange?: (next: number) => void;
 }) {
   const [threads, setThreads] = useState<CommentThread[]>([]);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
@@ -209,6 +214,7 @@ export default function DocumentTools({
   const [replaceQuery, setReplaceQuery] = useState('');
   const [findMessage, setFindMessage] = useState('');
   const [findIndex, setFindIndex] = useState(-1);
+  const [toc, setToc] = useState<Array<{ level: number; text: string; pos: number }>>([]);
   const { showToast } = useToast();
   const canComment = role === 'owner' || role === 'editor' || role === 'commenter';
 
@@ -686,6 +692,40 @@ export default function DocumentTools({
   }, [findQuery, editor]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
+  /* eslint-disable react-hooks/set-state-in-effect -- tabla de contenidos derivada de las transacciones del editor */
+  useEffect(() => {
+    if (!editor) {
+      setToc([]);
+      return;
+    }
+    const read = () => {
+      const entries: Array<{ level: number; text: string; pos: number }> = [];
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name !== 'heading') return;
+        const level = Math.min(3, Math.max(1, Number(node.attrs.level) || 1));
+        const text = node.textContent.trim();
+        if (text) entries.push({ level, text, pos });
+      });
+      setToc((previous) =>
+        previous.length === entries.length &&
+        previous.every(
+          (item, index) =>
+            item.level === entries[index]!.level &&
+            item.text === entries[index]!.text &&
+            item.pos === entries[index]!.pos,
+        )
+          ? previous
+          : entries,
+      );
+    };
+    read();
+    editor.on('transaction', read);
+    return () => {
+      editor.off('transaction', read);
+    };
+  }, [editor]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
   const showPanel = layout !== 'comments';
   const showComments = layout !== 'panel';
 
@@ -898,13 +938,49 @@ export default function DocumentTools({
 
       <section className={tab === 'view' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
         <h2 className="text-lg font-semibold">Ver</h2>
-        <p className="mt-1 text-sm text-slate-400">Ajustes visuales rápidos. El tema completo se cambia desde el botón “Tema”.</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '15px'; }}>Texto pequeño</button>
-          <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '16px'; }}>Texto medio</button>
-          <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '18px'; }}>Texto grande</button>
+        <p className="mt-1 text-sm text-slate-400">Zoom del documento, tabla de contenidos y tamaño de texto de la interfaz. El tema completo se cambia desde el botón “Tema”.</p>
+        <div className="mt-4">
+          <h3 className="text-sm font-semibold">Zoom del documento</h3>
+          {zoom !== undefined && onZoomChange ? (
+            <div className="mt-2">
+              <ZoomControl zoom={zoom} onChange={onZoomChange} />
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-slate-400">El zoom está disponible dentro de un documento.</p>
+          )}
         </div>
-        <p className="mt-3 text-xs text-slate-400">Para modo enfoque/lectura, usa el tema “Papel/Claro”. La impresión del documento está disponible en Archivo.</p>
+        <div className="mt-5">
+          <h3 className="text-sm font-semibold">Tabla de contenidos</h3>
+          {toc.length === 0 ? (
+            <p className="mt-2 text-sm text-slate-400">Sin títulos. Usa “Título 1/2/3” en la barra para crear secciones.</p>
+          ) : (
+            <ul className="mt-2 space-y-1">
+              {toc.map((item) => (
+                <li key={`${item.pos}-${item.level}`}>
+                  <button
+                    type="button"
+                    className="doc-toc-item w-full rounded px-2 py-1 text-left text-sm text-slate-300 hover:text-[var(--app-accent)]"
+                    style={{ paddingLeft: `${(item.level - 1) * 12 + 8}px` }}
+                    onClick={() => {
+                      editor?.chain().focus().setTextSelection(item.pos + 1).scrollIntoView().run();
+                    }}
+                  >
+                    {item.text}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="mt-5">
+          <h3 className="text-sm font-semibold">Tamaño de texto de la interfaz</h3>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '15px'; }}>Texto pequeño</button>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '16px'; }}>Texto medio</button>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => { document.documentElement.style.fontSize = '18px'; }}>Texto grande</button>
+          </div>
+        </div>
+        <p className="mt-3 text-xs text-slate-400">Para modo enfoque/lectura, usa el tema “Papel/Claro”.</p>
       </section>
 
       <section className={tab === 'insert' ? 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5' : 'hidden'}>
@@ -1096,7 +1172,9 @@ export default function DocumentTools({
           <li><strong>Ctrl+K</strong>: abrir la paleta de comandos y atajos.</li>
           <li><strong>Ctrl+Z / Ctrl+Y</strong>: deshacer / rehacer.</li>
           <li><strong>Ctrl+A</strong>: seleccionar todo.</li>
-          <li><strong>Ctrl+F</strong>: buscar en la página/documento.</li>
+          <li><strong>Ctrl+F</strong>: buscar en el documento.</li>
+          <li><strong>Ctrl+H</strong>: reemplazar texto en el documento.</li>
+          <li><strong>Ctrl+/</strong>: mostrar esta ayuda de atajos.</li>
           <li><strong>Archivo</strong>: exportar (incluye PDF), duplicar.</li>
           <li><strong>Compartir</strong>: invita desde el espacio y copia el enlace.</li>
         </ul>
@@ -1335,7 +1413,7 @@ export default function DocumentTools({
                         <p className="mt-1 text-sm font-medium">
                           {snapshot.label || `Revisión ${snapshot.revision}`}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-[var(--app-muted)]">
+                        <p className="mt-0.5 text-xs text-[var(--app-muted)]">
                           {snapshot.author ?? 'Sistema'} · rev. {snapshot.revision}
                         </p>
                         <p className="doc-history-preview mt-2 line-clamp-3">{snapshotExcerpt(snapshot)}</p>

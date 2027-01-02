@@ -456,7 +456,36 @@ def _as_pdf(dataset: dict) -> bytes:
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import cm
+    from reportlab.pdfgen import canvas as pdf_canvas
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+
+    class NumberedCanvas(pdf_canvas.Canvas):
+        """Agrega «Página X de Y» al pie de cada página (requiere conocer el total)."""
+
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self._saved_page_states = []
+
+        def showPage(self):
+            self._saved_page_states.append(dict(self.__dict__))
+            self._startPage()
+
+        def save(self):
+            total_pages = len(self._saved_page_states)
+            for state in self._saved_page_states:
+                self.__dict__.update(state)
+                self._draw_page_number(total_pages)
+                super().showPage()
+            super().save()
+
+        def _draw_page_number(self, total_pages: int) -> None:
+            self.saveState()
+            self.setFont("Helvetica", 8)
+            self.setFillColorRGB(0.35, 0.35, 0.35)
+            self.drawCentredString(
+                A4[0] / 2, 1.1 * cm, f"Página {self._pageNumber} de {total_pages}"
+            )
+            self.restoreState()
 
     out = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -567,7 +596,7 @@ def _as_pdf(dataset: dict) -> bytes:
     if len(story) == 1:
         story.append(para("(Documento vacío)"))
     story.append(Spacer(1, 0.2 * cm))
-    doc.build(story)
+    doc.build(story, canvasmaker=NumberedCanvas)
     return out.getvalue()
 
 
@@ -656,6 +685,33 @@ def _as_docx(dataset: dict) -> bytes:
                     buffer.append(line)
             if buffer:
                 doc.add_paragraph("\n".join(buffer))
+
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    def add_field(paragraph, field_name: str) -> None:
+        run = paragraph.add_run()
+        begin = OxmlElement("w:fldChar")
+        begin.set(qn("w:fldCharType"), "begin")
+        instruction = OxmlElement("w:instrText")
+        instruction.set(qn("xml:space"), "preserve")
+        instruction.text = f" {field_name} "
+        end = OxmlElement("w:fldChar")
+        end.set(qn("w:fldCharType"), "end")
+        run._r.append(begin)
+        run._r.append(instruction)
+        run._r.append(end)
+
+    footer = doc.sections[0].footer
+    footer.is_linked_to_previous = False
+    footer_paragraph = footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
+    footer_paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    footer_paragraph.add_run("Página ")
+    add_field(footer_paragraph, "PAGE")
+    footer_paragraph.add_run(" de ")
+    add_field(footer_paragraph, "NUMPAGES")
+
     out = io.BytesIO()
     doc.save(out)
     return out.getvalue()

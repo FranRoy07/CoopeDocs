@@ -80,7 +80,7 @@ export default function TemplateGallery({
       >
         <div className="flex items-start justify-between gap-3">
           <span className="grid size-10 place-items-center rounded-xl bg-slate-800 text-xl" aria-hidden="true">{card.icon}</span>
-          <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">{card.category}</span>
+          <span className="rounded-full border border-slate-700 px-2 py-0.5 text-xs text-slate-400">{card.category}</span>
         </div>
         <h3 className="mt-3 font-semibold text-slate-100">{card.name}</h3>
         <p className="mt-1 flex-1 text-sm leading-6 text-slate-400">{card.description}</p>

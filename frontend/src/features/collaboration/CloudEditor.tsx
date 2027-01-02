@@ -31,6 +31,7 @@ import DocPaper from '../../components/DocPaper';
 import { FontSize } from '../../lib/fontSize';
 import { Pagination } from '../../lib/pagination';
 import { SearchHighlight } from '../../lib/searchHighlight';
+import { clampDocZoom, loadDocZoom, saveDocZoom } from '../../lib/docZoom';
 import { EditorWordCount } from '../../components/EditorWordCount';
 import SelectionBubbleMenu from '../../components/SelectionBubbleMenu';
 import { ArrowLeft, FocusIcon, HistoryIcon, MenuIcon, ShareIcon } from '../../components/EditorIcons';
@@ -97,6 +98,12 @@ export default function CloudEditor({
   const [guidedMode, setGuidedMode] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [panelTab, setPanelTab] = useState<DocumentToolsTab | null>(null);
+  const [docZoom, setDocZoom] = useState(() => (typeof window === 'undefined' ? 100 : loadDocZoom()));
+  const changeDocZoom = (next: number) => {
+    const clamped = clampDocZoom(next);
+    setDocZoom(clamped);
+    saveDocZoom(clamped);
+  };
   const [pendingCommentAnchor, setPendingCommentAnchor] = useState<{
     from: number;
     to: number;
@@ -484,6 +491,11 @@ export default function CloudEditor({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey)) return;
+      if (event.key === '/' || event.key === '?') {
+        event.preventDefault();
+        setPanelTab('help');
+        return;
+      }
       const key = event.key.toLowerCase();
       if (key !== 'f' && key !== 'h') return;
       event.preventDefault();
@@ -931,7 +943,7 @@ export default function CloudEditor({
       <div className={`doc-body ${panelTab ? 'has-drawer' : ''} ${focusMode ? 'is-focus' : ''}`}>
         <div className="doc-canvas">
           <div className="document-print-area doc-print-area">
-            <DocPaper editor={editor} className="doc-paper-main">
+            <DocPaper editor={editor} className="doc-paper-main" zoom={docZoom}>
               <h1 className="doc-print-title">{titleValue || 'Documento sin título'}</h1>
               {coverUrl ? (
                 <img
@@ -1022,6 +1034,8 @@ export default function CloudEditor({
           onOpenWorkspace={onClose}
           onSaveAsTemplate={saveAsTemplate}
           pendingCommentAnchor={pendingCommentAnchor}
+          zoom={docZoom}
+          onZoomChange={changeDocZoom}
         />
       </div>
     </main>

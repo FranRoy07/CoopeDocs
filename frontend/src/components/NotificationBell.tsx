@@ -148,7 +148,7 @@ export default function NotificationBell({ onNavigate }: { onNavigate: (url: str
       >
         <span aria-hidden="true">🔔</span>
         {unread > 0 ? (
-          <span className="notif-badge ml-1 rounded-full bg-[var(--app-accent)] px-1.5 py-0.5 text-[10px] font-semibold text-slate-950">
+          <span className="notif-badge ml-1 rounded-full bg-[var(--app-accent)] px-1.5 py-0.5 text-xs font-semibold text-slate-950">
             {unread > 99 ? '99+' : unread}
           </span>
         ) : null}
@@ -172,7 +172,7 @@ export default function NotificationBell({ onNavigate }: { onNavigate: (url: str
                   <div className="min-w-0">
                     <h2 className="truncate text-sm font-semibold">{t('notifications.title')}</h2>
                     {unread > 0 ? (
-                      <p className="mt-0.5 text-[11px] text-[var(--app-muted)]">
+                      <p className="mt-0.5 text-xs text-[var(--app-muted)]">
                         {unread} sin leer
                       </p>
                     ) : null}

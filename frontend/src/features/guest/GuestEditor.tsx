@@ -44,6 +44,9 @@ import { compressImageFile } from '../../lib/image';
 import { resizeSelectedImage, resetSelectedImageSize } from '../../lib/imageResize';
 import { YDocWordCount } from '../../components/EditorWordCount';
 import SelectionBubbleMenu from '../../components/SelectionBubbleMenu';
+import ZoomControl from '../../components/ZoomControl';
+import ShortcutsDialog from '../../components/ShortcutsDialog';
+import { clampDocZoom, loadDocZoom, saveDocZoom } from '../../lib/docZoom';
 import { extractXmlText } from '../../lib/importGuestDocuments';
 import { useI18n } from '../../lib/i18n';
 import { trackEvent } from '../../lib/analytics';
@@ -55,6 +58,7 @@ interface DocumentEditorProps {
   onTitleObserved: (title: string) => void;
   ydoc: Y.Doc;
   toolbarSlot: HTMLDivElement | null;
+  zoom: number;
 }
 
 function DocumentEditor({
@@ -65,6 +69,7 @@ function DocumentEditor({
   onTitleObserved,
   ydoc,
   toolbarSlot,
+  zoom,
 }: DocumentEditorProps & { synced: boolean }) {
   const titleText = useMemo(() => ydoc.getText('title'), [ydoc]);
   const seededRef = useRef(false);
@@ -222,7 +227,7 @@ function DocumentEditor({
             toolbarSlot,
           )
         : null}
-      <DocPaper editor={editor} className="doc-paper-main guest-doc-paper">
+      <DocPaper editor={editor} className="doc-paper-main guest-doc-paper" zoom={zoom}>
         <h1 className="doc-print-title">{title || 'Documento sin título'}</h1>
         <EditorContent
           editor={editor}
@@ -267,6 +272,23 @@ export default function GuestEditor({
   const [expandedVersion, setExpandedVersion] = useState<number | null>(null);
   const [pendingRestore, setPendingRestore] = useState<GuestVersion | null>(null);
   const [historyBusy, setHistoryBusy] = useState(false);
+  const [docZoom, setDocZoom] = useState(() => (typeof window === 'undefined' ? 100 : loadDocZoom()));
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const changeDocZoom = (next: number) => {
+    const clamped = clampDocZoom(next);
+    setDocZoom(clamped);
+    saveDocZoom(clamped);
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      if (event.key !== '/' && event.key !== '?') return;
+      event.preventDefault();
+      setShortcutsOpen(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const titleRef = useRef(title);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLDivElement | null>(null);
@@ -611,7 +633,10 @@ export default function GuestEditor({
           <button type="button" onClick={onCreateAccount} className="btn-primary btn-xs">{t('guest.register')}</button>
           </div>
         </header>
-        <div ref={setToolbarSlot} className="doc-toolbar-bar" />
+        <div className="doc-toolbar-row">
+          <div ref={setToolbarSlot} className="doc-toolbar-bar" />
+          {synced ? <ZoomControl zoom={docZoom} onChange={changeDocZoom} /> : null}
+        </div>
       </div>
       <main id="main-content" tabIndex={-1} className="doc-main guest-main">
         {synced ? (
@@ -624,6 +649,7 @@ export default function GuestEditor({
               onTitleObserved={handleTitleObserved}
               ydoc={ydoc}
               toolbarSlot={toolbarSlot}
+              zoom={docZoom}
             />
             {showTemplateFields || showRecipeFields || showWikiFields ? (
               <div className="doc-fields">
@@ -658,7 +684,7 @@ export default function GuestEditor({
                 <span className="doc-drawer-icon" aria-hidden="true"><HistoryIcon /></span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">Historial de versiones</p>
-                  <p className="truncate text-[11px] text-[var(--app-muted)]">Guardado en este dispositivo</p>
+                  <p className="truncate text-xs text-[var(--app-muted)]">Guardado en este dispositivo</p>
                 </div>
               </div>
               <button
@@ -768,6 +794,7 @@ export default function GuestEditor({
           if (version) void restoreVersion(version);
         }}
       />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );
 }

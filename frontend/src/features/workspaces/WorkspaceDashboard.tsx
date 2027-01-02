@@ -28,6 +28,7 @@ import AppShell from '../../components/AppShell';
 import TemplateGallery from '../../components/TemplateGallery';
 import CommandPalette, { type CommandAction } from '../../components/CommandPalette';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import ShortcutsDialog from '../../components/ShortcutsDialog';
 import OnboardingTip from '../../components/OnboardingTip';
 import { useToast } from '../../components/ToastProvider';
 import AdminPanel from '../admin/AdminPanel';
@@ -278,6 +279,7 @@ export default function WorkspaceDashboard({
   const [favoriteDocIds, setFavoriteDocIds] = useState<string[]>(() => loadFavoriteDocumentIds());
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>(() => loadSavedSearches());
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [docOrdering, setDocOrdering] = useState('-updated_at');
   const [docNextPage, setDocNextPage] = useState<string | null>(null);
@@ -308,9 +310,13 @@ export default function WorkspaceDashboard({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      if (event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setPaletteOpen(true);
+      } else if (event.key === '/' || event.key === '?') {
+        event.preventDefault();
+        setShortcutsOpen(true);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1092,6 +1098,7 @@ export default function WorkspaceDashboard({
     { id: 'nav-activity', label: 'Ir a Actividad', hint: 'Sección', onSelect: () => navigate('/app/actividad') },
     { id: 'nav-profile', label: 'Ir a Mi perfil', hint: 'Sección', onSelect: () => navigate('/app/perfil') },
     { id: 'nav-collections', label: 'Editar colecciones', hint: 'Gestión', onSelect: () => navigate('/app/colecciones') },
+    { id: 'shortcuts', label: 'Ver atajos de teclado', hint: 'Ctrl+/', onSelect: () => setShortcutsOpen(true) },
     ...(user.is_staff ? [{ id: 'nav-admin', label: 'Ir a Administración', hint: 'Staff', onSelect: () => navigate('/app/admin') }] : []),
     ...documents.slice(0, 8).map((document) => ({
       id: `doc-${document.id}`,
@@ -1547,7 +1554,7 @@ export default function WorkspaceDashboard({
                       onChange={(event) => setCollectionNames((current) => ({ ...current, [collection.id]: event.target.value }))}
                       className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
                     />
-                    <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">plantilla: {collection.template_key}</span>
+                    <span className="rounded-full border border-slate-700 px-2 py-0.5 text-xs text-slate-400">plantilla: {collection.template_key}</span>
                     <button type="button" onClick={() => void renameCollection(collection)} className="btn-secondary btn-sm">Renombrar</button>
                     <button type="button" onClick={() => openDesigner(collection.id)} className="btn-ghost btn-sm">Diseñar componentes</button>
                     <button type="button" onClick={() => void shareCollection(collection)} className="btn-secondary btn-sm">
@@ -2303,6 +2310,7 @@ export default function WorkspaceDashboard({
         onConfirm={() => confirmDialog?.onConfirm()}
       />
       {paletteOpen ? <CommandPalette open onClose={() => setPaletteOpen(false)} actions={commandActions} /> : null}
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </>
   );
 }

@@ -30,12 +30,15 @@ async function registerViaApi(page: import('@playwright/test').Page, email: stri
 
 test('páginas públicas y editor invitado sin violaciones graves de accesibilidad', async ({ page }) => {
   await page.goto('/');
+  await page.waitForTimeout(250);
   await expectNoSeriousViolations(page, 'landing');
   await page.goto('/login');
+  await page.waitForTimeout(250);
   await expectNoSeriousViolations(page, 'login');
   await page.goto('/');
   await page.getByRole('button', { name: /En blanco/ }).first().click();
   await page.waitForSelector('.ProseMirror');
+  await page.waitForTimeout(250);
   await expectNoSeriousViolations(page, 'guest editor');
 });
 
@@ -76,7 +79,7 @@ test('temas claros: contraste legible en inicio y editor invitado', async ({ pag
     await expect(page.getByRole('button', { name: 'Instalar app' })).toBeVisible();
     await expectNoSeriousViolations(page, `landing ${theme}`);
     await page.goto('/guest');
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(500);
     await expectNoSeriousViolations(page, `guest workspace ${theme}`);
     await page.getByRole('button', { name: 'Empezar en blanco' }).click();
     await page.waitForSelector('.ProseMirror');

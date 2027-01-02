@@ -1,5 +1,11 @@
 # Coope Docs — Registro de cambios
 
+## [Sin publicar] - 2027-01-04 - Comando promote_staff y promoción de cuenta admin
+
+### Añadido
+- **`manage.py promote_staff <correo>`** (`apps/accounts/management/commands/promote_staff.py`): promueve una cuenta activa a staff (`--revoke` para quitarlo); idempotente, valida correo inexistente/cuenta inactiva y muestra el resultado. Tests en `tests/test_promote_staff.py`.
+- **Operación producción:** ejecutado contra Neon con `frannroy07@gmail.com` → `is_staff=True` (verificado en DB). La cuenta ya puede acceder a `/app/admin`.
+
 ## [Sin publicar] - 2027-01-03 - Batch 3 UX: atajos, zoom, tabla de contenidos, numeración de páginas y contraste
 
 ### Añadido / Cambiado
